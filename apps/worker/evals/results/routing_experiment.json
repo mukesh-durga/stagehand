@@ -1,0 +1,753 @@
+{
+  "generated_at": "2026-12-01T13:29:35.010686+00:00",
+  "models": {
+    "cheap": "qwen2.5:0.5b",
+    "strong": "qwen2.5:3b"
+  },
+  "reward": {
+    "w_quality": 0.7,
+    "w_latency": 0.2,
+    "w_resource": 0.1,
+    "latency_ref_ms": 8000.0,
+    "token_ref": 1000.0
+  },
+  "success_threshold": 0.75,
+  "rule_table": {
+    "classification": "cheap",
+    "tool_selection": "cheap",
+    "summarization": "cheap",
+    "json_generation": "cheap",
+    "extraction": "strong",
+    "reasoning": "strong",
+    "tool_calling": "strong",
+    "multi_step": "strong"
+  },
+  "policies": {
+    "always_cheap": {
+      "seeds": 1,
+      "heldout": {
+        "n": {
+          "mean": 82,
+          "stdev": 0.0
+        },
+        "quality_mean": {
+          "mean": 0.5478,
+          "stdev": 0.0
+        },
+        "success_rate": {
+          "mean": 0.5244,
+          "stdev": 0.0
+        },
+        "latency_ms_mean": {
+          "mean": 115.1,
+          "stdev": 0.0
+        },
+        "latency_ms_p95": {
+          "mean": 232,
+          "stdev": 0.0
+        },
+        "tokens_mean": {
+          "mean": 100.9,
+          "stdev": 0.0
+        },
+        "reward_mean": {
+          "mean": 0.6705,
+          "stdev": 0.0
+        },
+        "strong_share": {
+          "mean": 0.0,
+          "stdev": 0.0
+        }
+      },
+      "explore_regret": {
+        "mean": 22.192,
+        "stdev": 0.0
+      },
+      "explore_strong_share": {
+        "mean": 0.0,
+        "stdev": 0.0
+      },
+      "heldout_by_category": {
+        "classification": {
+          "quality_mean": 0.5455,
+          "strong_share": 0.0,
+          "latency_ms_mean": 19.4
+        },
+        "extraction": {
+          "quality_mean": 0.8889,
+          "strong_share": 0.0,
+          "latency_ms_mean": 221.8
+        },
+        "json_generation": {
+          "quality_mean": 0.9688,
+          "strong_share": 0.0,
+          "latency_ms_mean": 230.4
+        },
+        "multi_step": {
+          "quality_mean": 0.0,
+          "strong_share": 0.0,
+          "latency_ms_mean": 173.4
+        },
+        "reasoning": {
+          "quality_mean": 0.1667,
+          "strong_share": 0.0,
+          "latency_ms_mean": 68.5
+        },
+        "summarization": {
+          "quality_mean": 0.9,
+          "strong_share": 0.0,
+          "latency_ms_mean": 213.2
+        },
+        "tool_calling": {
+          "quality_mean": 0.0,
+          "strong_share": 0.0,
+          "latency_ms_mean": 170.6
+        },
+        "tool_selection": {
+          "quality_mean": 0.8,
+          "strong_share": 0.0,
+          "latency_ms_mean": 38.5
+        }
+      }
+    },
+    "always_strong": {
+      "seeds": 1,
+      "heldout": {
+        "n": {
+          "mean": 82,
+          "stdev": 0.0
+        },
+        "quality_mean": {
+          "mean": 0.7825,
+          "stdev": 0.0
+        },
+        "success_rate": {
+          "mean": 0.7561,
+          "stdev": 0.0
+        },
+        "latency_ms_mean": {
+          "mean": 755.5,
+          "stdev": 0.0
+        },
+        "latency_ms_p95": {
+          "mean": 2938,
+          "stdev": 0.0
+        },
+        "tokens_mean": {
+          "mean": 119.6,
+          "stdev": 0.0
+        },
+        "reward_mean": {
+          "mean": 0.8169,
+          "stdev": 0.0
+        },
+        "strong_share": {
+          "mean": 1.0,
+          "stdev": 0.0
+        }
+      },
+      "explore_regret": {
+        "mean": 5.838,
+        "stdev": 0.0
+      },
+      "explore_strong_share": {
+        "mean": 1.0,
+        "stdev": 0.0
+      },
+      "heldout_by_category": {
+        "classification": {
+          "quality_mean": 0.6364,
+          "strong_share": 1.0,
+          "latency_ms_mean": 65.6
+        },
+        "extraction": {
+          "quality_mean": 0.8889,
+          "strong_share": 1.0,
+          "latency_ms_mean": 744.8
+        },
+        "json_generation": {
+          "quality_mean": 1.0,
+          "strong_share": 1.0,
+          "latency_ms_mean": 684.4
+        },
+        "multi_step": {
+          "quality_mean": 0.6,
+          "strong_share": 1.0,
+          "latency_ms_mean": 516
+        },
+        "reasoning": {
+          "quality_mean": 0.5,
+          "strong_share": 1.0,
+          "latency_ms_mean": 2722.2
+        },
+        "summarization": {
+          "quality_mean": 0.9,
+          "strong_share": 1.0,
+          "latency_ms_mean": 682.4
+        },
+        "tool_calling": {
+          "quality_mean": 1.0,
+          "strong_share": 1.0,
+          "latency_ms_mean": 726.9
+        },
+        "tool_selection": {
+          "quality_mean": 1.0,
+          "strong_share": 1.0,
+          "latency_ms_mean": 162
+        }
+      }
+    },
+    "rule_based": {
+      "seeds": 1,
+      "heldout": {
+        "n": {
+          "mean": 82,
+          "stdev": 0.0
+        },
+        "quality_mean": {
+          "mean": 0.7307,
+          "stdev": 0.0
+        },
+        "success_rate": {
+          "mean": 0.7073,
+          "stdev": 0.0
+        },
+        "latency_ms_mean": {
+          "mean": 655.1,
+          "stdev": 0.0
+        },
+        "latency_ms_p95": {
+          "mean": 2938,
+          "stdev": 0.0
+        },
+        "tokens_mean": {
+          "mean": 120.1,
+          "stdev": 0.0
+        },
+        "reward_mean": {
+          "mean": 0.7831,
+          "stdev": 0.0
+        },
+        "strong_share": {
+          "mean": 0.4512,
+          "stdev": 0.0
+        }
+      },
+      "explore_regret": {
+        "mean": 10.577,
+        "stdev": 0.0
+      },
+      "explore_strong_share": {
+        "mean": 0.4583,
+        "stdev": 0.0
+      },
+      "heldout_by_category": {
+        "classification": {
+          "quality_mean": 0.5455,
+          "strong_share": 0.0,
+          "latency_ms_mean": 19.4
+        },
+        "extraction": {
+          "quality_mean": 0.8889,
+          "strong_share": 1.0,
+          "latency_ms_mean": 744.8
+        },
+        "json_generation": {
+          "quality_mean": 0.9688,
+          "strong_share": 0.0,
+          "latency_ms_mean": 230.4
+        },
+        "multi_step": {
+          "quality_mean": 0.6,
+          "strong_share": 1.0,
+          "latency_ms_mean": 516
+        },
+        "reasoning": {
+          "quality_mean": 0.5,
+          "strong_share": 1.0,
+          "latency_ms_mean": 2722.2
+        },
+        "summarization": {
+          "quality_mean": 0.9,
+          "strong_share": 0.0,
+          "latency_ms_mean": 213.2
+        },
+        "tool_calling": {
+          "quality_mean": 1.0,
+          "strong_share": 1.0,
+          "latency_ms_mean": 726.9
+        },
+        "tool_selection": {
+          "quality_mean": 0.8,
+          "strong_share": 0.0,
+          "latency_ms_mean": 38.5
+        }
+      }
+    },
+    "ucb1": {
+      "seeds": 30,
+      "heldout": {
+        "n": {
+          "mean": 82,
+          "stdev": 0.0
+        },
+        "quality_mean": {
+          "mean": 0.7535,
+          "stdev": 0.0258
+        },
+        "success_rate": {
+          "mean": 0.7301,
+          "stdev": 0.0258
+        },
+        "latency_ms_mean": {
+          "mean": 600.8367,
+          "stdev": 123.3822
+        },
+        "latency_ms_p95": {
+          "mean": 2719,
+          "stdev": 668.5178
+        },
+        "tokens_mean": {
+          "mean": 118.44,
+          "stdev": 5.7106
+        },
+        "reward_mean": {
+          "mean": 0.8006,
+          "stdev": 0.016
+        },
+        "strong_share": {
+          "mean": 0.6935,
+          "stdev": 0.1045
+        }
+      },
+      "explore_regret": {
+        "mean": 10.8413,
+        "stdev": 1.7522
+      },
+      "explore_strong_share": {
+        "mean": 0.5819,
+        "stdev": 0.0249
+      },
+      "heldout_by_category": {
+        "classification": {
+          "quality_mean": 0.6303,
+          "strong_share": 0.9333,
+          "latency_ms_mean": 62.52
+        },
+        "extraction": {
+          "quality_mean": 0.8889,
+          "strong_share": 0.6,
+          "latency_ms_mean": 535.6
+        },
+        "json_generation": {
+          "quality_mean": 0.9688,
+          "strong_share": 0.0,
+          "latency_ms_mean": 230.4
+        },
+        "multi_step": {
+          "quality_mean": 0.4,
+          "strong_share": 0.6667,
+          "latency_ms_mean": 401.8
+        },
+        "reasoning": {
+          "quality_mean": 0.4667,
+          "strong_share": 0.9,
+          "latency_ms_mean": 2456.83
+        },
+        "summarization": {
+          "quality_mean": 0.9,
+          "strong_share": 0.0,
+          "latency_ms_mean": 213.2
+        },
+        "tool_calling": {
+          "quality_mean": 1.0,
+          "strong_share": 1.0,
+          "latency_ms_mean": 726.9
+        },
+        "tool_selection": {
+          "quality_mean": 0.94,
+          "strong_share": 0.7,
+          "latency_ms_mean": 124.95
+        }
+      }
+    },
+    "discounted_ucb": {
+      "seeds": 30,
+      "heldout": {
+        "n": {
+          "mean": 82,
+          "stdev": 0.0
+        },
+        "quality_mean": {
+          "mean": 0.7527,
+          "stdev": 0.0253
+        },
+        "success_rate": {
+          "mean": 0.7293,
+          "stdev": 0.0253
+        },
+        "latency_ms_mean": {
+          "mean": 600.42,
+          "stdev": 123.3849
+        },
+        "latency_ms_p95": {
+          "mean": 2719,
+          "stdev": 668.5178
+        },
+        "tokens_mean": {
+          "mean": 118.44,
+          "stdev": 5.7106
+        },
+        "reward_mean": {
+          "mean": 0.8,
+          "stdev": 0.0156
+        },
+        "strong_share": {
+          "mean": 0.6846,
+          "stdev": 0.1153
+        }
+      },
+      "explore_regret": {
+        "mean": 10.8512,
+        "stdev": 1.5346
+      },
+      "explore_strong_share": {
+        "mean": 0.5772,
+        "stdev": 0.0214
+      },
+      "heldout_by_category": {
+        "classification": {
+          "quality_mean": 0.6273,
+          "strong_share": 0.9,
+          "latency_ms_mean": 60.98
+        },
+        "extraction": {
+          "quality_mean": 0.8889,
+          "strong_share": 0.6,
+          "latency_ms_mean": 535.6
+        },
+        "json_generation": {
+          "quality_mean": 0.9688,
+          "strong_share": 0.0,
+          "latency_ms_mean": 230.4
+        },
+        "multi_step": {
+          "quality_mean": 0.4,
+          "strong_share": 0.6667,
+          "latency_ms_mean": 401.8
+        },
+        "reasoning": {
+          "quality_mean": 0.4667,
+          "strong_share": 0.9,
+          "latency_ms_mean": 2456.83
+        },
+        "summarization": {
+          "quality_mean": 0.9,
+          "strong_share": 0.0,
+          "latency_ms_mean": 213.2
+        },
+        "tool_calling": {
+          "quality_mean": 1.0,
+          "strong_share": 1.0,
+          "latency_ms_mean": 726.9
+        },
+        "tool_selection": {
+          "quality_mean": 0.94,
+          "strong_share": 0.7,
+          "latency_ms_mean": 124.95
+        }
+      }
+    },
+    "ucb1_global_context": {
+      "seeds": 30,
+      "heldout": {
+        "n": {
+          "mean": 82,
+          "stdev": 0.0
+        },
+        "quality_mean": {
+          "mean": 0.7825,
+          "stdev": 0.0
+        },
+        "success_rate": {
+          "mean": 0.7561,
+          "stdev": 0.0
+        },
+        "latency_ms_mean": {
+          "mean": 755.5,
+          "stdev": 0.0
+        },
+        "latency_ms_p95": {
+          "mean": 2938,
+          "stdev": 0.0
+        },
+        "tokens_mean": {
+          "mean": 119.6,
+          "stdev": 0.0
+        },
+        "reward_mean": {
+          "mean": 0.8169,
+          "stdev": 0.0
+        },
+        "strong_share": {
+          "mean": 1.0,
+          "stdev": 0.0
+        }
+      },
+      "explore_regret": {
+        "mean": 10.853,
+        "stdev": 1.6367
+      },
+      "explore_strong_share": {
+        "mean": 0.7047,
+        "stdev": 0.0693
+      },
+      "heldout_by_category": {
+        "classification": {
+          "quality_mean": 0.6364,
+          "strong_share": 1.0,
+          "latency_ms_mean": 65.6
+        },
+        "extraction": {
+          "quality_mean": 0.8889,
+          "strong_share": 1.0,
+          "latency_ms_mean": 744.8
+        },
+        "json_generation": {
+          "quality_mean": 1.0,
+          "strong_share": 1.0,
+          "latency_ms_mean": 684.4
+        },
+        "multi_step": {
+          "quality_mean": 0.6,
+          "strong_share": 1.0,
+          "latency_ms_mean": 516
+        },
+        "reasoning": {
+          "quality_mean": 0.5,
+          "strong_share": 1.0,
+          "latency_ms_mean": 2722.2
+        },
+        "summarization": {
+          "quality_mean": 0.9,
+          "strong_share": 1.0,
+          "latency_ms_mean": 682.4
+        },
+        "tool_calling": {
+          "quality_mean": 1.0,
+          "strong_share": 1.0,
+          "latency_ms_mean": 726.9
+        },
+        "tool_selection": {
+          "quality_mean": 1.0,
+          "strong_share": 1.0,
+          "latency_ms_mean": 162
+        }
+      }
+    }
+  },
+  "oracle_heldout": {
+    "n": 82,
+    "quality_mean": 0.8262,
+    "success_rate": 0.8049,
+    "latency_ms_mean": 309.9,
+    "latency_ms_p95": 843,
+    "tokens_mean": 105.8,
+    "reward_mean": 0.86,
+    "strong_share": 0.3049
+  },
+  "feedback_robustness": {
+    "delay0_drop0": {
+      "n": {
+        "mean": 82,
+        "stdev": 0.0
+      },
+      "quality_mean": {
+        "mean": 0.7535,
+        "stdev": 0.0258
+      },
+      "success_rate": {
+        "mean": 0.7301,
+        "stdev": 0.0258
+      },
+      "latency_ms_mean": {
+        "mean": 600.8367,
+        "stdev": 123.3822
+      },
+      "latency_ms_p95": {
+        "mean": 2719,
+        "stdev": 668.5178
+      },
+      "tokens_mean": {
+        "mean": 118.44,
+        "stdev": 5.7106
+      },
+      "reward_mean": {
+        "mean": 0.8006,
+        "stdev": 0.016
+      },
+      "strong_share": {
+        "mean": 0.6935,
+        "stdev": 0.1045
+      }
+    },
+    "delay10_drop0": {
+      "n": {
+        "mean": 82,
+        "stdev": 0.0
+      },
+      "quality_mean": {
+        "mean": 0.7433,
+        "stdev": 0.0334
+      },
+      "success_rate": {
+        "mean": 0.7199,
+        "stdev": 0.0334
+      },
+      "latency_ms_mean": {
+        "mean": 503.2667,
+        "stdev": 190.3778
+      },
+      "latency_ms_p95": {
+        "mean": 2200.8333,
+        "stdev": 1061.0093
+      },
+      "tokens_mean": {
+        "mean": 114.05,
+        "stdev": 9.0412
+      },
+      "reward_mean": {
+        "mean": 0.7963,
+        "stdev": 0.0197
+      },
+      "strong_share": {
+        "mean": 0.6468,
+        "stdev": 0.1454
+      }
+    },
+    "delay40_drop0": {
+      "n": {
+        "mean": 82,
+        "stdev": 0.0
+      },
+      "quality_mean": {
+        "mean": 0.7319,
+        "stdev": 0.0327
+      },
+      "success_rate": {
+        "mean": 0.7085,
+        "stdev": 0.0327
+      },
+      "latency_ms_mean": {
+        "mean": 504.71,
+        "stdev": 180.4358
+      },
+      "latency_ms_p95": {
+        "mean": 2276.7,
+        "stdev": 1028.0416
+      },
+      "tokens_mean": {
+        "mean": 114.6833,
+        "stdev": 8.7716
+      },
+      "reward_mean": {
+        "mean": 0.7883,
+        "stdev": 0.0194
+      },
+      "strong_share": {
+        "mean": 0.6276,
+        "stdev": 0.1437
+      }
+    },
+    "delay0_drop30": {
+      "n": {
+        "mean": 82,
+        "stdev": 0.0
+      },
+      "quality_mean": {
+        "mean": 0.7401,
+        "stdev": 0.0369
+      },
+      "success_rate": {
+        "mean": 0.7167,
+        "stdev": 0.0369
+      },
+      "latency_ms_mean": {
+        "mean": 500.1267,
+        "stdev": 186.5712
+      },
+      "latency_ms_p95": {
+        "mean": 2205.1333,
+        "stdev": 1054.801
+      },
+      "tokens_mean": {
+        "mean": 114.07,
+        "stdev": 9.0339
+      },
+      "reward_mean": {
+        "mean": 0.7941,
+        "stdev": 0.0219
+      },
+      "strong_share": {
+        "mean": 0.6163,
+        "stdev": 0.1693
+      }
+    },
+    "delay0_drop60": {
+      "n": {
+        "mean": 82,
+        "stdev": 0.0
+      },
+      "quality_mean": {
+        "mean": 0.7189,
+        "stdev": 0.0341
+      },
+      "success_rate": {
+        "mean": 0.6955,
+        "stdev": 0.0341
+      },
+      "latency_ms_mean": {
+        "mean": 425.5,
+        "stdev": 207.8867
+      },
+      "latency_ms_p95": {
+        "mean": 1888.7667,
+        "stdev": 1141.4456
+      },
+      "tokens_mean": {
+        "mean": 111.5067,
+        "stdev": 9.5354
+      },
+      "reward_mean": {
+        "mean": 0.7814,
+        "stdev": 0.0192
+      },
+      "strong_share": {
+        "mean": 0.524,
+        "stdev": 0.1681
+      }
+    }
+  },
+  "nonstationary": {
+    "cheap_slowdown_x6": {
+      "ucb1": {
+        "post_change_strong_share": 0.6977,
+        "post_change_reward_mean": 0.8088
+      },
+      "discounted_ucb_g0.99": {
+        "post_change_strong_share": 0.6556,
+        "post_change_reward_mean": 0.806
+      }
+    },
+    "cheap_outage": {
+      "ucb1": {
+        "post_change_strong_share": 0.8944,
+        "post_change_reward_mean": 0.7818
+      },
+      "discounted_ucb_g0.99": {
+        "post_change_strong_share": 0.8682,
+        "post_change_reward_mean": 0.7679
+      }
+    }
+  }
+}

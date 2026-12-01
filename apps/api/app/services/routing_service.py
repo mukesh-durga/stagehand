@@ -6,51 +6,63 @@ from typing import Any
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.db.models.eval import EvalResult
 from app.db.models.routing import ModelRoutingStats
 from app.db.models.run import WorkflowRun
 from app.schemas.routing import RoutingStatResponse
 
-_LATENCY_LIMIT_MS = 5000
-_COST_LIMIT_USD = 0.05
+QUALITY_TYPES = (
+    "exact_match",
+    "normalized_match",
+    "classification",
+    "field_accuracy",
+    "json_schema",
+    "tool_usage",
+    "llm_as_judge",
+)
+W_QUALITY, W_LATENCY, W_RESOURCE = 0.7, 0.2, 0.1
 
 
 def _clamp(value: float) -> float:
     return max(0.0, min(1.0, value))
 
 
-def compute_reward(eval_rows: list[EvalResult], run: WorkflowRun) -> tuple[float, float]:
-    """Return (reward, quality) from eval results, with sensible fallbacks."""
-    by_type = {r.eval_type: r for r in eval_rows}
+def compute_reward(eval_rows: list[EvalResult], run: WorkflowRun) -> tuple[float, float] | None:
+    """Return (reward, quality), or None when no quality was measured.
 
-    judge = by_type.get("llm_as_judge")
-    if judge is not None and judge.quality_score is not None:
-        quality = judge.quality_score
-    elif eval_rows:
-        quality = sum(r.success_score for r in eval_rows) / len(eval_rows)
+    All terms are normalized to [0, 1] before weighting:
+      quality  = mean of quality-bearing evaluators (reference-based preferred;
+                 the LLM judge is used only when no reference-based score exists)
+      latency  = 1 - min(1, latency_ms / REWARD_LATENCY_REF_MS)
+      resource = 1 - min(1, cost / run budget)   when the run had a price,
+                 1 - min(1, tokens / REWARD_TOKEN_REF) for $0 (local) runs.
+    reward = 0.7 * quality + 0.2 * latency + 0.1 * resource
+    """
+    settings = get_settings()
+    quality_rows = [r for r in eval_rows if r.eval_type in QUALITY_TYPES]
+    reference = [r for r in quality_rows if r.eval_type != "llm_as_judge"]
+    chosen = reference or quality_rows
+    if not chosen:
+        return None
+    quality = _clamp(
+        sum((r.quality_score if r.quality_score is not None else r.success_score) for r in chosen)
+        / len(chosen)
+    )
+
+    latency_ms = float(run.total_latency_ms or 0)
+    latency = 1 - min(1.0, latency_ms / settings.reward_latency_ref_ms)
+
+    cost = float(run.estimated_cost_usd or 0.0)
+    budget = float((run.run_config_json or {}).get("max_cost_usd") or 0.0)
+    if cost > 0 and budget > 0:
+        resource = 1 - min(1.0, cost / budget)
     else:
-        quality = 0.5
+        tokens = float((run.total_input_tokens or 0) + (run.total_output_tokens or 0))
+        resource = 1 - min(1.0, tokens / settings.reward_token_ref)
 
-    latency_eval = by_type.get("latency")
-    if latency_eval is not None and latency_eval.latency_score is not None:
-        latency = latency_eval.latency_score
-    elif run.total_latency_ms is not None:
-        actual = int(run.total_latency_ms)
-        latency = 1.0 if actual <= _LATENCY_LIMIT_MS else round(_LATENCY_LIMIT_MS / actual, 4)
-    else:
-        latency = 0.5
-
-    cost_eval = by_type.get("cost")
-    if cost_eval is not None and cost_eval.cost_score is not None:
-        cost = cost_eval.cost_score
-    elif run.estimated_cost_usd is not None:
-        actual_c = float(run.estimated_cost_usd)
-        cost = 1.0 if actual_c <= _COST_LIMIT_USD else round(_COST_LIMIT_USD / actual_c, 4)
-    else:
-        cost = 0.5
-
-    reward = _clamp(0.7 * quality + 0.2 * latency + 0.1 * cost)
-    return reward, quality
+    reward = _clamp(W_QUALITY * quality + W_LATENCY * latency + W_RESOURCE * resource)
+    return round(reward, 6), round(quality, 6)
 
 
 def _upsert(
@@ -117,7 +129,10 @@ def update_routing_stats_from_run(
     if not decisions:
         return 0
 
-    reward, quality = compute_reward(eval_rows, run)
+    scored = compute_reward(eval_rows, run)
+    if scored is None:
+        return 0  # no quality signal: don't update the router
+    reward, quality = scored
     counted = 0
     for d in decisions:
         meta = d.get("metadata_json") or {}

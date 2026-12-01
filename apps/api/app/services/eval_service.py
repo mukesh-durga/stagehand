@@ -1,10 +1,13 @@
 """Eval harness: score a completed/failed run with multiple evaluators.
 
-Deterministic MVP evaluators (no API keys required). The llm_as_judge evaluator
-uses a deterministic mock judge structured so a real judge can replace it later.
+Reference-based evaluators (exact/normalized match, classification, field
+accuracy, JSON schema, tool usage) are deterministic. ``llm_as_judge`` calls a
+local Ollama model when JUDGE_MODEL is configured and is refused otherwise; it
+never returns a fabricated score.
 """
 
 import json
+import re
 import uuid
 from collections.abc import Callable
 from typing import Any
@@ -16,8 +19,14 @@ from app.db.models.eval import EvalResult
 from app.db.models.run import WorkflowRun
 from app.db.repositories.run_repository import RunRepository
 from app.db.trace_store import TraceStore
-from app.schemas.eval import DEFAULT_EVAL_TYPES, EVAL_TYPES, EvalRequest, EvalResultResponse
-from app.services import routing_service
+from app.schemas.eval import (
+    DEFAULT_EVAL_TYPES,
+    EVAL_TYPES,
+    QUALITY_EVAL_TYPES,
+    EvalRequest,
+    EvalResultResponse,
+)
+from app.services import judge, routing_service
 from app.services.diff_service import _rows_to_dicts
 from app.services.exceptions import (
     RunNotEvaluatableError,
@@ -146,34 +155,140 @@ def _cost(run: WorkflowRun, events: list[dict], req: EvalRequest) -> dict[str, A
     }
 
 
-def _llm_as_judge(run: WorkflowRun, events: list[dict], req: EvalRequest) -> dict[str, Any]:
-    # Deterministic mock judge — pluggable for a real LLM judge later.
-    has_output = bool(run.output_json)
-    completed = run.status == "completed"
-    quality = 0.85 if (has_output and completed) else 0.4
-    passed = quality >= 0.6
-    feedback = (
-        "Mock judge: output is coherent and addresses the task."
-        if passed
-        else "Mock judge: output missing or run did not complete successfully."
+def _output_text(run: WorkflowRun) -> str:
+    """The run's final answer as text (agent text, tool result, or JSON)."""
+    out = run.output_json
+    if isinstance(out, dict):
+        if isinstance(out.get("text"), str):
+            return out["text"]
+        if "result" in out:
+            r = out["result"]
+            return r if isinstance(r, str) else json.dumps(r, sort_keys=True)
+    return json.dumps(out if out is not None else {}, sort_keys=True)
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]+", " ", (text or "").lower())).strip()
+
+
+def _normalized_match(run: WorkflowRun, events: list[dict], req: EvalRequest) -> dict[str, Any]:
+    expected = req.expected_output if isinstance(req.expected_output, str) else json.dumps(
+        req.expected_output, sort_keys=True
     )
+    actual = _output_text(run)
+    score = 1.0 if _norm(actual) == _norm(expected) else 0.0
     return {
-        "success_score": quality,
-        "quality_score": quality,
-        "passed": passed,
-        "feedback": feedback,
-        "metadata_json": {"judge": "mock", "judge_prompt": (req.judge_prompt or "")[:200]},
+        "success_score": score,
+        "quality_score": score,
+        "passed": score == 1.0,
+        "feedback": "Normalized output matches." if score else "Normalized output differs.",
+        "metadata_json": {"expected": expected, "actual": actual[:500]},
+    }
+
+
+def _classification(run: WorkflowRun, events: list[dict], req: EvalRequest) -> dict[str, Any]:
+    # Labels and output share one normalization (underscores become spaces on
+    # both sides, so labels like "mock_create_ticket" still match).
+    expected = _norm(req.expected_label or str(req.expected_output or ""))
+    labels = [_norm(x) for x in (req.labels or [expected])]
+    text = _norm(_output_text(run))
+    predicted = next(
+        (lab for lab in sorted(labels, key=len, reverse=True) if re.search(rf"\b{re.escape(lab)}\b", text)),
+        None,
+    )
+    score = 1.0 if predicted == expected else 0.0
+    return {
+        "success_score": score,
+        "quality_score": score,
+        "format_score": 1.0 if text in labels else 0.0,
+        "passed": score == 1.0,
+        "feedback": f"predicted {predicted!r}, expected {expected!r}",
+        "metadata_json": {"predicted": predicted, "expected": expected, "labels": labels},
+    }
+
+
+def _num(v: Any) -> float | None:
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return float(v)
+    try:
+        return float(str(v).replace(",", "").replace("$", ""))
+    except ValueError:
+        return None
+
+
+def _field_accuracy(run: WorkflowRun, events: list[dict], req: EvalRequest) -> dict[str, Any]:
+    expected = req.expected_fields or (req.expected_output if isinstance(req.expected_output, dict) else {})
+    actual: Any = run.output_json
+    if isinstance(actual, dict) and isinstance(actual.get("json"), dict):
+        actual = actual["json"]  # structured agent output
+    elif isinstance(actual, dict) and isinstance(actual.get("text"), str):
+        try:
+            actual = json.loads(actual["text"])
+        except ValueError:
+            actual = {}
+    hits = {}
+    for key, want in expected.items():
+        got = actual.get(key) if isinstance(actual, dict) else None
+        if _num(want) is not None and _num(got) is not None:
+            hits[key] = abs(_num(got) - _num(want)) <= max(0.01, abs(_num(want)) * 1e-4)
+        else:
+            hits[key] = _norm(str(got)) == _norm(str(want))
+    score = round(sum(hits.values()) / len(hits), 4) if hits else 0.0
+    return {
+        "success_score": score,
+        "quality_score": score,
+        "format_score": 1.0 if isinstance(actual, dict) and actual else 0.0,
+        "passed": score == 1.0,
+        "feedback": f"{sum(hits.values())}/{len(hits)} fields correct",
+        "metadata_json": {"fields": hits},
+    }
+
+
+def _llm_as_judge(run: WorkflowRun, events: list[dict], req: EvalRequest) -> dict[str, Any]:
+    task = json.dumps(run.input_json or {}, sort_keys=True)
+    j = judge.judge(task, _output_text(run), req.judge_prompt)
+    return {
+        "success_score": j.quality,
+        "quality_score": j.quality,
+        "passed": j.quality >= 0.75,
+        "feedback": j.reason,
+        "metadata_json": {
+            "judge": "ollama",
+            "model": j.model,
+            "scores": j.scores,
+            "spread": j.spread,
+            "rubric": "1-5 correctness/completeness, normalized (s-1)/4",
+            "criteria": (req.judge_prompt or "")[:200],
+        },
     }
 
 
 EVALUATORS: dict[str, Callable[[WorkflowRun, list[dict], EvalRequest], dict[str, Any]]] = {
     "exact_match": _exact_match,
+    "normalized_match": _normalized_match,
+    "classification": _classification,
+    "field_accuracy": _field_accuracy,
     "json_schema": _json_schema,
     "tool_usage": _tool_usage,
     "latency": _latency,
     "cost": _cost,
     "llm_as_judge": _llm_as_judge,
 }
+
+
+def _default_types(req: EvalRequest) -> list[str]:
+    types = list(DEFAULT_EVAL_TYPES)
+    if req.expected_label is not None:
+        types.append("classification")
+    elif req.expected_fields is not None:
+        types.append("field_accuracy")
+    elif req.expected_output is not None:
+        types.append("normalized_match")
+    if req.expected_schema is not None:
+        types.append("json_schema")
+    if req.expected_tools:
+        types.append("tool_usage")
+    return types
 
 
 def run_eval(
@@ -188,15 +303,18 @@ def run_eval(
     if run.status not in ("completed", "failed"):
         raise RunNotEvaluatableError(run.status)
 
-    eval_types = request.eval_types or list(DEFAULT_EVAL_TYPES)
+    eval_types = request.eval_types or _default_types(request)
     unknown = [t for t in eval_types if t not in EVAL_TYPES]
     if unknown:
         raise UnknownEvalTypeError(", ".join(unknown))
 
-    # Whether this is the first eval for the run (gates routing-stats updates,
-    # avoiding double-counting on repeated evals).
-    existing = db.scalar(
-        select(func.count()).select_from(EvalResult).where(EvalResult.run_id == run_id)
+    # Routing stats are updated once per run, when it first receives a
+    # QUALITY evaluation. Runs without a quality signal never update the router
+    # (missing feedback is not treated as a neutral reward).
+    prior_quality = db.scalar(
+        select(func.count())
+        .select_from(EvalResult)
+        .where(EvalResult.run_id == run_id, EvalResult.eval_type.in_(QUALITY_EVAL_TYPES))
     )
 
     # Trace events are needed for tool_usage and for routing-stats updates.
@@ -220,7 +338,7 @@ def run_eval(
     for row in rows:
         db.refresh(row)
 
-    if not existing:
+    if not prior_quality and any(r.eval_type in QUALITY_EVAL_TYPES for r in rows):
         routing_service.update_routing_stats_from_run(db, run, rows, events)
         db.commit()
 

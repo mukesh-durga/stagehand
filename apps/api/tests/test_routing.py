@@ -125,7 +125,10 @@ def test_eval_updates_routing_stats(client: TestClient, db_session) -> None:
     route_key = f"{run.workflow_id}:{run.workflow_version_id}:ag1"
     _use_ch({str(run.id): [_routing_row(run, route_key, "mock-cheap")]})
 
-    resp = client.post(f"/runs/{run.id}/eval", json={"eval_types": ["latency", "cost", "llm_as_judge"]})
+    resp = client.post(
+        f"/runs/{run.id}/eval",
+        json={"eval_types": ["latency", "cost", "exact_match"], "expected_output": {"x": 1}},
+    )
     assert resp.status_code == 201
 
     stats = client.get("/routing/stats", params={"route_key": route_key}).json()
@@ -133,8 +136,21 @@ def test_eval_updates_routing_stats(client: TestClient, db_session) -> None:
     s = stats[0]
     assert s["model_name"] == "mock-cheap"
     assert s["pulls"] == 1
-    assert s["average_reward"] > 0.0
-    assert s["average_quality_score"] > 0.0
+    # quality 1.0; latency 1 - 100/8000; resource 1 - 0/1000 tokens (local, $0)
+    assert s["average_quality_score"] == 1.0
+    assert s["average_reward"] == pytest.approx(0.7 + 0.2 * (1 - 100 / 8000) + 0.1, abs=1e-6)
+
+
+def test_eval_without_quality_signal_does_not_update_router(client: TestClient, db_session) -> None:
+    """Latency/cost alone are not quality: missing feedback must not count as a pull."""
+    run = _make_run(db_session, total_latency_ms=100, output_json={"x": 1})
+    route_key = f"{run.workflow_id}:{run.workflow_version_id}:ag1"
+    _use_ch({str(run.id): [_routing_row(run, route_key, "mock-cheap")]})
+    client.post(f"/runs/{run.id}/eval", json={"eval_types": ["latency", "cost"]})
+    assert client.get("/routing/stats", params={"route_key": route_key}).json() == []
+    # A later quality eval (delayed feedback) then updates the router exactly once.
+    client.post(f"/runs/{run.id}/eval", json={"eval_types": ["exact_match"], "expected_output": {"x": 1}})
+    assert client.get("/routing/stats", params={"route_key": route_key}).json()[0]["pulls"] == 1
 
 
 def test_repeated_eval_does_not_double_count(client: TestClient, db_session) -> None:
@@ -142,11 +158,12 @@ def test_repeated_eval_does_not_double_count(client: TestClient, db_session) -> 
     route_key = f"{run.workflow_id}:{run.workflow_version_id}:ag1"
     _use_ch({str(run.id): [_routing_row(run, route_key, "mock-cheap")]})
 
-    client.post(f"/runs/{run.id}/eval", json={"eval_types": ["latency"]})
-    client.post(f"/runs/{run.id}/eval", json={"eval_types": ["latency"]})
+    body = {"eval_types": ["exact_match"], "expected_output": {"x": 1}}
+    client.post(f"/runs/{run.id}/eval", json=body)
+    client.post(f"/runs/{run.id}/eval", json=body)
 
     stats = client.get("/routing/stats", params={"route_key": route_key}).json()
-    assert stats[0]["pulls"] == 1  # only the first eval counted
+    assert stats[0]["pulls"] == 1  # only the first quality eval counted
 
 
 def test_eval_without_routing_decision_no_stats(client: TestClient, db_session) -> None:

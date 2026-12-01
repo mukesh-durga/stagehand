@@ -13,6 +13,7 @@ from worker.engine.errors import BudgetExceededError, RunCancelledError
 from worker.engine.metering import MeteredResult, metered_generate
 from worker.engine.nodes.base import NodeExecutor
 from worker.engine.retry_manager import RetryManager, RetryPolicy
+from worker.ai.providers.ollama_provider import ModelNotAvailableError
 from worker.engine.run_store import LeaseLostError
 
 _POLICIES = {"cheap", "strong", "adaptive"}
@@ -25,6 +26,21 @@ def _stringify(value: Any) -> str:
         return json.dumps(value)
     except (TypeError, ValueError):
         return str(value)
+
+
+def _parse_json(text: str) -> Any:
+    """Best-effort parse of a structured response (None if not JSON)."""
+    text = (text or "").strip()
+    try:
+        return json.loads(text)
+    except ValueError:
+        start, end = text.find("{"), text.rfind("}")
+        if start != -1 and end > start:
+            try:
+                return json.loads(text[start:end + 1])
+            except ValueError:
+                return None
+    return None
 
 
 def _summary(text: str, limit: int = 200) -> str:
@@ -54,6 +70,9 @@ class AgentNode(NodeExecutor):
         max_retries = min(int(config.get("maxRetries", 2)), 5)
         timeout_ms = int(config.get("timeoutMs") or config.get("timeout_ms") or 30000)
         fallback_model = config.get("fallbackModel") or config.get("fallback_model")
+        # Structured output: "json" or a JSON Schema (forwarded to providers that
+        # support it); the parsed object is exposed to downstream templates.
+        response_format = config.get("responseFormat") or config.get("response_format")
 
         settings = get_settings()
         emitter = context.emitter
@@ -149,6 +168,11 @@ class AgentNode(NodeExecutor):
                     label=label,
                     on_start=make_on_start(model, fallback),
                     slot_timeout_s=timeout_ms / 1000,
+                    **(
+                        {"format": response_format}
+                        if response_format and getattr(prov, "kind", "") == "ollama"
+                        else {}
+                    ),
                 )
 
             return attempt
@@ -160,7 +184,9 @@ class AgentNode(NodeExecutor):
             on_retry=on_retry,
             # A budget refusal is final: retrying or falling back cannot fit.
             # Losing the lease means another worker owns the run: stop.
-            non_retryable=(BudgetExceededError, LeaseLostError, RunCancelledError),
+            non_retryable=(
+                BudgetExceededError, LeaseLostError, RunCancelledError, ModelNotAvailableError
+            ),
             retry_budget=context.retry_budget,
         )
 
@@ -212,10 +238,13 @@ class AgentNode(NodeExecutor):
                 },
             )
 
-        return {
+        output = {
             "type": "agent_output",
             "node_id": node_id,
             "model": used_model,
             "text": response.text,
             "input": node_input,
         }
+        if response_format:
+            output["json"] = _parse_json(response.text)
+        return output

@@ -8,6 +8,9 @@ from pydantic import BaseModel
 
 EVAL_TYPES = (
     "exact_match",
+    "normalized_match",
+    "classification",
+    "field_accuracy",
     "json_schema",
     "tool_usage",
     "latency",
@@ -15,7 +18,20 @@ EVAL_TYPES = (
     "llm_as_judge",
 )
 
-DEFAULT_EVAL_TYPES = ["latency", "cost", "llm_as_judge"]
+# Evaluators that measure answer quality (feed the routing reward). Latency and
+# cost are resource measures and are never averaged into quality.
+QUALITY_EVAL_TYPES = (
+    "exact_match",
+    "normalized_match",
+    "classification",
+    "field_accuracy",
+    "json_schema",
+    "tool_usage",
+    "llm_as_judge",
+)
+
+# Base defaults; reference-based quality evals are added when references are given.
+DEFAULT_EVAL_TYPES = ["latency", "cost"]
 
 
 class EvalRequest(BaseModel):
@@ -26,6 +42,11 @@ class EvalRequest(BaseModel):
     max_latency_ms: int | None = None
     max_cost_usd: float | None = None
     judge_prompt: str | None = None
+    # classification: the expected label and (optionally) the allowed label set.
+    expected_label: str | None = None
+    labels: list[str] | None = None
+    # field_accuracy: expected key -> value (numbers compared with tolerance).
+    expected_fields: dict[str, Any] | None = None
 
 
 class EvalResultResponse(BaseModel):

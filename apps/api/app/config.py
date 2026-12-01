@@ -139,6 +139,14 @@ class Settings(BaseSettings):
     run_stream_key: str = "stream:workflow_runs"
     run_consumer_group: str = "stagehand-workers"
 
+    # Local LLM judge (optional): an Ollama model name enables llm_as_judge.
+    judge_model: str = ""
+    ollama_base_url: str = "http://localhost:11434"
+    judge_timeout_s: float = 60.0
+    # Routing reward normalization (see docs/evals.md).
+    reward_latency_ref_ms: float = 8000.0
+    reward_token_ref: float = 1000.0
+
     # Admission control (back-pressure): queued + running runs allowed at once,
     # globally and per workflow (fairness). Excess requests get HTTP 429.
     max_inflight_runs: int = 200

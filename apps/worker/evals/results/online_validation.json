@@ -1,0 +1,320 @@
+{
+  "cheap": "qwen2.5:0.5b",
+  "strong": "qwen2.5:3b",
+  "runs": [
+    {
+      "category": "classification",
+      "step": 0,
+      "task": "sentiment-20",
+      "status": "completed",
+      "model": "qwen2.5:0.5b",
+      "reason": "exploration: 'qwen2.5:0.5b' untried",
+      "quality": 1.0,
+      "latency_ms": 244
+    },
+    {
+      "category": "classification",
+      "step": 1,
+      "task": "sentiment-09",
+      "status": "completed",
+      "model": "qwen2.5:3b",
+      "reason": "exploration: 'qwen2.5:3b' untried",
+      "quality": 1.0,
+      "latency_ms": 194
+    },
+    {
+      "category": "classification",
+      "step": 2,
+      "task": "sentiment-25",
+      "status": "completed",
+      "model": "qwen2.5:3b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 0.0,
+      "latency_ms": 190
+    },
+    {
+      "category": "classification",
+      "step": 3,
+      "task": "ticket-11",
+      "status": "completed",
+      "model": "qwen2.5:0.5b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 0.0,
+      "latency_ms": 120
+    },
+    {
+      "category": "classification",
+      "step": 4,
+      "task": "sentiment-03",
+      "status": "completed",
+      "model": "qwen2.5:0.5b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 1.0,
+      "latency_ms": 147
+    },
+    {
+      "category": "classification",
+      "step": 5,
+      "task": "sentiment-04",
+      "status": "completed",
+      "model": "qwen2.5:3b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 1.0,
+      "latency_ms": 155
+    },
+    {
+      "category": "classification",
+      "step": 6,
+      "task": "ticket-04",
+      "status": "completed",
+      "model": "qwen2.5:0.5b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 0.0,
+      "latency_ms": 117
+    },
+    {
+      "category": "classification",
+      "step": 7,
+      "task": "sentiment-06",
+      "status": "completed",
+      "model": "qwen2.5:3b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 1.0,
+      "latency_ms": 200
+    },
+    {
+      "category": "classification",
+      "step": 8,
+      "task": "sentiment-23",
+      "status": "completed",
+      "model": "qwen2.5:3b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 1.0,
+      "latency_ms": 180
+    },
+    {
+      "category": "classification",
+      "step": 9,
+      "task": "ticket-07",
+      "status": "completed",
+      "model": "qwen2.5:3b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 0.0,
+      "latency_ms": 164
+    },
+    {
+      "category": "classification",
+      "step": 10,
+      "task": "ticket-19",
+      "status": "completed",
+      "model": "qwen2.5:0.5b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 0.0,
+      "latency_ms": 166
+    },
+    {
+      "category": "classification",
+      "step": 11,
+      "task": "ticket-02",
+      "status": "completed",
+      "model": "qwen2.5:3b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 0.0,
+      "latency_ms": 212
+    },
+    {
+      "category": "classification",
+      "step": 12,
+      "task": "sentiment-13",
+      "status": "completed",
+      "model": "qwen2.5:3b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 0.0,
+      "latency_ms": 200
+    },
+    {
+      "category": "classification",
+      "step": 13,
+      "task": "sentiment-02",
+      "status": "completed",
+      "model": "qwen2.5:0.5b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 1.0,
+      "latency_ms": 108
+    },
+    {
+      "category": "classification",
+      "step": 14,
+      "task": "sentiment-05",
+      "status": "completed",
+      "model": "qwen2.5:0.5b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 1.0,
+      "latency_ms": 123
+    },
+    {
+      "category": "tool_selection",
+      "step": 0,
+      "task": "toolsel-13",
+      "status": "completed",
+      "model": "qwen2.5:0.5b",
+      "reason": "exploration: 'qwen2.5:0.5b' untried",
+      "quality": 1.0,
+      "latency_ms": 141
+    },
+    {
+      "category": "tool_selection",
+      "step": 1,
+      "task": "toolsel-23",
+      "status": "completed",
+      "model": "qwen2.5:3b",
+      "reason": "exploration: 'qwen2.5:3b' untried",
+      "quality": 1.0,
+      "latency_ms": 222
+    },
+    {
+      "category": "tool_selection",
+      "step": 2,
+      "task": "toolsel-02",
+      "status": "completed",
+      "model": "qwen2.5:0.5b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 1.0,
+      "latency_ms": 158
+    },
+    {
+      "category": "tool_selection",
+      "step": 3,
+      "task": "toolsel-07",
+      "status": "completed",
+      "model": "qwen2.5:3b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 1.0,
+      "latency_ms": 230
+    },
+    {
+      "category": "tool_selection",
+      "step": 4,
+      "task": "toolsel-21",
+      "status": "completed",
+      "model": "qwen2.5:0.5b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 1.0,
+      "latency_ms": 382
+    },
+    {
+      "category": "tool_selection",
+      "step": 5,
+      "task": "toolsel-17",
+      "status": "completed",
+      "model": "qwen2.5:3b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 1.0,
+      "latency_ms": 228
+    },
+    {
+      "category": "tool_selection",
+      "step": 6,
+      "task": "toolsel-22",
+      "status": "completed",
+      "model": "qwen2.5:3b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 1.0,
+      "latency_ms": 358
+    },
+    {
+      "category": "tool_selection",
+      "step": 7,
+      "task": "toolsel-01",
+      "status": "completed",
+      "model": "qwen2.5:0.5b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 1.0,
+      "latency_ms": 127
+    },
+    {
+      "category": "tool_selection",
+      "step": 8,
+      "task": "toolsel-03",
+      "status": "completed",
+      "model": "qwen2.5:0.5b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 1.0,
+      "latency_ms": 187
+    },
+    {
+      "category": "tool_selection",
+      "step": 9,
+      "task": "toolsel-15",
+      "status": "completed",
+      "model": "qwen2.5:3b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 1.0,
+      "latency_ms": 261
+    },
+    {
+      "category": "tool_selection",
+      "step": 10,
+      "task": "toolsel-10",
+      "status": "completed",
+      "model": "qwen2.5:0.5b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 0.0,
+      "latency_ms": 141
+    },
+    {
+      "category": "tool_selection",
+      "step": 11,
+      "task": "toolsel-18",
+      "status": "completed",
+      "model": "qwen2.5:3b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 1.0,
+      "latency_ms": 286
+    },
+    {
+      "category": "tool_selection",
+      "step": 12,
+      "task": "toolsel-09",
+      "status": "completed",
+      "model": "qwen2.5:3b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 1.0,
+      "latency_ms": 217
+    },
+    {
+      "category": "tool_selection",
+      "step": 13,
+      "task": "toolsel-00",
+      "status": "completed",
+      "model": "qwen2.5:3b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 1.0,
+      "latency_ms": 204
+    },
+    {
+      "category": "tool_selection",
+      "step": 14,
+      "task": "toolsel-11",
+      "status": "completed",
+      "model": "qwen2.5:3b",
+      "reason": "UCB: highest exploration-adjusted reward",
+      "quality": 1.0,
+      "latency_ms": 242
+    }
+  ],
+  "by_category": {
+    "classification": {
+      "n": 15,
+      "quality_mean": 0.533,
+      "second_half_strong_share": 0.625,
+      "completed": 15
+    },
+    "tool_selection": {
+      "n": 15,
+      "quality_mean": 0.933,
+      "second_half_strong_share": 0.625,
+      "completed": 15
+    }
+  }
+}

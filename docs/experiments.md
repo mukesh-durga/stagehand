@@ -166,7 +166,191 @@ Setup: capacity 20, 80 requests from 40 concurrent clients, no consumers.
 
 ## Local-model routing evaluation (real inference)
 
-Results are filled in by Phase 6 (`apps/worker/evals`). See [evals.md](evals.md).
+Method: [evals.md](evals.md). **All numbers below come from real local
+inference** with Ollama 0.40.18 on the same M3 Pro. Models, all Q4_K_M
+quantization, default Ollama settings, `num_parallel=1`:
+
+| Role | Model | Parameters |
+|---|---|---|
+| cheap | `qwen2.5:0.5b` | 0.49B |
+| strong | `qwen2.5:3b` | 3.1B |
+| judge | `llama3.2:3b` | 3.2B (a different model family, to avoid self-preference) |
+
+Every task ran once per model at temperature 0, seed 7, after a warm-up call.
+
+- Latency is wall-clock per task, single request at a time on a Metal GPU.
+- Financial cost is **$0** (local compute). The resource term of the reward
+  therefore uses tokens.
+
+**Reproduce** (from `apps/worker`):
+
+```bash
+ollama pull qwen2.5:0.5b && ollama pull qwen2.5:3b && ollama pull llama3.2:3b
+.venv/bin/python -m evals.run_models --models qwen2.5:0.5b qwen2.5:3b       # ~10 min
+.venv/bin/python -m evals.routing_experiment --cheap qwen2.5:0.5b --strong qwen2.5:3b --seeds 30
+.venv/bin/python -m evals.online_validation --cheap qwen2.5:0.5b --strong qwen2.5:3b --per-category 15
+(cd ../api && JUDGE_MODEL=llama3.2:3b .venv/bin/python benchmarks/judge_consistency.py)
+```
+
+**Raw data** (`apps/worker/evals/results/`):
+
+- `outcomes-*.jsonl`: every output, score, latency and token count;
+- `routing_experiment.json`, `online_validation.json`, `judge_consistency.json`.
+
+### Model capability (all 202 tasks)
+
+| Category | n | 0.5B quality | 0.5B latency | 3B quality | 3B latency |
+|---|---|---|---|---|---|
+| classification | 54 | 0.59 | 29 ms | 0.74 | 73 ms |
+| extraction | 30 | 0.91 | 213 ms | 0.91 | 714 ms |
+| JSON generation | 20 | 0.99 | 240 ms | 1.00 | 694 ms |
+| multi-step workflow (real engine) | 12 | 0.00 | 170 ms | 0.42 | 483 ms |
+| reasoning | 30 | 0.27 | 68 ms | 0.57 | 2,513 ms |
+| summarization | 12 | 0.94 | 225 ms | 0.87 | 681 ms |
+| tool calling (executed) | 20 | 0.00 | 165 ms | 1.00 | 738 ms |
+| tool selection | 24 | 0.83 | 39 ms | 1.00 | 159 ms |
+| **all** | 202 | **0.586** | **118 ms** | **0.811** | **729 ms** |
+
+The two models are genuinely different:
+
+- The 0.5B model fails tool calling. It writes `116 + 41 * 8` where the task
+  needs `(116 + 41) * 8`.
+- It fails multi-step workflows, emitting malformed JSON such as a stray `}`
+  inside the expression.
+- On reasoning it answers immediately without working.
+- It **matches or beats** the 3B model on extraction, JSON generation and
+  summarization, at about a third of the latency.
+
+### Routing policies (held-out tasks, n = 80, policies trained on 122 explore tasks; mean of 30 task orderings)
+
+| Policy | Quality | Success (≥ 0.75) | Mean latency | Tokens | Strong share |
+|---|---|---|---|---|---|
+| always cheap (0.5B) | 0.548 | 0.524 | 115 ms | 101 | 0% |
+| always strong (3B) | **0.782** | 0.756 | 756 ms | 120 | 100% |
+| rule-based (table fixed before results) | 0.731 | 0.707 | 655 ms | 120 | 45% |
+| **UCB1** (per-category route key) | **0.753 ± 0.026** | 0.730 | **601 ± 123 ms** | 118 | 69% |
+| discounted UCB (γ = 0.99) | 0.753 | 0.729 | 600 ms | 118 | 69% |
+| UCB1, single global route key | 0.782 | 0.756 | 756 ms | 120 | 100% |
+| hindsight oracle (reference only) | 0.826 | — | — | — | — |
+
+**Reading the results:**
+
+- **UCB1 vs always-strong.** UCB1 kept **96.3% of the strong model's
+  held-out quality** (0.753 vs 0.782) at **20.5% lower mean latency** (601 vs
+  756 ms). The p95 latency fell only slightly (2,719 vs 2,938 ms), because it
+  is dominated by reasoning tasks, which correctly go to the strong model.
+  Token use is about the same.
+- **Exploration cost.** On the 122 explore tasks, UCB1's cumulative reward
+  regret against the oracle was 10.8 ± 1.8, with the strong model chosen 58%
+  of the time.
+- **UCB1 vs the rule table.** UCB1 beat the rule table because the rules were
+  wrong about classification. The table, written beforehand, sent
+  classification to the cheap model; the data showed it needs the strong one
+  (UCB1 routed 93% of classification to 3B). UCB1 also learned to send JSON
+  generation and summarization entirely to 0.5B, where it is as good or
+  better.
+- **Route-key granularity matters.** With one global key, UCB1 converges to
+  always-strong: the strong model is better on average, so no savings remain.
+- **The oracle bound.** The oracle (0.826) is *above* always-strong, because
+  the cheap model wins on some individual tasks. Routing per category recovers
+  part of that.
+- **Note on "quality retained".** This is a relative ratio of mean scores on
+  80 tasks. It is not an absolute guarantee, and categories differ widely (see
+  the per-category table in `routing_experiment.json`).
+
+### Feedback robustness (UCB1, held-out)
+
+| Feedback | Quality | Strong share | Mean latency |
+|---|---|---|---|
+| immediate, complete | 0.754 | 69% | 601 ms |
+| delayed 10 tasks | 0.743 | 65% | 503 ms |
+| delayed 40 tasks | 0.732 | 63% | 505 ms |
+| 30% of evaluations missing | 0.740 | 62% | 500 ms |
+| 60% of evaluations missing | 0.719 | 52% | 426 ms |
+
+Missing or late feedback degrades quality gradually: with 60% of evaluations
+missing, quality falls by 0.035. Because missing feedback never updates the
+router, it leaves more decisions at the cold-start default (the cheap model).
+
+### Non-stationary workloads (synthetic perturbations of the real logs)
+
+606-step streams; the change happens at the midpoint; metrics are taken after
+an adaptation window.
+
+| Change | Policy | Strong share after change | Mean reward after change |
+|---|---|---|---|
+| cheap-model latency ×6 | UCB1 | 69.8% | 0.809 |
+| cheap-model latency ×6 | discounted UCB (γ = 0.99) | 65.6% | 0.806 |
+| cheap-model outage (quality 0) | UCB1 | 89.4% | 0.782 |
+| cheap-model outage (quality 0) | discounted UCB (γ = 0.99) | 86.8% | 0.768 |
+
+**Discounted UCB did not beat UCB1 here.** With about 75 decisions per category
+before the change, UCB1's counts are still small enough to adapt. The
+advantage of discounting appears only after long stable histories:
+
+- in synthetic tests, UCB1 takes about 3,100 steps to switch after 10,000
+  stable steps, while discounted UCB takes about 130 (`tests/test_evals.py`);
+- the price is extra exploration while nothing changes.
+
+Production keeps UCB1. Discounted UCB is documented as the option for
+long-lived routes.
+
+### Online validation of the production loop (real processes)
+
+Setup: real API and worker processes, `MODEL_PROVIDER=ollama`, an adaptive
+agent node. Each run went through the full loop:
+
+1. the agent node's UCB reads `model_routing_stats` and picks a model;
+2. the run executes with real inference;
+3. `POST /runs/{id}/eval` scores it against the reference;
+4. `routing_service` updates the stats for the next run.
+
+Results: **30/30 runs completed**, and every decision was recorded as a
+`routing_decision` trace event.
+
+| Workflow | Runs | Quality | Strong share, 2nd half |
+|---|---|---|---|
+| classification | 15 | 0.533 | 62.5% |
+| tool selection | 15 | 0.933 | 62.5% |
+
+**A bug this caught.** The first online pass scored tool selection at 0.067
+against 1.0 offline. Cause: the API `classification` evaluator normalized the
+model output (`mock_create_ticket` → `mock create ticket`) but not the label
+set, so labels with underscores could never match. The evaluator was fixed
+and a regression test added (`test_classification_matches_underscored_labels`).
+
+Fifteen runs per route is still mostly exploration. This validates that the
+integrated loop works; it is not a policy-quality measurement.
+
+### LLM-judge consistency (24 real summaries, judge `llama3.2:3b`)
+
+- **Agreement:** the greedy and temperature-0.7 samples agreed exactly on
+  **24/24** items.
+- **Correlation with the reference metric** (keyword coverage × length
+  limit): **Pearson 0.14**, weak.
+- **Means by model:**
+
+  | Model | Judge mean | Reference mean |
+  |---|---|---|
+  | 0.5B | 0.958 | 0.938 |
+  | 3B | 0.833 | 0.868 |
+
+  Both rank 0.5B above 3B.
+
+The judge is therefore stable but only weakly aligned with the reference
+metric on this small set. Stagehand uses reference-based evaluators first and
+the judge only when no reference exists.
+
+### Limitations
+
+- **Small dataset.** 202 synthetic tasks, 80 held out. Per-category held-out
+  counts are 5–22, so category-level numbers are noisy.
+- **Offline replay.** Routing ran over logged outcomes (full information).
+  Real routing would see only the chosen model's outcome. The online check is
+  small.
+- **One machine, one generation at a time.** Under concurrent load, latencies
+  would rise and the latency term would shift routing.
+- **No API-cost claim.** Models are local, so no dollar savings are claimed.
 
 ---
 

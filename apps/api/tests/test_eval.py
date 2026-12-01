@@ -98,12 +98,19 @@ def test_eval_completed_run_default_types(client: TestClient, db_session) -> Non
     resp = _eval(client, run.id, {})
     assert resp.status_code == 201
     types = sorted(r["eval_type"] for r in resp.json())
-    assert types == ["cost", "latency", "llm_as_judge"]
+    # No reference given: only resource evals; no fabricated quality score.
+    assert types == ["cost", "latency"]
+
+
+def test_eval_defaults_add_reference_evaluators(client: TestClient, db_session) -> None:
+    run = _make_run(db_session, total_latency_ms=100, output_json={"text": "Positive."})
+    types = sorted(r["eval_type"] for r in _eval(client, run.id, {"expected_label": "positive"}).json())
+    assert types == ["classification", "cost", "latency"]
 
 
 def test_eval_failed_run_creates_results(client: TestClient, db_session) -> None:
     run = _make_run(db_session, status="failed", error_message="boom")
-    resp = _eval(client, run.id, {"eval_types": ["latency", "llm_as_judge"]})
+    resp = _eval(client, run.id, {"eval_types": ["latency", "cost"]})
     assert resp.status_code == 201
     assert len(resp.json()) == 2
 
@@ -159,12 +166,61 @@ def test_cost_eval(client: TestClient, db_session) -> None:
     assert r["cost_score"] == 1.0 and r["passed"] is True
 
 
-def test_llm_as_judge_mock(client: TestClient, db_session) -> None:
+def test_llm_as_judge_requires_configuration(client: TestClient, db_session) -> None:
+    """Without JUDGE_MODEL the judge is refused, never faked."""
     run = _make_run(db_session, status="completed", output_json={"text": "hi"})
+    resp = _eval(client, run.id, {"eval_types": ["llm_as_judge"]})
+    assert resp.status_code == 409
+    assert "JUDGE_MODEL" in resp.json()["detail"]
+
+
+def test_llm_as_judge_normalizes_and_reports_consistency(client: TestClient, db_session, monkeypatch) -> None:
+    from app.config import Settings
+    from app.services import judge
+
+    monkeypatch.setattr(judge, "get_settings", lambda: Settings(judge_model="local-judge"))
+    calls = iter([{"score": 5, "reason": "correct"}, {"score": 4, "reason": "minor gap"}])
+    monkeypatch.setattr(judge, "_call", lambda *a, **k: next(calls))
+    run = _make_run(db_session, status="completed", output_json={"text": "Paris"})
     r = _eval(client, run.id, {"eval_types": ["llm_as_judge"]}).json()[0]
-    assert r["quality_score"] == 0.85
-    assert r["passed"] is True
-    assert r["feedback"]
+    assert r["quality_score"] == 0.875  # mean(5, 4) = 4.5 -> (4.5 - 1) / 4
+    assert r["metadata_json"]["scores"] == [5, 4]
+    assert r["metadata_json"]["spread"] == 1
+    assert r["metadata_json"]["model"] == "local-judge"
+
+
+def test_judge_unreachable_is_503(client: TestClient, db_session, monkeypatch) -> None:
+    from app.config import Settings
+    from app.services import judge
+
+    monkeypatch.setattr(judge, "get_settings", lambda: Settings(judge_model="m", ollama_base_url="http://127.0.0.1:9", judge_timeout_s=1))
+    run = _make_run(db_session, status="completed", output_json={"text": "x"})
+    assert _eval(client, run.id, {"eval_types": ["llm_as_judge"]}).status_code == 503
+
+
+def test_normalized_match(client: TestClient, db_session) -> None:
+    run = _make_run(db_session, output_json={"text": "  The answer: 42! "})
+    ok = _eval(client, run.id, {"eval_types": ["normalized_match"], "expected_output": "the answer 42"}).json()[0]
+    assert ok["quality_score"] == 1.0
+    bad = _eval(client, run.id, {"eval_types": ["normalized_match"], "expected_output": "41"}).json()[0]
+    assert bad["quality_score"] == 0.0
+
+
+def test_classification_extracts_label(client: TestClient, db_session) -> None:
+    run = _make_run(db_session, output_json={"text": "I think this is NEGATIVE overall."})
+    r = _eval(client, run.id, {"eval_types": ["classification"], "expected_label": "negative",
+                               "labels": ["positive", "negative", "neutral"]}).json()[0]
+    assert r["quality_score"] == 1.0
+    assert r["format_score"] == 0.0  # not a bare label
+    assert r["metadata_json"]["predicted"] == "negative"
+
+
+def test_field_accuracy_uses_structured_output(client: TestClient, db_session) -> None:
+    run = _make_run(db_session, output_json={"json": {"name": "Ana Silva", "amount": "1,250.00", "date": "2026-03-01"}})
+    r = _eval(client, run.id, {"eval_types": ["field_accuracy"], "expected_fields": {
+        "name": "ana silva", "amount": 1250, "date": "2026-03-02"}}).json()[0]
+    assert r["quality_score"] == round(2 / 3, 4)
+    assert r["metadata_json"]["fields"] == {"name": True, "amount": True, "date": False}
 
 
 def test_unknown_eval_type_400(client: TestClient, db_session) -> None:
@@ -178,3 +234,12 @@ def test_list_evals_returns_stored(client: TestClient, db_session) -> None:
     resp = client.get(f"/runs/{run.id}/evals")
     assert resp.status_code == 200
     assert {r["eval_type"] for r in resp.json()} == {"latency", "cost"}
+
+
+def test_classification_matches_underscored_labels(client: TestClient, db_session) -> None:
+    """Regression: underscores in labels must survive normalization (found by online validation)."""
+    run = _make_run(db_session, output_json={"text": "mock_create_ticket"})
+    labels = ["calculator", "mock_search", "mock_create_ticket", "mock_send_notification"]
+    r = _eval(client, run.id, {"eval_types": ["classification"],
+                               "expected_label": "mock_create_ticket", "labels": labels}).json()[0]
+    assert r["quality_score"] == 1.0 and r["format_score"] == 1.0

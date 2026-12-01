@@ -53,7 +53,7 @@ DB tests errored with "password authentication failed" — environment, not code
 | 3 | Idempotent tools & safe recovery | done (API 128, worker 130) | see git log |
 | 4 | Parallel DAG, scheduling, backpressure | done (API 136, worker 145) | see git log |
 | 5 | Benchmarks & fault injection | done (results in docs/experiments.md) | see git log |
-| 6 | Real local LLM inference, routing, evals | pending | |
+| 6 | Real local LLM inference, routing, evals | done (API 144, worker 166) | see git log |
 | 7 | Security, multi-tenancy, API hardening | pending | |
 | 8 | Conditional router node | pending | |
 | 9 | Observability | pending | |
@@ -116,6 +116,16 @@ DB tests errored with "password authentication failed" — environment, not code
 - Ollama 0.40.18 installed via brew; `ollama serve` runs as a session background
   process (not a login service). Models: qwen2.5:0.5b (cheap), qwen2.5:3b
   (strong), llama3.2:3b (judge), all Q4_K_M.
+- D16. Phase 6: Ollama provider; evals/ (202-task dataset, stratified 60/40,
+  deterministic scorers, run_models -> outcomes jsonl, routing_experiment
+  offline replay w/ production compute_ucb_score, online_validation real loop).
+  API: new evaluators (normalized_match, classification, field_accuracy), real
+  local judge (409 if JUDGE_MODEL unset; greedy + T0.7 samples), reward
+  normalized (latency/8000ms, tokens/1000 for $0 runs), router updated only on
+  first QUALITY eval (missing feedback != neutral). Results: UCB1 96.3% of
+  strong quality at -20.5% latency (heldout n=80). Found+fixed classification
+  underscore-normalization bug via online validation. D-UCB(0.99) not better on
+  short real streams; better only after long stable histories (synthetic test).
 - D13. PROCESS: python patch scripts must assert anchors are unique/non-empty
   (an empty slice once corrupted NodeConfigPanel.tsx; restored from git).
 - D11. Test infra: tests/test_durable.py uses real Redis + committed rows with
@@ -123,10 +133,15 @@ DB tests errored with "password authentication failed" — environment, not code
 
 ## Next task
 
-Phase 5: benchmarks/ suite (apps/worker/benchmarks): real worker subprocesses
-(1/2/4/8), mock provider with seeded latency via env, enqueue N runs, measure
-throughput, p50/p95/p99 e2e + queue wait (from DB timestamps), node rate,
-completion/failure/retry rates, CPU/mem (psutil if available else ps),
-fault injection (SIGKILL worker mid-run, STAGEHAND_FAULTS exit, duplicates,
-queue saturation 429s), seq vs parallel, raw JSON results + env/hardware/git sha,
-docs/experiments.md section. Keep simulated routing benchmark separate.
+Phase 7: security. workflows.owner_id (migration 0015, nullable; legacy rows
+invisible; scripts/claim_orphans.py), authz helpers returning 404 for foreign
+resources on every route (workflows, versions, runs, trace, nodes, receipts,
+resolve/resume/cancel, eval, replay, diff both runs, routing stats/reset scoped,
+usage scoped, templates clone owner, ops requires auth), WS auth via
+Sec-WebSocket-Protocol "bearer,<token>" before accept + frontend ws.ts, Redis
+rate limiter (auth by IP, runs by user; fail-open documented), per-user active
+run quota in admission, body size limit 413, safe 500 handler + request id,
+JWT require exp/sub, dummy-hash timing on signin, prod secret length check,
+trace redaction of secrets + secret scrubbing before providers, tool input size
+cap, pip-audit/npm audit. Test client fixture authenticates by default; update
+test helpers to set owner_id; cross-user IDOR tests.

@@ -1,0 +1,281 @@
+{
+  "judge_model": "llama3.2:3b",
+  "n": 24,
+  "exact_agreement_rate": 1.0,
+  "mean_spread": 0,
+  "pearson_judge_vs_reference": 0.139,
+  "judge_mean_by_model": {
+    "qwen2.5:0.5b": 0.958,
+    "qwen2.5:3b": 0.833
+  },
+  "reference_mean_by_model": {
+    "qwen2.5:0.5b": 0.938,
+    "qwen2.5:3b": 0.868
+  },
+  "rows": [
+    {
+      "task": "summary-00",
+      "model": "qwen2.5:0.5b",
+      "reference_quality": 0.75,
+      "judge_quality": 1.0,
+      "scores": [
+        5,
+        5
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-01",
+      "model": "qwen2.5:0.5b",
+      "reference_quality": 1.0,
+      "judge_quality": 1.0,
+      "scores": [
+        5,
+        5
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-02",
+      "model": "qwen2.5:0.5b",
+      "reference_quality": 1.0,
+      "judge_quality": 1.0,
+      "scores": [
+        5,
+        5
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-03",
+      "model": "qwen2.5:0.5b",
+      "reference_quality": 1.0,
+      "judge_quality": 1.0,
+      "scores": [
+        5,
+        5
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-04",
+      "model": "qwen2.5:0.5b",
+      "reference_quality": 1.0,
+      "judge_quality": 0.75,
+      "scores": [
+        4,
+        4
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-05",
+      "model": "qwen2.5:0.5b",
+      "reference_quality": 1.0,
+      "judge_quality": 1.0,
+      "scores": [
+        5,
+        5
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-06",
+      "model": "qwen2.5:0.5b",
+      "reference_quality": 0.75,
+      "judge_quality": 0.75,
+      "scores": [
+        4,
+        4
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-07",
+      "model": "qwen2.5:0.5b",
+      "reference_quality": 1.0,
+      "judge_quality": 1.0,
+      "scores": [
+        5,
+        5
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-08",
+      "model": "qwen2.5:0.5b",
+      "reference_quality": 1.0,
+      "judge_quality": 1.0,
+      "scores": [
+        5,
+        5
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-09",
+      "model": "qwen2.5:0.5b",
+      "reference_quality": 1.0,
+      "judge_quality": 1.0,
+      "scores": [
+        5,
+        5
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-10",
+      "model": "qwen2.5:0.5b",
+      "reference_quality": 1.0,
+      "judge_quality": 1.0,
+      "scores": [
+        5,
+        5
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-11",
+      "model": "qwen2.5:0.5b",
+      "reference_quality": 0.75,
+      "judge_quality": 1.0,
+      "scores": [
+        5,
+        5
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-00",
+      "model": "qwen2.5:3b",
+      "reference_quality": 1.0,
+      "judge_quality": 1.0,
+      "scores": [
+        5,
+        5
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-01",
+      "model": "qwen2.5:3b",
+      "reference_quality": 1.0,
+      "judge_quality": 0.75,
+      "scores": [
+        4,
+        4
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-02",
+      "model": "qwen2.5:3b",
+      "reference_quality": 1.0,
+      "judge_quality": 0.75,
+      "scores": [
+        4,
+        4
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-03",
+      "model": "qwen2.5:3b",
+      "reference_quality": 0.75,
+      "judge_quality": 0.75,
+      "scores": [
+        4,
+        4
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-04",
+      "model": "qwen2.5:3b",
+      "reference_quality": 0.75,
+      "judge_quality": 0.75,
+      "scores": [
+        4,
+        4
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-05",
+      "model": "qwen2.5:3b",
+      "reference_quality": 0.6666666666666666,
+      "judge_quality": 1.0,
+      "scores": [
+        5,
+        5
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-06",
+      "model": "qwen2.5:3b",
+      "reference_quality": 1.0,
+      "judge_quality": 0.75,
+      "scores": [
+        4,
+        4
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-07",
+      "model": "qwen2.5:3b",
+      "reference_quality": 0.5,
+      "judge_quality": 1.0,
+      "scores": [
+        5,
+        5
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-08",
+      "model": "qwen2.5:3b",
+      "reference_quality": 1.0,
+      "judge_quality": 1.0,
+      "scores": [
+        5,
+        5
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-09",
+      "model": "qwen2.5:3b",
+      "reference_quality": 1.0,
+      "judge_quality": 0.75,
+      "scores": [
+        4,
+        4
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-10",
+      "model": "qwen2.5:3b",
+      "reference_quality": 1.0,
+      "judge_quality": 1.0,
+      "scores": [
+        5,
+        5
+      ],
+      "spread": 0
+    },
+    {
+      "task": "summary-11",
+      "model": "qwen2.5:3b",
+      "reference_quality": 0.75,
+      "judge_quality": 0.5,
+      "scores": [
+        3,
+        3
+      ],
+      "spread": 0
+    }
+  ]
+}
