@@ -281,3 +281,38 @@ class TraceEmitter:
                 "exploration_weight": exploration_weight,
             },
         )
+
+    # --- budget events (runtime upgrade phase 1) ---
+
+    def emit_budget_warning(self, snapshot: dict[str, Any]) -> TraceEvent:
+        return self.emit(
+            "budget_warning",
+            "running",
+            estimated_cost_usd=float(snapshot.get("consumed_usd") or 0.0),
+            metadata={"budget": snapshot},
+        )
+
+    def emit_budget_exceeded(
+        self,
+        *,
+        node_id: str,
+        kind: str,
+        requested: float,
+        available: float,
+        limit: float,
+        snapshot: dict[str, Any],
+    ) -> TraceEvent:
+        return self.emit(
+            "budget_exceeded",
+            "failed",
+            node_id=node_id,
+            estimated_cost_usd=float(snapshot.get("consumed_usd") or 0.0),
+            error_message=f"{kind} budget exceeded",
+            metadata={
+                "kind": kind,
+                "requested": requested,
+                "available": available,
+                "limit": limit,
+                "budget": snapshot,
+            },
+        )

@@ -64,6 +64,12 @@ class WorkflowRun(Base):
         Numeric(12, 6), nullable=True
     )
 
+    # Resolved limits (max_steps, max_runtime_seconds, max_cost_usd, max_tokens).
+    run_config_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    # Latest budget ledger snapshot written by the worker.
+    budget_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    termination_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
     started_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

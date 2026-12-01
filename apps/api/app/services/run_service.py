@@ -17,7 +17,7 @@ from app.db.models.run import WorkflowRun
 from app.db.redis import RUN_QUEUE_KEY
 from app.db.repositories.run_repository import RunRepository
 from app.db.repositories.workflow_repository import WorkflowRepository
-from app.schemas.run import RunConfig, WorkflowRunCreate, WorkflowRunResponse
+from app.schemas.run import RunBudget, RunConfig, WorkflowRunCreate, WorkflowRunResponse
 from app.services.exceptions import (
     RunNotFoundError,
     WorkflowNotFoundError,
@@ -25,6 +25,44 @@ from app.services.exceptions import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _budget(run: WorkflowRun) -> RunBudget | None:
+    """Combine configured limits with the worker's latest ledger snapshot."""
+    cfg = run.run_config_json or {}
+    snap = run.budget_json or {}
+    if not cfg and not snap:
+        return None
+    limit_usd = snap.get("limit_usd", cfg.get("max_cost_usd"))
+    limit_tokens = snap.get("limit_tokens", cfg.get("max_tokens"))
+    consumed_usd = float(snap.get("consumed_usd") or 0.0)
+    consumed_tokens = int(snap.get("consumed_tokens") or 0)
+    reserved_usd = float(snap.get("reserved_usd") or 0.0)
+    ratios = []
+    if limit_usd:
+        ratios.append(consumed_usd / float(limit_usd))
+    if limit_tokens:
+        ratios.append(consumed_tokens / float(limit_tokens))
+    return RunBudget(
+        limit_usd=float(limit_usd) if limit_usd is not None else None,
+        consumed_usd=consumed_usd,
+        remaining_usd=(
+            max(0.0, float(limit_usd) - consumed_usd - reserved_usd)
+            if limit_usd is not None
+            else None
+        ),
+        limit_tokens=int(limit_tokens) if limit_tokens is not None else None,
+        consumed_tokens=consumed_tokens,
+        remaining_tokens=(
+            max(0, int(limit_tokens) - consumed_tokens)
+            if limit_tokens is not None
+            else None
+        ),
+        reserved_usd=reserved_usd,
+        overrun_usd=float(snap.get("overrun_usd") or 0.0),
+        utilization=round(max(ratios), 6) if ratios else None,
+        cost_sources=list(snap.get("cost_sources") or []),
+    )
 
 
 def _to_response(run: WorkflowRun) -> WorkflowRunResponse:
@@ -43,6 +81,9 @@ def _to_response(run: WorkflowRun) -> WorkflowRunResponse:
         estimated_cost_usd=(
             float(run.estimated_cost_usd) if run.estimated_cost_usd is not None else None
         ),
+        termination_reason=run.termination_reason,
+        run_config=run.run_config_json,
+        budget=_budget(run),
         started_at=run.started_at,
         completed_at=run.completed_at,
         created_at=run.created_at,
@@ -50,10 +91,11 @@ def _to_response(run: WorkflowRun) -> WorkflowRunResponse:
     )
 
 
-def _resolve_run_config(run_config: RunConfig | None) -> dict[str, float | int]:
+def _resolve_run_config(run_config: RunConfig | None) -> dict[str, float | int | None]:
     settings = get_settings()
     rc = run_config or RunConfig()
     return {
+        "max_tokens": rc.max_tokens,
         "max_steps": rc.max_steps if rc.max_steps is not None else settings.default_max_steps,
         "max_cost_usd": (
             rc.max_cost_usd if rc.max_cost_usd is not None else settings.default_max_cost_usd
@@ -120,13 +162,13 @@ def create_run(
         workflow_version_id=workflow.current_version_id,
         status="queued",
         input_json=data.input or {},
+        run_config_json=_resolve_run_config(data.run_config),
     )
     RunRepository(db).add(run)
     db.commit()
     db.refresh(run)
 
-    run_config = _resolve_run_config(data.run_config)
-    _dispatch_run(redis_client, run, run_config, background_tasks)
+    _dispatch_run(redis_client, run, run.run_config_json or {}, background_tasks)
 
     return _to_response(run)
 
@@ -157,13 +199,14 @@ def replay_run(
         status="queued",
         input_json=original.input_json or {},
         replay_of_run_id=original.id,
+        # Replays keep the original's limits so comparisons are like-for-like.
+        run_config_json=original.run_config_json or _resolve_run_config(None),
     )
     repo.add(replay)
     db.commit()
     db.refresh(replay)
 
-    run_config = _resolve_run_config(None)
-    _dispatch_run(redis_client, replay, run_config, background_tasks)
+    _dispatch_run(redis_client, replay, replay.run_config_json or {}, background_tasks)
 
     return _to_response(replay)
 

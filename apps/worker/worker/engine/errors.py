@@ -23,3 +23,60 @@ class MaxRuntimeExceededError(EngineError):
 
 class InvalidJobError(Exception):
     """A Redis job payload was malformed (handled outside the run lifecycle)."""
+
+
+class BudgetExceededError(EngineError):
+    """A model call (or the run) would exceed the run's cost or token budget."""
+
+    def __init__(
+        self,
+        kind: str,
+        *,
+        requested: float,
+        available: float,
+        limit: float,
+        node_id: str = "",
+    ) -> None:
+        self.kind = kind  # "cost" | "tokens"
+        self.requested = requested
+        self.available = available
+        self.limit = limit
+        self.node_id = node_id
+        unit = "USD" if kind == "cost" else "tokens"
+        super().__init__(
+            f"Run {kind} budget exceeded: requested {requested:g} {unit}, "
+            f"available {available:g} of {limit:g} {unit}."
+        )
+
+
+class RunCancelledError(EngineError):
+    """The run was cancelled (e.g. a sibling branch failed or ownership was lost)."""
+
+
+# Stable, machine-readable termination reasons stored on workflow_runs.
+TERMINATION_REASONS = {
+    "completed",
+    "budget_exceeded",
+    "max_steps_exceeded",
+    "max_runtime_exceeded",
+    "node_failed",
+    "validation_failed",
+    "cancelled",
+    "error",
+}
+
+
+def termination_reason_for(exc: BaseException) -> str:
+    if isinstance(exc, BudgetExceededError):
+        return "budget_exceeded"
+    if isinstance(exc, MaxStepsExceededError):
+        return "max_steps_exceeded"
+    if isinstance(exc, MaxRuntimeExceededError):
+        return "max_runtime_exceeded"
+    if isinstance(exc, (GraphValidationError, WorkflowLoadError)):
+        return "validation_failed"
+    if isinstance(exc, RunCancelledError):
+        return "cancelled"
+    if isinstance(exc, EngineError):
+        return "node_failed"
+    return "error"

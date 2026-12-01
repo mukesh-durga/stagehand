@@ -19,6 +19,10 @@ logger = logging.getLogger(__name__)
 T = TypeVar("T")
 
 
+class OperationTimeoutError(TimeoutError):
+    """An attempt exceeded its timeout. Its outcome (and any billing) is unknown."""
+
+
 @dataclass
 class RetryPolicy:
     max_retries: int = 2
@@ -62,14 +66,20 @@ class RetryManager:
         timeout_s = self.policy.timeout_ms / 1000 if self.policy.timeout_ms else None
         if not timeout_s:
             return operation()
-        with ThreadPoolExecutor(max_workers=1) as executor:
-            future = executor.submit(operation)
-            try:
-                return future.result(timeout=timeout_s)
-            except FuturesTimeout as exc:
-                raise TimeoutError(
-                    f"operation timed out after {self.policy.timeout_ms}ms"
-                ) from exc
+        # Not a `with` block: ThreadPoolExecutor.__exit__ waits for the call to
+        # finish, which made timeouts ineffective. On timeout we abandon the
+        # thread (Python cannot kill it); the operation is responsible for
+        # settling its own side effects (e.g. budget reservations) when it ends.
+        executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="timed-call")
+        future = executor.submit(operation)
+        try:
+            return future.result(timeout=timeout_s)
+        except FuturesTimeout as exc:
+            raise OperationTimeoutError(
+                f"operation timed out after {self.policy.timeout_ms}ms"
+            ) from exc
+        finally:
+            executor.shutdown(wait=False, cancel_futures=True)
 
     def run(self, operation: Callable[[], T]) -> T:
         for attempt in range(self.policy.max_retries + 1):

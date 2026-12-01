@@ -9,6 +9,7 @@ from worker.ai.providers.base import (
     ModelResponse,
     estimate_tokens,
 )
+from worker.ai.pricing import price_for
 
 
 class MockModelProvider(ModelProvider):
@@ -17,13 +18,28 @@ class MockModelProvider(ModelProvider):
     - ``force_failure``: every call raises ModelProviderError.
     - ``fail_times``: the first N calls raise, then calls succeed.
 
+    - ``delay_ms``: sleep before answering (controlled-latency workloads).
+    - ``report_usage``: when False, return no token usage (missing-metadata path).
+
     The call counter is per-instance, so it persists across RetryManager retries
-    within a single node execution.
+    within a single node execution. Costs use simulated prices
+    (``worker.ai.pricing.MOCK_PRICE_PER_1K``); no money is ever spent.
     """
 
-    def __init__(self, *, fail_times: int = 0, force_failure: bool = False) -> None:
+    kind = "mock"
+
+    def __init__(
+        self,
+        *,
+        fail_times: int = 0,
+        force_failure: bool = False,
+        delay_ms: int = 0,
+        report_usage: bool = True,
+    ) -> None:
         self.fail_times = fail_times
         self.force_failure = force_failure
+        self.delay_ms = delay_ms
+        self.report_usage = report_usage
         self._calls = 0
 
     def generate(
@@ -43,6 +59,8 @@ class MockModelProvider(ModelProvider):
             )
 
         start = time.monotonic()
+        if self.delay_ms:
+            time.sleep(self.delay_ms / 1000)
         user = next(
             (m.get("content", "") for m in reversed(messages) if m.get("role") == "user"),
             "",
@@ -50,14 +68,25 @@ class MockModelProvider(ModelProvider):
         snippet = user[:80]
         text = f"Mock model response for: {snippet}" if snippet else "Mock model response"
         input_tokens = estimate_tokens(messages)
-        output_tokens = len(text.split())
+        output_tokens = min(len(text.split()), max_tokens)
         latency_ms = int((time.monotonic() - start) * 1000)
+        if not self.report_usage:
+            return ModelResponse(
+                text=text,
+                model_name=model,
+                latency_ms=latency_ms,
+                raw_response={"mock": True},
+                usage_reported=False,
+                cost_source="unknown",
+            )
+        price = price_for("mock", model)
         return ModelResponse(
             text=text,
             model_name=model,
             input_tokens=input_tokens,
             output_tokens=output_tokens,
-            estimated_cost_usd=0.0,
+            estimated_cost_usd=price.cost(input_tokens, output_tokens),
             latency_ms=latency_ms,
             raw_response={"mock": True},
+            cost_source=price.source,
         )

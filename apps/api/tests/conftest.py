@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.db.postgres import engine, get_db
+from app.db.redis import get_redis
 from app.main import app
 
 
@@ -45,3 +46,22 @@ def client(db_session: Session) -> Iterator[TestClient]:
             yield test_client
     finally:
         app.dependency_overrides.pop(get_db, None)
+
+
+class FakeRedis:
+    """Captures rpush calls so tests can assert on the enqueued job."""
+
+    def __init__(self) -> None:
+        self.lists: dict[str, list[str]] = {}
+
+    def rpush(self, key: str, value: str) -> int:
+        self.lists.setdefault(key, []).append(value)
+        return len(self.lists[key])
+
+
+@pytest.fixture
+def fake_redis() -> FakeRedis:
+    fake = FakeRedis()
+    app.dependency_overrides[get_redis] = lambda: fake
+    yield fake
+    app.dependency_overrides.pop(get_redis, None)

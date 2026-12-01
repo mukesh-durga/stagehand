@@ -1,0 +1,93 @@
+"""Budget-metered model calls.
+
+``metered_generate`` is what every model invocation goes through (primary
+attempts, retries, fallbacks, and any tool that calls a model). It reserves the
+worst case before calling the provider and reconciles afterwards.
+
+It runs *inside* the RetryManager's timed thread. If the RetryManager times the
+attempt out, this function keeps running in the abandoned thread and settles its
+reservation when the provider finally returns; until then the reservation stays
+outstanding and counts against the budget (conservative). Anything still
+outstanding at run end is charged in full by ``BudgetLedger.settle_outstanding``.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from collections.abc import Callable
+from typing import Any
+
+from worker.ai.pricing import estimate_input_tokens, price_for
+from worker.ai.providers.base import Message, ModelProvider, ModelResponse
+from worker.engine.budget import BudgetLedger
+
+
+@dataclass
+class MeteredResult:
+    response: ModelResponse
+    reserved_cost_usd: float
+    reserved_tokens: int
+    usage_source: str  # provider_reported | estimated_conservative
+
+
+def metered_generate(
+    ledger: BudgetLedger,
+    provider: ModelProvider,
+    *,
+    model: str,
+    messages: list[Message],
+    temperature: float,
+    max_tokens: int,
+    node_id: str,
+    label: str,
+    on_start: Callable[[], None] | None = None,
+    **extra: Any,
+) -> MeteredResult:
+    price = price_for(getattr(provider, "kind", "unknown"), model)
+    est_input = estimate_input_tokens(messages)
+    reserve_tokens = est_input + max_tokens
+    reserve_cost = price.cost(est_input, max_tokens)
+
+    res = ledger.reserve(
+        node_id=node_id, label=label, cost_usd=reserve_cost, tokens=reserve_tokens
+    )
+    try:
+        if on_start is not None:
+            on_start()  # e.g. emit model_called only once the call is admitted
+        response = provider.generate(
+            model=model,
+            messages=messages,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            **extra,
+        )
+    except BaseException:
+        # Provider raised before returning a billable response. We assume no
+        # charge (true for connection errors / 4xx / 5xx on the APIs we use).
+        ledger.release(res)
+        raise
+
+    missing_usage = (not response.usage_reported) or (
+        response.input_tokens == 0 and response.output_tokens == 0 and bool(response.text)
+    )
+    if missing_usage:
+        # No usage metadata: charge the full worst case rather than trusting zero.
+        ledger.commit_reserved(res, cost_source="estimated_conservative")
+        response.input_tokens = response.input_tokens or est_input
+        response.output_tokens = response.output_tokens or max_tokens
+        response.estimated_cost_usd = reserve_cost
+        response.cost_source = "estimated_conservative"
+        usage_source = "estimated_conservative"
+    else:
+        actual_cost = price.cost(response.input_tokens, response.output_tokens)
+        response.estimated_cost_usd = actual_cost
+        response.cost_source = response.cost_source or price.source
+        ledger.commit(
+            res,
+            cost_usd=actual_cost,
+            tokens=response.input_tokens + response.output_tokens,
+            cost_source=response.cost_source,
+        )
+        usage_source = "provider_reported"
+
+    return MeteredResult(response, reserve_cost, reserve_tokens, usage_source)

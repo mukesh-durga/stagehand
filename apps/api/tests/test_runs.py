@@ -4,31 +4,12 @@ import json
 import uuid
 from typing import Any
 
-import pytest
 from fastapi.testclient import TestClient
 
 from app.db.models.run import WorkflowRun
-from app.db.redis import RUN_QUEUE_KEY, get_redis
-from app.main import app
+from app.db.redis import RUN_QUEUE_KEY
 
-
-class FakeRedis:
-    """Captures rpush calls so tests can assert on the enqueued job."""
-
-    def __init__(self) -> None:
-        self.lists: dict[str, list[str]] = {}
-
-    def rpush(self, key: str, value: str) -> int:
-        self.lists.setdefault(key, []).append(value)
-        return len(self.lists[key])
-
-
-@pytest.fixture
-def fake_redis() -> FakeRedis:
-    fake = FakeRedis()
-    app.dependency_overrides[get_redis] = lambda: fake
-    yield fake
-    app.dependency_overrides.pop(get_redis, None)
+from .conftest import FakeRedis
 
 
 def valid_graph() -> dict[str, Any]:
@@ -138,6 +119,7 @@ def test_redis_enqueue_called_with_payload(
     assert job["workflow_version_id"] == wf["current_version_id"]
     assert job["input"] == {"query": "go"}
     assert job["run_config"] == {
+        "max_tokens": None,
         "max_steps": 25,
         "max_cost_usd": 0.5,
         "max_runtime_seconds": 120,

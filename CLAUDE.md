@@ -862,6 +862,21 @@ Proceed with Milestone 1 only. Implement the FastAPI backend foundation with con
 
 ---
 
+## Approved Multi-Phase Upgrade Workflow (2026-12-01)
+
+The owner approved a 13-phase runtime upgrade (budgets, durable execution,
+idempotent tools, parallel DAG, benchmarks, local LLM evals, security, conditional
+routing, observability, performance, CI, demo workflows, docs). For that upgrade
+only, rule 3 ("explain files before coding") is satisfied by the tracker, and
+phases proceed consecutively without waiting for approval between them.
+
+- Tracker / resume point: `docs/upgrade/PROGRESS.md`.
+- Work on branch `runtime-hardening`; one scoped commit per phase; no push/merge.
+- Still stop for destructive operations, credentials, paid resources, or
+  irreversible actions. All other rules in this file still apply.
+
+---
+
 ## Definition of Done for Each Milestone
 
 Each milestone is complete only when:

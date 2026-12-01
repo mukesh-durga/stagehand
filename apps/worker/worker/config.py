@@ -59,6 +59,10 @@ class Settings(BaseSettings):
     default_max_cost_usd: float = 0.50
     default_max_steps: int = 25
     default_max_runtime_seconds: int = 120
+    # Optional per-run token ceiling (input + output across all model calls).
+    default_max_tokens: int | None = None
+    # Emit a budget_warning trace event once utilization crosses this ratio.
+    budget_warn_ratio: float = 0.8
 
     # AI providers / models (optional; mock provider is used when keys are absent)
     openai_api_key: str = ""

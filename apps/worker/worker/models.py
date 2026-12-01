@@ -86,6 +86,11 @@ class WorkflowRun(Base):
     total_input_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     total_output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     estimated_cost_usd: Mapped[float | None] = mapped_column(Numeric(12, 6), nullable=True)
+    # Resolved per-run limits (max_steps, max_runtime_seconds, max_cost_usd, max_tokens).
+    run_config_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    # Latest budget ledger snapshot (updated as the run progresses).
+    budget_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    termination_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
     started_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

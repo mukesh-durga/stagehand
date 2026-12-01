@@ -3,7 +3,10 @@
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from collections.abc import Callable
 from typing import Any
+
+from worker.engine.budget import BudgetLedger
 
 
 @dataclass
@@ -24,6 +27,13 @@ class ExecutionContext:
     emitter: Any = None
     # DB session for nodes that need persistence (e.g. UCB routing reads).
     db: Any = None
+    # Shared, lock-guarded budget ledger (cost + token limits) for the run.
+    budget: BudgetLedger = field(default_factory=BudgetLedger)
+    max_tokens: int | None = None
+    # Set by the orchestrator when a node raises (termination_reason=node_failed).
+    failed_node_id: str | None = None
+    # Hook invoked after each node completes (live budget persistence).
+    on_node_completed: Callable[[str], None] | None = None
 
     def elapsed_seconds(self) -> float:
         return time.monotonic() - self._started_monotonic

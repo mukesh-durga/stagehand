@@ -9,6 +9,8 @@ from worker.ai.providers.mock_provider import MockModelProvider
 from worker.ai.ucb_router import select_model
 from worker.config import get_settings
 from worker.engine.context import ExecutionContext
+from worker.engine.errors import BudgetExceededError
+from worker.engine.metering import MeteredResult, metered_generate
 from worker.engine.nodes.base import NodeExecutor
 from worker.engine.retry_manager import RetryManager, RetryPolicy
 
@@ -92,21 +94,31 @@ class AgentNode(NodeExecutor):
             {"role": "user", "content": _stringify(node_input)},
         ]
 
+        # The RetryManager reports the attempt number; model_called is emitted
+        # only after the budget reservation admits the call (see metering).
+        current_attempt = {"n": 0}
+
         def make_on_attempt(model: str, fallback: bool):
             def _on_attempt(attempt: int) -> None:
+                current_attempt["n"] = attempt
+
+            return _on_attempt
+
+        def make_on_start(model: str, fallback: bool):
+            def _on_start() -> None:
                 if emitter is not None:
                     emitter.emit_model_called(
                         node_id,
                         model,
                         metadata={
                             "model_policy": policy,
-                            "attempt": attempt,
+                            "attempt": current_attempt["n"],
                             "fallback": fallback,
                             "prompt_summary": _summary(prompt),
                         },
                     )
 
-            return _on_attempt
+            return _on_start
 
         def on_retry(attempt: int, exc: BaseException, delay_ms: int) -> None:
             if emitter is not None:
@@ -119,22 +131,36 @@ class AgentNode(NodeExecutor):
                     model_name=model_name,
                 )
 
-        def call(prov: Any, model: str):
-            return lambda: prov.generate(
+        ledger = context.budget
+
+        def call(prov: Any, model: str, label: str, fallback: bool):
+            # Every attempt (retry or fallback) reserves budget independently.
+            return lambda: metered_generate(
+                ledger,
+                prov,
                 model=model,
                 messages=messages,
                 temperature=temperature,
                 max_tokens=max_tokens,
+                node_id=node_id,
+                label=label,
+                on_start=make_on_start(model, fallback),
             )
 
         policy_obj = RetryPolicy(max_retries=max_retries, timeout_ms=timeout_ms)
         rm = RetryManager(
-            policy_obj, on_attempt=make_on_attempt(model_name, False), on_retry=on_retry
+            policy_obj,
+            on_attempt=make_on_attempt(model_name, False),
+            on_retry=on_retry,
+            # A budget refusal is final: retrying or falling back cannot fit.
+            non_retryable=(BudgetExceededError,),
         )
 
         try:
-            response: ModelResponse = rm.run(call(provider, model_name))
+            metered: MeteredResult = rm.run(call(provider, model_name, "primary", False))
             used_model = model_name
+        except BudgetExceededError:
+            raise
         except Exception as primary_exc:
             if not fallback_model:
                 raise
@@ -147,9 +173,12 @@ class AgentNode(NodeExecutor):
             fb_rm = RetryManager(
                 RetryPolicy(max_retries=0, timeout_ms=timeout_ms),
                 on_attempt=make_on_attempt(fb_model, True),
+                non_retryable=(BudgetExceededError,),
             )
-            response = fb_rm.run(call(fb_provider, fb_model))
-            used_model = response.model_name or fb_model
+            metered = fb_rm.run(call(fb_provider, fb_model, "fallback", True))
+            used_model = metered.response.model_name or fb_model
+
+        response: ModelResponse = metered.response
 
         if emitter is not None:
             emitter.emit_model_completed(
@@ -159,7 +188,14 @@ class AgentNode(NodeExecutor):
                 output_tokens=response.output_tokens,
                 estimated_cost_usd=response.estimated_cost_usd,
                 latency_ms=response.latency_ms,
-                metadata={"output_summary": _summary(response.text)},
+                metadata={
+                    "output_summary": _summary(response.text),
+                    "cost_source": response.cost_source,
+                    "usage_source": metered.usage_source,
+                    "reserved_cost_usd": round(metered.reserved_cost_usd, 8),
+                    "reserved_tokens": metered.reserved_tokens,
+                    "budget": ledger.snapshot().as_dict(),
+                },
             )
 
         return {

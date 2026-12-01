@@ -93,10 +93,34 @@ export interface WorkflowRun {
   total_input_tokens: number | null;
   total_output_tokens: number | null;
   estimated_cost_usd: number | null;
+  termination_reason?: string | null;
+  run_config?: RunConfig | null;
+  budget?: RunBudget | null;
   started_at: string | null;
   completed_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface RunConfig {
+  max_steps?: number | null;
+  max_runtime_seconds?: number | null;
+  max_cost_usd?: number | null;
+  max_tokens?: number | null;
+}
+
+/** Budget limits and consumption; consumed includes conservative estimates. */
+export interface RunBudget {
+  limit_usd: number | null;
+  consumed_usd: number;
+  remaining_usd: number | null;
+  limit_tokens: number | null;
+  consumed_tokens: number;
+  remaining_tokens: number | null;
+  reserved_usd: number;
+  overrun_usd: number;
+  utilization: number | null;
+  cost_sources: string[];
 }
 
 /** Backwards-compatible alias (the run-create endpoint returns the full run). */

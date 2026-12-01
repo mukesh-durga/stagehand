@@ -20,10 +20,21 @@ class ModelResponse(BaseModel):
     estimated_cost_usd: float = 0.0
     latency_ms: int = 0
     raw_response: dict[str, Any] | None = None
+    # False when the provider returned no usage metadata; budgets then charge
+    # the full reservation instead of trusting zero.
+    usage_reported: bool = True
+    # Provenance of estimated_cost_usd (see worker.ai.pricing).
+    cost_source: str = ""
 
 
 class ModelProvider:
-    """Synchronous model provider interface."""
+    """Synchronous model provider interface.
+
+    ``kind`` selects pricing (``worker.ai.pricing.price_for``): "mock",
+    "openai" or "ollama".
+    """
+
+    kind: str = "unknown"
 
     def generate(
         self,

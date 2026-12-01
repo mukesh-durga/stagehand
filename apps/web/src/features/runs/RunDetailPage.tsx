@@ -9,12 +9,15 @@ import { cn } from "@/lib/utils";
 import { ApiError, getRun, getRunReplays, getRunTrace, replayRun } from "@/lib/api";
 import type { TraceEvent, WorkflowRun } from "@/types";
 
+import { BudgetPanel } from "./BudgetPanel";
 import { EvalSection } from "./EvalSection";
 import { RunStatusBadge } from "./RunStatusBadge";
 import { TraceEventDetail } from "./TraceEventDetail";
 
 function eventBadgeVariant(eventType: string) {
-  if (eventType.endsWith("_failed")) return "destructive" as const;
+  if (eventType.endsWith("_failed") || eventType.endsWith("_exceeded"))
+    return "destructive" as const;
+  if (eventType === "budget_warning") return "muted" as const;
   if (eventType.endsWith("_completed")) return "success" as const;
   if (eventType === "retry_scheduled" || eventType === "fallback_used")
     return "muted" as const;
@@ -200,6 +203,8 @@ export function RunDetailPage() {
         />
         <MetricCard title="Started" value={<span className="text-xs">{fmtTime(run.started_at)}</span>} />
       </div>
+
+      <BudgetPanel run={run} />
 
       {/* Input / output / error */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

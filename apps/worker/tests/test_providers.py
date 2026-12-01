@@ -1,5 +1,7 @@
 """Tests for the model provider abstraction."""
 
+import pytest
+
 from worker.ai.model_router import get_provider, resolve_model_name, select
 from worker.ai.providers.base import ModelResponse
 from worker.ai.providers.mock_provider import MockModelProvider
@@ -18,7 +20,10 @@ def test_mock_provider_returns_deterministic_response():
     assert r1.text == r2.text
     assert r1.model_name == "mock-cheap"
     assert r1.output_tokens > 0
-    assert r1.estimated_cost_usd == 0.0
+    # Simulated mock pricing (no real spend): mock-cheap = $0.00015 / $0.0006 per 1K.
+    expected = (r1.input_tokens / 1000) * 0.00015 + (r1.output_tokens / 1000) * 0.0006
+    assert r1.estimated_cost_usd == pytest.approx(expected)
+    assert r1.cost_source == "simulated"
 
 
 def test_get_provider_defaults_to_mock_without_keys():

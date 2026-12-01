@@ -24,6 +24,9 @@ EVENT_TYPES = {
     "fallback_used",
     # Milestone 15: adaptive routing.
     "routing_decision",
+    # Runtime upgrade phase 1: budget governance.
+    "budget_warning",
+    "budget_exceeded",
 }
 
 
