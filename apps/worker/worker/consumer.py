@@ -24,6 +24,7 @@ import time
 import uuid
 from collections import Counter
 from collections.abc import Callable
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from typing import Any
 
 import redis
@@ -188,8 +189,17 @@ class Worker:
         self.stop_event = threading.Event()
         self.handoff_event = threading.Event()
         self.stats: Counter[str] = Counter()
+        self._stats_lock = threading.Lock()
         self._last_reclaim = 0.0
         self._last_sweep = 0.0
+        # Bounded per-process run concurrency (1 = handle runs inline).
+        self.max_runs = max(1, int(self.settings.worker_max_concurrent_runs))
+        self._pool = (
+            ThreadPoolExecutor(max_workers=self.max_runs, thread_name_prefix="run")
+            if self.max_runs > 1
+            else None
+        )
+        self._inflight: set[Future] = set()
 
     # --- lifecycle -------------------------------------------------------
 
@@ -224,38 +234,68 @@ class Worker:
             try:
                 handled += self.tick(block_ms=block_ms)
             except (redis.exceptions.TimeoutError, redis.exceptions.ConnectionError) as exc:
-                self.stats["redis_errors"] += 1
+                self._bump("redis_errors")
                 logger.warning("redis unavailable (%s); backing off", exc)
                 time.sleep(min(5.0, max(0.1, block_ms / 1000)))
             if stop_after is not None and handled >= stop_after:
                 break
+        self.drain()
         return handled
+
+    def drain(self, timeout: float | None = None) -> None:
+        """Wait for in-flight runs (concurrent mode)."""
+        if self._inflight:
+            wait(list(self._inflight), timeout=timeout)
+            self._reap()
+
+    def _reap(self) -> None:
+        for fut in [f for f in self._inflight if f.done()]:
+            self._inflight.discard(fut)
+            exc = fut.exception()
+            if exc is not None and isinstance(exc, Exception):
+                logger.error("run handler crashed", exc_info=exc)
+
+    def _bump(self, key: str, n: int = 1) -> None:
+        with self._stats_lock:
+            self.stats[key] += n
 
     def tick(self, *, block_ms: int = 1000) -> int:
         now = time.monotonic()
         if now - self._last_sweep >= self.settings.sweep_interval_seconds:
             self._last_sweep = now
             self._sweep()
+        free = 1
+        if self._pool is not None:
+            self._reap()
+            free = self.max_runs - len(self._inflight)
+            if free <= 0:
+                # Back-pressure: at capacity, don't pull more work.
+                wait(list(self._inflight), timeout=block_ms / 1000, return_when=FIRST_COMPLETED)
+                self._reap()
+                return 0
         messages: list[QueueMessage] = []
         if now - self._last_reclaim >= self.settings.reclaim_interval_seconds:
             self._last_reclaim = now
             messages = self.queue.reclaim(
-                min_idle_ms=self.settings.visibility_timeout_ms, count=10
+                min_idle_ms=self.settings.visibility_timeout_ms, count=free
             )
-            self.stats["reclaimed"] += len(messages)
+            self._bump("reclaimed", len(messages))
         if not messages:
-            messages = self.queue.read(count=1, block_ms=block_ms)
+            messages = self.queue.read(count=free, block_ms=block_ms)
         for msg in messages:
             if self.stop_event.is_set():
                 break  # leave unprocessed messages pending for other workers
-            self.handle(msg)
+            if self._pool is not None:
+                self._inflight.add(self._pool.submit(self.handle, msg))
+            else:
+                self.handle(msg)
         return len(messages)
 
     def _sweep(self) -> None:
         try:
             counts = sweep(self.session_factory, self.queue, self.redis, self.settings, self.worker_id)
             for k, v in counts.items():
-                self.stats[f"sweep_{k}"] += v
+                self._bump(f"sweep_{k}", v)
         except Exception:  # noqa: BLE001 - sweeping is a safety net, never fatal
             logger.warning("outbox sweep failed", exc_info=True)
 
@@ -263,7 +303,7 @@ class Worker:
 
     def handle(self, msg: QueueMessage) -> str:
         outcome = self._handle(msg)
-        self.stats[outcome] += 1
+        self._bump(outcome)
         logger.info(
             "worker=%s msg=%s run=%s outcome=%s deliveries=%s reclaimed=%s",
             self.worker_id, msg.id, (msg.job or {}).get("run_id"), outcome,

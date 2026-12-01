@@ -5,7 +5,9 @@ logged and swallowed so it never crashes a workflow run. Every emitted event is
 also recorded on ``self.events`` (useful for tests and debugging).
 """
 
+import itertools
 import logging
+import threading
 import uuid
 from datetime import datetime, timezone
 from typing import Any
@@ -31,6 +33,10 @@ class TraceEmitter:
         self.redis_client = redis_client
         self.clickhouse_client = clickhouse_client
         self.events: list[TraceEvent] = []
+        # Parallel branches emit concurrently: one lock serializes append +
+        # publish + insert, and ``seq`` records the emission order per emitter.
+        self._lock = threading.Lock()
+        self._seq = itertools.count(1)
 
     @classmethod
     def from_run(
@@ -64,6 +70,33 @@ class TraceEmitter:
         tool_name: str = "",
         retry_count: int = 0,
     ) -> TraceEvent:
+        with self._lock:
+            return self._emit_locked(
+                event_type, status, node_id=node_id, latency_ms=latency_ms,
+                error_message=error_message, metadata=metadata, model_name=model_name,
+                input_tokens=input_tokens, output_tokens=output_tokens,
+                estimated_cost_usd=estimated_cost_usd, tool_name=tool_name,
+                retry_count=retry_count,
+            )
+
+    def _emit_locked(
+        self,
+        event_type: str,
+        status: str,
+        *,
+        node_id: str,
+        latency_ms: int,
+        error_message: str,
+        metadata: dict[str, Any] | None,
+        model_name: str,
+        input_tokens: int,
+        output_tokens: int,
+        estimated_cost_usd: float,
+        tool_name: str,
+        retry_count: int,
+    ) -> TraceEvent:
+        meta = dict(metadata or {})
+        meta.setdefault("seq", next(self._seq))
         event = TraceEvent(
             event_id=str(uuid.uuid4()),
             run_id=self.run_id,
@@ -81,7 +114,7 @@ class TraceEmitter:
             tool_name=tool_name,
             retry_count=retry_count,
             error_message=error_message,
-            metadata_json=metadata or {},
+            metadata_json=meta,
         )
         self.events.append(event)
         self._publish(event)

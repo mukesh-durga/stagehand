@@ -12,6 +12,18 @@ class ModelProviderError(Exception):
     """Raised when a model provider call fails (treated as retryable)."""
 
 
+class ModelRateLimitError(ModelProviderError):
+    """Provider rejected the call for rate limiting (HTTP 429). Retryable after a wait."""
+
+    def __init__(self, message: str, *, retry_after_s: float | None = None) -> None:
+        super().__init__(message)
+        self.retry_after_s = retry_after_s
+
+
+class ProviderBusyError(ModelProviderError):
+    """No provider concurrency slot became free in time (local back-pressure)."""
+
+
 class ModelResponse(BaseModel):
     text: str
     model_name: str
@@ -57,5 +69,7 @@ __all__ = [
     "ModelResponse",
     "ModelProvider",
     "ModelProviderError",
+    "ModelRateLimitError",
+    "ProviderBusyError",
     "estimate_tokens",
 ]

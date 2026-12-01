@@ -6,6 +6,7 @@ from worker.ai.providers.base import (
     Message,
     ModelProvider,
     ModelProviderError,
+    ModelRateLimitError,
     ModelResponse,
     estimate_tokens,
 )
@@ -35,11 +36,15 @@ class MockModelProvider(ModelProvider):
         force_failure: bool = False,
         delay_ms: int = 0,
         report_usage: bool = True,
+        rate_limit_times: int = 0,
+        retry_after_s: float = 0.05,
     ) -> None:
         self.fail_times = fail_times
         self.force_failure = force_failure
         self.delay_ms = delay_ms
         self.report_usage = report_usage
+        self.rate_limit_times = rate_limit_times
+        self.retry_after_s = retry_after_s
         self._calls = 0
 
     def generate(
@@ -53,6 +58,10 @@ class MockModelProvider(ModelProvider):
         self._calls += 1
         if self.force_failure:
             raise ModelProviderError(f"mock forced failure (call {self._calls})")
+        if self._calls <= self.rate_limit_times:
+            raise ModelRateLimitError(
+                f"mock 429 {self._calls}/{self.rate_limit_times}", retry_after_s=self.retry_after_s
+            )
         if self._calls <= self.fail_times:
             raise ModelProviderError(
                 f"mock transient failure {self._calls}/{self.fail_times}"

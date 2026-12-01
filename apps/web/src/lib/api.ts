@@ -11,6 +11,7 @@ import type {
   ToolCatalogEntry,
   ToolReceipt,
   RoutingStat,
+  RunConfig,
   RunDiffResponse,
   SigninPayload,
   SignupPayload,
@@ -63,6 +64,9 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       const body = await res.json();
       if (typeof body.detail === "string") {
         detail = body.detail;
+      } else if (body.detail && typeof body.detail.message === "string") {
+        // Structured errors, e.g. 429 queue_full with retry guidance.
+        detail = body.detail.message;
       } else if (Array.isArray(body.detail)) {
         detail = body.detail
           .map((d: { msg?: string }) => d.msg ?? JSON.stringify(d))
@@ -150,11 +154,16 @@ export function getWorkflowVersions(id: string): Promise<WorkflowVersion[]> {
 export function createRun(
   workflowId: string,
   input: Record<string, unknown>,
+  runConfig?: RunConfig,
 ): Promise<WorkflowRun> {
   return request<WorkflowRun>(`/workflows/${workflowId}/run`, {
     method: "POST",
-    body: JSON.stringify({ input }),
+    body: JSON.stringify(runConfig ? { input, run_config: runConfig } : { input }),
   });
+}
+
+export function cancelRun(runId: string): Promise<WorkflowRun> {
+  return request<WorkflowRun>(`/runs/${runId}/cancel`, { method: "POST" });
 }
 
 export function getRun(runId: string): Promise<WorkflowRun> {

@@ -41,12 +41,18 @@ export function CustomNode({ type, data, selected }: NodeProps<BuilderNode>) {
           <span
             className={cn(
               "ml-auto rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase",
-              data.runStatus === "running" && "bg-primary/20 text-primary",
+              data.runStatus === "running" && "animate-pulse bg-primary/20 text-primary",
               data.runStatus === "completed" && "bg-success/20 text-success",
+              data.runStatus === "reused" && "bg-success/10 text-success",
               data.runStatus === "failed" && "bg-destructive/20 text-destructive",
+              data.runStatus === "needs_reconciliation" && "bg-amber-500/20 text-amber-500",
+              (data.runStatus === "waiting" ||
+                data.runStatus === "cancelled" ||
+                data.runStatus === "not_run") &&
+                "bg-secondary text-muted-foreground",
             )}
           >
-            {data.runStatus}
+            {String(data.runStatus).replace("_", " ")}
           </span>
         )}
       </div>

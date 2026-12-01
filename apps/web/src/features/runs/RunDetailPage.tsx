@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowLeft, Loader2, RefreshCw, Repeat } from "lucide-react";
+import { AlertCircle, ArrowLeft, Ban, Loader2, RefreshCw, Repeat } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import {
   ApiError,
+  cancelRun,
   getRun,
   getRunNodes,
   getRunReplays,
@@ -76,6 +77,7 @@ export function RunDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const [selected, setSelected] = useState<TraceEvent | null>(null);
   const [replaying, setReplaying] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
 
   const load = useCallback(async () => {
     if (!runId) return;
@@ -117,6 +119,19 @@ export function RunDetailPage() {
       setReplaying(false);
     }
   }, [runId, navigate]);
+
+  const handleCancel = useCallback(async () => {
+    if (!runId) return;
+    setCancelling(true);
+    try {
+      await cancelRun(runId);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to cancel run.");
+    } finally {
+      setCancelling(false);
+    }
+  }, [runId, load]);
 
   useEffect(() => {
     void load();
@@ -194,6 +209,22 @@ export function RunDetailPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {["queued", "running", "needs_reconciliation"].includes(run.status) && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void handleCancel()}
+              disabled={cancelling || run.cancel_requested_at != null}
+              title="Queued runs stop at once; running runs stop at the next step boundary"
+            >
+              {cancelling ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Ban className="h-3.5 w-3.5" />
+              )}
+              {run.cancel_requested_at ? "Cancelling…" : "Cancel"}
+            </Button>
+          )}
           <Button size="sm" onClick={() => void handleReplay()} disabled={replaying}>
             {replaying ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

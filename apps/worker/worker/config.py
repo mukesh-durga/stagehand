@@ -86,6 +86,15 @@ class Settings(BaseSettings):
     sweep_interval_seconds: float = 15.0
     shutdown_grace_seconds: float = 20.0
 
+    # Scheduling and back-pressure (runtime upgrade phase 4).
+    default_run_concurrency: int = 4  # parallel branches per run
+    worker_max_concurrent_nodes: int = 16  # node threads across all runs in a process
+    worker_max_concurrent_runs: int = 1  # runs executed at once by one worker process
+    max_retries_per_run: int = 20  # run-wide retry budget
+    default_provider_max_concurrency: int = 64
+    openai_max_concurrency: int = 8
+    ollama_max_concurrency: int = 2
+
     # AI providers / models (optional; mock provider is used when keys are absent)
     openai_api_key: str = ""
     anthropic_api_key: str = ""

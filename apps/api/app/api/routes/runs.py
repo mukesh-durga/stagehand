@@ -16,6 +16,8 @@ from app.schemas.run import NodeExecutionResponse, WorkflowRunCreate, WorkflowRu
 from app.schemas.trace import TraceEventResponse
 from app.services import diff_service, eval_service, run_service, trace_service
 from app.services.exceptions import (
+    InvalidRunStateError,
+    QueueFullError,
     RunNotEvaluatableError,
     RunNotFoundError,
     UnknownEvalTypeError,
@@ -24,6 +26,22 @@ from app.services.exceptions import (
 )
 
 router = APIRouter(tags=["runs"])
+
+
+def _queue_full(exc: QueueFullError) -> HTTPException:
+    """429 with machine-readable retry guidance."""
+    return HTTPException(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        detail={
+            "error": "queue_full",
+            "scope": exc.scope,
+            "depth": exc.depth,
+            "capacity": exc.capacity,
+            "retry_after_seconds": exc.retry_after,
+            "message": f"Run capacity reached ({exc.scope}); retry after {exc.retry_after}s.",
+        },
+        headers={"Retry-After": str(exc.retry_after)},
+    )
 
 
 @router.post(
@@ -49,6 +67,8 @@ def create_run(
             status_code=status.HTTP_409_CONFLICT,
             detail="Workflow has no saved version to run",
         )
+    except QueueFullError as exc:
+        raise _queue_full(exc)
 
 
 @router.get("/runs", response_model=list[WorkflowRunResponse])
@@ -84,6 +104,8 @@ def replay_run(
         )
     except RunNotFoundError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found")
+    except QueueFullError as exc:
+        raise _queue_full(exc)
 
 
 @router.get("/runs/{run_id}/replays", response_model=list[WorkflowRunResponse])
@@ -162,3 +184,13 @@ def list_node_executions(
         return run_service.list_node_executions(db, run_id)
     except RunNotFoundError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found")
+
+
+@router.post("/runs/{run_id}/cancel", response_model=WorkflowRunResponse)
+def cancel_run(run_id: uuid.UUID, db: Session = Depends(get_db)) -> WorkflowRunResponse:
+    try:
+        return run_service.cancel_run(db, run_id)
+    except RunNotFoundError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found")
+    except InvalidRunStateError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))

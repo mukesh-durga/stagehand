@@ -102,6 +102,7 @@ export interface WorkflowRun {
   lease_expires_at?: string | null;
   last_heartbeat_at?: string | null;
   dispatched_at?: string | null;
+  cancel_requested_at?: string | null;
   started_at: string | null;
   completed_at: string | null;
   created_at: string;
@@ -199,7 +200,15 @@ export interface RunBudget {
 /** Backwards-compatible alias (the run-create endpoint returns the full run). */
 export type WorkflowRunResponse = WorkflowRun;
 
-export type NodeRunStatus = "running" | "completed" | "failed";
+export type NodeRunStatus =
+  | "waiting" // dependencies not yet complete
+  | "running"
+  | "completed"
+  | "reused" // checkpoint from an earlier attempt (recovery)
+  | "failed"
+  | "cancelled"
+  | "not_run" // never started (run stopped first)
+  | "needs_reconciliation";
 
 export interface TraceEvent {
   event_id: string;

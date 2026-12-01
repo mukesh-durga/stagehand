@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 
 import redis
 from fastapi import BackgroundTasks
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -25,6 +26,8 @@ from app.schemas.run import (
     WorkflowRunResponse,
 )
 from app.services.exceptions import (
+    InvalidRunStateError,
+    QueueFullError,
     RunNotFoundError,
     WorkflowNotFoundError,
     WorkflowNotReadyError,
@@ -96,6 +99,7 @@ def _to_response(run: WorkflowRun) -> WorkflowRunResponse:
         lease_expires_at=run.lease_expires_at,
         last_heartbeat_at=run.last_heartbeat_at,
         dispatched_at=run.dispatched_at,
+        cancel_requested_at=run.cancel_requested_at,
         started_at=run.started_at,
         completed_at=run.completed_at,
         created_at=run.created_at,
@@ -107,6 +111,11 @@ def _resolve_run_config(run_config: RunConfig | None) -> dict[str, float | int |
     settings = get_settings()
     rc = run_config or RunConfig()
     return {
+        "max_concurrency": (
+            rc.max_concurrency
+            if rc.max_concurrency is not None
+            else settings.default_run_concurrency
+        ),
         "max_tokens": rc.max_tokens,
         "max_steps": rc.max_steps if rc.max_steps is not None else settings.default_max_steps,
         "max_cost_usd": (
@@ -166,6 +175,41 @@ def _dispatch_run(
     db.commit()
 
 
+# Arbitrary constant: serializes admission decisions across API replicas.
+_ADMISSION_LOCK_KEY = 7_412_031_001
+_ACTIVE = ("queued", "running")
+
+
+def _admit(db: Session, workflow_id: uuid.UUID) -> None:
+    """Atomic admission control.
+
+    A transaction-scoped advisory lock serializes the count-then-insert, so two
+    concurrent requests cannot both take the last slot. The lock is released
+    when the caller commits the new run.
+    """
+    settings = get_settings()
+    db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _ADMISSION_LOCK_KEY})
+    depth = db.scalar(
+        select(func.count()).select_from(WorkflowRun).where(WorkflowRun.status.in_(_ACTIVE))
+    ) or 0
+    if depth >= settings.max_inflight_runs:
+        raise QueueFullError(
+            "global", depth, settings.max_inflight_runs, settings.admission_retry_after_seconds
+        )
+    per_wf = db.scalar(
+        select(func.count())
+        .select_from(WorkflowRun)
+        .where(WorkflowRun.status.in_(_ACTIVE), WorkflowRun.workflow_id == workflow_id)
+    ) or 0
+    if per_wf >= settings.max_active_runs_per_workflow:
+        raise QueueFullError(
+            "workflow",
+            per_wf,
+            settings.max_active_runs_per_workflow,
+            settings.admission_retry_after_seconds,
+        )
+
+
 def create_run(
     db: Session,
     redis_client: redis.Redis,
@@ -179,6 +223,7 @@ def create_run(
     if workflow.current_version_id is None:
         raise WorkflowNotReadyError(str(workflow_id))
 
+    _admit(db, workflow.id)
     run = WorkflowRun(
         workflow_id=workflow.id,
         workflow_version_id=workflow.current_version_id,
@@ -214,6 +259,7 @@ def replay_run(
     if original is None:
         raise RunNotFoundError(str(run_id))
 
+    _admit(db, original.workflow_id)
     replay = WorkflowRun(
         workflow_id=original.workflow_id,
         # Replay uses the ORIGINAL version, not the workflow's current version.
@@ -271,3 +317,40 @@ def list_node_executions(db: Session, run_id: uuid.UUID) -> list[NodeExecutionRe
         )
         for n in repo.list_node_executions(run_id)
     ]
+
+
+_CANCEL_NOW = text(
+    """
+    UPDATE workflow_runs
+       SET status = 'cancelled', termination_reason = 'cancelled',
+           error_message = 'cancelled by user', completed_at = clock_timestamp(),
+           cancel_requested_at = clock_timestamp()
+     WHERE id = :id AND status IN ('queued', 'needs_reconciliation')
+    RETURNING 1
+    """
+)
+_REQUEST_CANCEL = text(
+    """
+    UPDATE workflow_runs SET cancel_requested_at = coalesce(cancel_requested_at, clock_timestamp())
+     WHERE id = :id AND status = 'running'
+    RETURNING 1
+    """
+)
+
+
+def cancel_run(db: Session, run_id: uuid.UUID) -> WorkflowRunResponse:
+    """Queued/paused runs cancel immediately; running runs are signalled.
+
+    The owning worker observes ``cancel_requested_at`` between steps, stops
+    in-flight branches at their next check, and records ``cancelled``.
+    """
+    run = RunRepository(db).get(run_id)
+    if run is None:
+        raise RunNotFoundError(str(run_id))
+    if db.execute(_CANCEL_NOW, {"id": run_id}).first() is None:
+        if db.execute(_REQUEST_CANCEL, {"id": run_id}).first() is None:
+            db.rollback()
+            raise InvalidRunStateError(f"run is {run.status}; cannot cancel")
+    db.commit()
+    db.refresh(run)
+    return _to_response(run)

@@ -7,6 +7,7 @@ operation runs in a worker thread only so a timeout can be enforced).
 
 import logging
 import random
+import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -21,6 +22,34 @@ T = TypeVar("T")
 
 class OperationTimeoutError(TimeoutError):
     """An attempt exceeded its timeout. Its outcome (and any billing) is unknown."""
+
+
+# Upper bound on any single wait, including provider-requested Retry-After.
+MAX_RETRY_DELAY_MS = 30_000
+
+
+class RetryBudget:
+    """A run-wide cap on retries, shared by all nodes and branches.
+
+    Per-call ``max_retries`` bounds one call; this bounds the whole run, so a
+    degraded provider cannot trigger a retry storm across parallel branches.
+    """
+
+    def __init__(self, max_retries: int) -> None:
+        self.max_retries = max_retries
+        self.used = 0
+        self._lock = threading.Lock()
+
+    def try_consume(self) -> bool:
+        with self._lock:
+            if self.used >= self.max_retries:
+                return False
+            self.used += 1
+            return True
+
+
+class RetryBudgetExhaustedError(Exception):
+    """The run-wide retry budget is spent; the last error is re-raised as cause."""
 
 
 @dataclass
@@ -55,12 +84,14 @@ class RetryManager:
         on_attempt: OnAttempt | None = None,
         on_retry: OnRetry | None = None,
         non_retryable: tuple[type[BaseException], ...] = (),
+        retry_budget: RetryBudget | None = None,
     ) -> None:
         self.policy = policy or RetryPolicy()
         self._sleep = sleep
         self._on_attempt = on_attempt
         self._on_retry = on_retry
         self._non_retryable = non_retryable
+        self._budget = retry_budget
 
     def _call_with_timeout(self, operation: Callable[[], T]) -> T:
         timeout_s = self.policy.timeout_ms / 1000 if self.policy.timeout_ms else None
@@ -92,7 +123,16 @@ class RetryManager:
             except Exception as exc:  # noqa: BLE001 - retry on any other failure
                 if attempt >= self.policy.max_retries:
                     raise
+                if self._budget is not None and not self._budget.try_consume():
+                    raise RetryBudgetExhaustedError(
+                        f"run retry budget ({self._budget.max_retries}) exhausted: {exc}"
+                    ) from exc
                 delay_ms = compute_backoff_ms(self.policy, attempt)
+                # Honor provider back-pressure (e.g. HTTP 429 Retry-After), capped.
+                retry_after = getattr(exc, "retry_after_s", None)
+                if retry_after:
+                    delay_ms = max(delay_ms, int(float(retry_after) * 1000))
+                delay_ms = min(delay_ms, MAX_RETRY_DELAY_MS)
                 if self._on_retry is not None:
                     self._on_retry(attempt + 1, exc, delay_ms)
                 self._sleep(delay_ms / 1000)

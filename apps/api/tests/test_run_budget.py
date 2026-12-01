@@ -19,6 +19,7 @@ def test_run_config_persisted_on_create(client: TestClient, fake_redis: FakeRedi
         json={"input": {}, "run_config": {"max_cost_usd": 0.05, "max_tokens": 2000}},
     ).json()
     assert body["run_config"] == {
+        "max_concurrency": 4,
         "max_tokens": 2000,
         "max_steps": 25,
         "max_cost_usd": 0.05,

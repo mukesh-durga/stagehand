@@ -21,6 +21,17 @@ function eventBadgeVariant(eventType: string) {
   return "default" as const;
 }
 
+/** Nodes started but not yet finished, i.e. branches running in parallel now. */
+function activeNodes(events: TraceEvent[]): number {
+  const active = new Set<string>();
+  for (const e of events) {
+    if (e.event_type === "node_started") active.add(e.node_id);
+    if (e.event_type === "node_completed" || e.event_type === "node_failed")
+      active.delete(e.node_id);
+  }
+  return active.size;
+}
+
 export function LiveTracePanel({ runId, runStatus, events, onClose }: LiveTracePanelProps) {
   return (
     <div className="flex h-56 shrink-0 flex-col rounded-lg border border-border bg-card">
@@ -32,13 +43,18 @@ export function LiveTracePanel({ runId, runStatus, events, onClose }: LiveTraceP
             variant={
               runStatus === "completed"
                 ? "success"
-                : runStatus === "failed"
+                : runStatus === "failed" || runStatus.startsWith("rejected")
                   ? "destructive"
-                  : "default"
+                  : runStatus === "cancelled"
+                    ? "muted"
+                    : "default"
             }
           >
             {runStatus}
           </Badge>
+          {activeNodes(events) > 1 && (
+            <span className="text-xs text-primary">{activeNodes(events)} branches running</span>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <Link

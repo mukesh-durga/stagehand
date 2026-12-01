@@ -9,7 +9,7 @@ from worker.ai.providers.mock_provider import MockModelProvider
 from worker.ai.ucb_router import select_model
 from worker.config import get_settings
 from worker.engine.context import ExecutionContext
-from worker.engine.errors import BudgetExceededError
+from worker.engine.errors import BudgetExceededError, RunCancelledError
 from worker.engine.metering import MeteredResult, metered_generate
 from worker.engine.nodes.base import NodeExecutor
 from worker.engine.retry_manager import RetryManager, RetryPolicy
@@ -51,7 +51,7 @@ class AgentNode(NodeExecutor):
         prompt = config.get("prompt") or "You are a helpful agent."
         temperature = float(config.get("temperature", 0.2))
         max_tokens = int(config.get("maxTokens") or config.get("max_tokens") or 512)
-        max_retries = int(config.get("maxRetries", 2))
+        max_retries = min(int(config.get("maxRetries", 2)), 5)
         timeout_ms = int(config.get("timeoutMs") or config.get("timeout_ms") or 30000)
         fallback_model = config.get("fallbackModel") or config.get("fallback_model")
 
@@ -65,11 +65,10 @@ class AgentNode(NodeExecutor):
             route_key = (
                 f"{context.workflow_id}:{context.workflow_version_id}:{node_id}"
             )
-            model_name, ucb_scores, reason = select_model(
-                getattr(context, "db", None),
-                route_key,
-                [cheap, strong],
-                settings.ucb_exploration_weight,
+            model_name, ucb_scores, reason = context.db_call(
+                lambda db: select_model(
+                    db, route_key, [cheap, strong], settings.ucb_exploration_weight
+                )
             )
             if emitter is not None:
                 emitter.emit_routing_decision(
@@ -136,17 +135,23 @@ class AgentNode(NodeExecutor):
 
         def call(prov: Any, model: str, label: str, fallback: bool):
             # Every attempt (retry or fallback) reserves budget independently.
-            return lambda: metered_generate(
-                ledger,
-                prov,
-                model=model,
-                messages=messages,
-                temperature=temperature,
-                max_tokens=max_tokens,
-                node_id=node_id,
-                label=label,
-                on_start=make_on_start(model, fallback),
-            )
+            def attempt() -> MeteredResult:
+                if context.cancel_event.is_set():
+                    raise RunCancelledError("run cancelled before model call")
+                return metered_generate(
+                    ledger,
+                    prov,
+                    model=model,
+                    messages=messages,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    node_id=node_id,
+                    label=label,
+                    on_start=make_on_start(model, fallback),
+                    slot_timeout_s=timeout_ms / 1000,
+                )
+
+            return attempt
 
         policy_obj = RetryPolicy(max_retries=max_retries, timeout_ms=timeout_ms)
         rm = RetryManager(
@@ -155,13 +160,14 @@ class AgentNode(NodeExecutor):
             on_retry=on_retry,
             # A budget refusal is final: retrying or falling back cannot fit.
             # Losing the lease means another worker owns the run: stop.
-            non_retryable=(BudgetExceededError, LeaseLostError),
+            non_retryable=(BudgetExceededError, LeaseLostError, RunCancelledError),
+            retry_budget=context.retry_budget,
         )
 
         try:
             metered: MeteredResult = rm.run(call(provider, model_name, "primary", False))
             used_model = model_name
-        except (BudgetExceededError, LeaseLostError):
+        except (BudgetExceededError, LeaseLostError, RunCancelledError):
             raise
         except Exception as primary_exc:
             if not fallback_model:
@@ -175,7 +181,7 @@ class AgentNode(NodeExecutor):
             fb_rm = RetryManager(
                 RetryPolicy(max_retries=0, timeout_ms=timeout_ms),
                 on_attempt=make_on_attempt(fb_model, True),
-                non_retryable=(BudgetExceededError, LeaseLostError),
+                non_retryable=(BudgetExceededError, LeaseLostError, RunCancelledError),
             )
             metered = fb_rm.run(call(fb_provider, fb_model, "fallback", True))
             used_model = metered.response.model_name or fb_model

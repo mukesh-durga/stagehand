@@ -17,8 +17,14 @@ from dataclasses import dataclass
 from collections.abc import Callable
 from typing import Any
 
+from worker.ai.limits import note_rate_limited, provider_slot
 from worker.ai.pricing import estimate_input_tokens, price_for
-from worker.ai.providers.base import Message, ModelProvider, ModelResponse
+from worker.ai.providers.base import (
+    Message,
+    ModelProvider,
+    ModelRateLimitError,
+    ModelResponse,
+)
 from worker.engine.budget import BudgetLedger
 
 
@@ -41,6 +47,7 @@ def metered_generate(
     node_id: str,
     label: str,
     on_start: Callable[[], None] | None = None,
+    slot_timeout_s: float = 30.0,
     **extra: Any,
 ) -> MeteredResult:
     price = price_for(getattr(provider, "kind", "unknown"), model)
@@ -51,16 +58,22 @@ def metered_generate(
     res = ledger.reserve(
         node_id=node_id, label=label, cost_usd=reserve_cost, tokens=reserve_tokens
     )
+    kind = getattr(provider, "kind", "unknown")
     try:
-        if on_start is not None:
-            on_start()  # e.g. emit model_called only once the call is admitted
-        response = provider.generate(
-            model=model,
-            messages=messages,
-            temperature=temperature,
-            max_tokens=max_tokens,
-            **extra,
-        )
+        with provider_slot(kind, slot_timeout_s):
+            if on_start is not None:
+                on_start()  # e.g. emit model_called only once the call is admitted
+            response = provider.generate(
+                model=model,
+                messages=messages,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                **extra,
+            )
+    except ModelRateLimitError as exc:
+        note_rate_limited(kind, exc.retry_after_s)  # whole process backs off
+        ledger.release(res)
+        raise
     except Exception:
         # Provider raised before returning a billable response. We assume no
         # charge (true for connection errors / 4xx / 5xx on the APIs we use).

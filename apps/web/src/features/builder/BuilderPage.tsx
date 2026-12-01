@@ -118,20 +118,49 @@ export function BuilderPage() {
     );
   }, [setNodes]);
 
+  // At run start every node waits on its dependencies; parallel branches then
+  // show several "running" nodes at once.
+  const markAllWaiting = useCallback(() => {
+    setNodes((nds) => nds.map((n) => ({ ...n, data: { ...n.data, runStatus: "waiting" } })));
+  }, [setNodes]);
+
+  // When a run stops early, nodes that never started are "not run".
+  const markUnstarted = useCallback(() => {
+    setNodes((nds) =>
+      nds.map((n) =>
+        n.data.runStatus === "waiting" ? { ...n, data: { ...n.data, runStatus: "not_run" } } : n,
+      ),
+    );
+  }, [setNodes]);
+
   const handleTraceEvent = useCallback(
     (event: TraceEvent) => {
       setTraceEvents((prev) => [...prev, event]);
+      const t = event.event_type;
       if (event.node_id) {
-        if (event.event_type === "node_started") setNodeRunStatus(event.node_id, "running");
-        else if (event.event_type === "node_completed")
-          setNodeRunStatus(event.node_id, "completed");
-        else if (event.event_type === "node_failed")
-          setNodeRunStatus(event.node_id, "failed");
+        if (t === "node_started") setNodeRunStatus(event.node_id, "running");
+        else if (t === "node_completed") setNodeRunStatus(event.node_id, "completed");
+        else if (t === "checkpoint_reused") setNodeRunStatus(event.node_id, "reused");
+        else if (t === "tool_reconciliation_required")
+          setNodeRunStatus(event.node_id, "needs_reconciliation");
+        else if (t === "node_failed")
+          setNodeRunStatus(
+            event.node_id,
+            event.error_message.includes("cancelled") ? "cancelled" : "failed",
+          );
       }
-      if (event.event_type === "run_completed") setRunStatus("completed");
-      if (event.event_type === "run_failed") setRunStatus("failed");
+      if (t === "run_recovered") setRunStatus("recovered · running");
+      if (t === "run_completed") setRunStatus("completed");
+      if (t === "run_needs_reconciliation") {
+        setRunStatus("needs reconciliation");
+        markUnstarted();
+      }
+      if (t === "run_failed") {
+        setRunStatus(event.error_message.startsWith("cancelled") ? "cancelled" : "failed");
+        markUnstarted();
+      }
     },
-    [setNodeRunStatus],
+    [setNodeRunStatus, markUnstarted],
   );
 
   const closeSocket = useCallback(() => {
@@ -147,6 +176,7 @@ export function BuilderPage() {
     closeSocket();
     setTraceEvents([]);
     clearNodeRunStatuses();
+    markAllWaiting();
     setRunStatus("queued");
     try {
       const run = await createRun(workflowId, { query: "manual run from builder" });
@@ -154,13 +184,22 @@ export function BuilderPage() {
       setRunStatus(run.status);
       socketRef.current = connectRunTrace(run.id, { onEvent: handleTraceEvent });
     } catch (err) {
-      setRunStatus("failed");
+      clearNodeRunStatuses();
+      // 429 = admission control: the queue is full; the message carries retry guidance.
+      setRunStatus(err instanceof ApiError && err.status === 429 ? "rejected: queue full" : "failed");
       setTraceEvents([]);
       setValidationErrors([
         err instanceof ApiError ? err.message : "Failed to start run.",
       ]);
     }
-  }, [workflowId, closeSocket, clearNodeRunStatuses, handleTraceEvent, setValidationErrors]);
+  }, [
+    workflowId,
+    closeSocket,
+    clearNodeRunStatuses,
+    markAllWaiting,
+    handleTraceEvent,
+    setValidationErrors,
+  ]);
 
   const onConnect = useCallback(
     (connection: Connection) => {

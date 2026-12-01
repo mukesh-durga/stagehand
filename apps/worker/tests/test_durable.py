@@ -383,6 +383,10 @@ def test_redis_outage_is_survived(settings):
     w.queue = FlakyQueue()
     w.stop_event = threading.Event()
     w.stats = Counter()
+    w._stats_lock = threading.Lock()
+    w._pool = None
+    w._inflight = set()
+    w.max_runs = 1
     w._last_reclaim = w._last_sweep = time.monotonic()
     w.session_factory = SessionLocal
     original_sleep = time.sleep

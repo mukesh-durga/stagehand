@@ -18,6 +18,7 @@ import socket
 import threading
 import time
 import uuid
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Any
@@ -34,6 +35,7 @@ from worker.engine.errors import (
     MaxRuntimeExceededError,
     MaxStepsExceededError,
     ReconciliationRequiredError,
+    RunCancelledError,
     termination_reason_for,
 )
 from worker.engine.execution_planner import topological_order
@@ -43,7 +45,8 @@ from worker.engine.nodes.input_node import InputNode
 from worker.engine.nodes.output_node import OutputNode
 from worker.engine.nodes.router_node import RouterNode
 from worker.engine.nodes.tool_node import ToolNode
-from worker.engine.run_state import COMPLETED, FAILED, NEEDS_RECONCILIATION
+from worker.engine.retry_manager import RetryBudget
+from worker.engine.run_state import CANCELLED, COMPLETED, FAILED, NEEDS_RECONCILIATION
 from worker.engine.run_store import Lease, LeaseLostError, RunStore
 from worker.engine.trace_emitter import TraceEmitter
 from worker.engine.workflow_loader import load_workflow_version
@@ -105,103 +108,212 @@ def _check_ownership(context: ExecutionContext) -> None:
         raise WorkerShutdown("worker shutting down")
 
 
+def _successors(edges: list[dict[str, Any]]) -> dict[str, list[str]]:
+    succs: dict[str, list[str]] = {}
+    for edge in edges:
+        succs.setdefault(edge["source"], []).append(edge["target"])
+    return succs
+
+
+# Process-wide cap on concurrently executing node threads (across all runs).
+_NODE_SLOTS = threading.BoundedSemaphore(max(1, get_settings().worker_max_concurrent_nodes))
+
+
+def _run_node(
+    executor: NodeExecutor, node: dict[str, Any], context: ExecutionContext, node_input: Any
+) -> Any:
+    """Body of one node thread."""
+    with _NODE_SLOTS:
+        if context.cancel_event.is_set():
+            raise RunCancelledError("run cancelled before node start")
+        faults.hit("before_node_execute")
+        return executor.execute(node, context, node_input)
+
+
+def _check_cancel_requested(context: ExecutionContext) -> None:
+    store: RunStore | None = context.store
+    if store is not None and store.cancel_requested(context.run.id):
+        raise RunCancelledError("cancelled by user")
+
+
 def execute_graph(
     graph: dict[str, Any], context: ExecutionContext, emitter: TraceEmitter
 ) -> Any:
-    """Execute a validated graph in topological order; return final output."""
+    """Dependency-aware parallel execution of a validated DAG.
+
+    * A node becomes *ready* when all its predecessors completed; ready nodes
+      are started in declaration order (deterministic), at most
+      ``context.max_concurrency`` at a time, on a bounded thread pool.
+    * Checkpoints, step limits, budget checks and output bookkeeping happen on
+      this (scheduler) thread; node threads only execute.
+    * Fail-fast: the first failure (or a cancellation / deadline) stops new
+      starts and signals ``cancel_event``; in-flight siblings finish or stop at
+      their next check and are checkpointed, then the first failure is raised.
+    """
     nodes = graph["nodes"]
     edges = graph.get("edges") or []
     nodes_by_id = {n["id"]: n for n in nodes}
-
-    order = topological_order(nodes, edges)
+    topological_order(nodes, edges)  # raises on cycles
+    index = {n["id"]: i for i, n in enumerate(nodes)}
     preds = _predecessors(edges)
+    succs = _successors(edges)
+    remaining = {nid: set(preds.get(nid, [])) for nid in nodes_by_id}
+    ready = sorted((nid for nid, deps in remaining.items() if not deps), key=index.__getitem__)
+    started: set[str] = set()
+
     store: RunStore | None = context.store
     lease: Lease | None = context.lease
+    concurrency = max(1, int(context.max_concurrency))
+    pool = ThreadPoolExecutor(
+        max_workers=concurrency, thread_name_prefix=f"run-{context.run_id[:8]}"
+    )
+    running: dict[Future, tuple[str, Any, float]] = {}
+    failure: BaseException | None = None
 
-    for node_id in order:
-        _check_ownership(context)
-        node = nodes_by_id[node_id]
+    def mark_done(node_id: str) -> None:
+        for nxt in succs.get(node_id, []):
+            remaining[nxt].discard(node_id)
+            if not remaining[nxt] and nxt not in started and nxt not in ready:
+                ready.append(nxt)
+                ready.sort(key=index.__getitem__)
 
-        checkpoint = context.checkpoints.get(node_id)
-        if checkpoint is not None and checkpoint.status == COMPLETED:
-            # Completed in an earlier attempt: reuse, never re-execute.
-            context.step_count += 1
-            context.node_outputs[node_id] = checkpoint.output_json
-            context.reused_nodes.append(node_id)
-            emitter.emit_checkpoint_reused(
-                node_id, attempt=checkpoint.attempt_count, worker_id=checkpoint.worker_id or ""
-            )
-            continue
+    def fail(exc: BaseException) -> None:
+        nonlocal failure
+        if failure is None:
+            failure = exc
+        context.cancel_event.set()
 
-        context.step_count += 1
-        if context.step_count > context.max_steps:
-            raise MaxStepsExceededError(
-                f"Run exceeded max steps ({context.max_steps})."
-            )
-        if context.elapsed_seconds() > context.max_runtime_seconds:
-            raise MaxRuntimeExceededError(
-                f"Run exceeded max runtime ({context.max_runtime_seconds}s)."
-            )
-        # No headroom left at all: stop before starting another step.
-        context.budget.ensure_available(node_id)
+    try:
+        while ready or running:
+            if failure is None:
+                try:
+                    _check_ownership(context)
+                    _check_cancel_requested(context)
+                    if context.elapsed_seconds() > context.max_runtime_seconds:
+                        raise MaxRuntimeExceededError(
+                            f"Run exceeded max runtime ({context.max_runtime_seconds}s)."
+                        )
+                except (LeaseLostError, WorkerShutdown, EngineError) as exc:
+                    fail(exc)
 
-        node_input = _node_input(node, preds, context.node_outputs, context.input)
-        executor = NODE_REGISTRY[node["type"]]
+            # Start as many ready nodes as the concurrency limit allows.
+            while failure is None and ready and len(running) < concurrency:
+                node_id = ready.pop(0)
+                started.add(node_id)
+                node = nodes_by_id[node_id]
+                checkpoint = context.checkpoints.get(node_id)
+                if checkpoint is not None and checkpoint.status == COMPLETED:
+                    # Completed in an earlier attempt: reuse, never re-execute.
+                    context.step_count += 1
+                    context.node_outputs[node_id] = checkpoint.output_json
+                    context.reused_nodes.append(node_id)
+                    emitter.emit_checkpoint_reused(
+                        node_id,
+                        attempt=checkpoint.attempt_count,
+                        worker_id=checkpoint.worker_id or "",
+                    )
+                    mark_done(node_id)
+                    continue
+                context.step_count += 1
+                try:
+                    if context.step_count > context.max_steps:
+                        raise MaxStepsExceededError(
+                            f"Run exceeded max steps ({context.max_steps})."
+                        )
+                    # No headroom left at all: don't start another step.
+                    context.budget.ensure_available(node_id)
+                except EngineError as exc:
+                    fail(exc)
+                    break
+                node_input = _node_input(node, preds, context.node_outputs, context.input)
+                row = None
+                if store is not None and lease is not None:
+                    row = store.node_started(
+                        lease,
+                        run=context.run,
+                        node_id=node_id,
+                        node_type=node["type"],
+                        node_input=node_input,
+                        depends_on=preds.get(node_id, []),
+                    )
+                emitter.emit_node_started(node_id)
+                fut = pool.submit(_run_node, NODE_REGISTRY[node["type"]], node, context, node_input)
+                running[fut] = (node_id, row, time.monotonic())
 
-        row = None
-        if store is not None and lease is not None:
-            row = store.node_started(
-                lease,
-                run=context.run,
-                node_id=node_id,
-                node_type=node["type"],
-                node_input=node_input,
-                depends_on=preds.get(node_id, []),
-            )
-        faults.hit("before_node_execute")
+            if not running:
+                if failure is not None:
+                    break
+                continue  # reused checkpoints may have made more nodes ready
 
-        emitter.emit_node_started(node_id)
-        node_start = time.monotonic()
-        try:
-            output = executor.execute(node, context, node_input)
-        except Exception as exc:
-            latency_ms = int((time.monotonic() - node_start) * 1000)
-            context.failed_node_id = node_id
-            emitter.emit_node_failed(node_id, str(exc), latency_ms)
-            if row is not None and not isinstance(exc, LeaseLostError):
-                store.node_finished(
-                    lease,
-                    row,
-                    status=(
+            # Wait for the next completion, bounded by the run deadline. After a
+            # failure, in-flight siblings get a short grace period to finish and
+            # be checkpointed, never beyond the deadline.
+            budget_s = context.max_runtime_seconds - context.elapsed_seconds()
+            if isinstance(failure, MaxRuntimeExceededError):
+                break  # deadline passed: abandon in-flight work now
+            timeout = max(0.05, budget_s) if failure is None else max(0.05, min(5.0, budget_s))
+            done, _ = wait(running, timeout=timeout, return_when=FIRST_COMPLETED)
+            if not done:
+                if failure is None:
+                    fail(MaxRuntimeExceededError(
+                        f"Run exceeded max runtime ({context.max_runtime_seconds}s)."
+                    ))
+                    continue
+                break  # in-flight nodes did not stop in time: abandon them
+
+            for fut in sorted(done, key=lambda f: index[running[f][0]]):
+                node_id, row, t0 = running.pop(fut)
+                latency_ms = int((time.monotonic() - t0) * 1000)
+                exc = fut.exception()
+                if exc is not None and not isinstance(exc, Exception):
+                    raise exc  # simulated/real process death: no bookkeeping
+                if exc is None:
+                    output = fut.result()
+                    faults.hit("after_node_execute")  # result in memory only
+                    if row is not None:
+                        store.node_finished(
+                            lease, row, status=COMPLETED, output=output,
+                            latency_ms=latency_ms, usage=context.node_usage.get(node_id),
+                        )
+                    faults.hit("after_checkpoint")
+                    context.node_outputs[node_id] = output
+                    emitter.emit_node_completed(
+                        node_id,
+                        latency_ms,
+                        metadata={
+                            "output_type": output.get("type")
+                            if isinstance(output, dict)
+                            else type(output).__name__
+                        },
+                    )
+                    if context.on_node_completed is not None:
+                        context.on_node_completed(node_id)
+                    mark_done(node_id)
+                    continue
+
+                cancelled = isinstance(exc, RunCancelledError) and failure is not None
+                if not cancelled:
+                    context.failed_node_id = context.failed_node_id or node_id
+                emitter.emit_node_failed(node_id, str(exc), latency_ms)
+                if row is not None and not isinstance(exc, LeaseLostError):
+                    status = (
                         NEEDS_RECONCILIATION
                         if isinstance(exc, ReconciliationRequiredError)
-                        else FAILED
-                    ),
-                    error=str(exc),
-                    latency_ms=latency_ms,
-                    usage=context.node_usage.get(node_id),
-                )
-            raise
-        latency_ms = int((time.monotonic() - node_start) * 1000)
-        faults.hit("after_node_execute")  # result in memory, checkpoint not yet durable
+                        else CANCELLED if isinstance(exc, RunCancelledError) else FAILED
+                    )
+                    try:
+                        store.node_finished(
+                            lease, row, status=status, error=str(exc),
+                            latency_ms=latency_ms, usage=context.node_usage.get(node_id),
+                        )
+                    except LeaseLostError as lost:
+                        fail(lost)
+                fail(exc)
 
-        if row is not None:
-            store.node_finished(
-                lease, row, status=COMPLETED, output=output, latency_ms=latency_ms,
-                usage=context.node_usage.get(node_id),
-            )
-        faults.hit("after_checkpoint")
-
-        context.node_outputs[node_id] = output
-        emitter.emit_node_completed(
-            node_id,
-            latency_ms,
-            metadata={
-                "output_type": output.get("type") if isinstance(output, dict) else type(output).__name__
-            },
-        )
-        if context.on_node_completed is not None:
-            context.on_node_completed(node_id)
+        if failure is not None:
+            raise failure
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
 
     output_nodes = [n for n in nodes if n["type"] == "output"]
     if len(output_nodes) == 1:
@@ -215,6 +327,7 @@ class RunLimits:
     max_runtime_seconds: int
     max_cost_usd: float | None
     max_tokens: int | None
+    max_concurrency: int = 1
 
 
 def _pick(key: str, *sources: dict[str, Any] | None) -> Any:
@@ -237,6 +350,7 @@ def resolve_limits(
         "max_runtime_seconds": settings.default_max_runtime_seconds,
         "max_cost_usd": settings.default_max_cost_usd,
         "max_tokens": settings.default_max_tokens,
+        "max_concurrency": settings.default_run_concurrency,
     }
     max_tokens = _pick("max_tokens", run_config, stored, defaults)
     max_cost = _pick("max_cost_usd", run_config, stored, defaults)
@@ -245,6 +359,7 @@ def resolve_limits(
         max_runtime_seconds=int(_pick("max_runtime_seconds", run_config, stored, defaults)),
         max_cost_usd=float(max_cost) if max_cost is not None else None,
         max_tokens=int(max_tokens) if max_tokens is not None else None,
+        max_concurrency=max(1, min(16, int(_pick("max_concurrency", run_config, stored, defaults)))),
     )
 
 
@@ -353,6 +468,8 @@ def execute_run_under_lease(
             run=run,
             checkpoints=checkpoints,
             stop_event=stop_event,
+            max_concurrency=limits.max_concurrency,
+            retry_budget=RetryBudget(settings.max_retries_per_run),
         )
         output = execute_graph(graph, context, emitter)
         faults.hit("before_complete")
@@ -378,6 +495,23 @@ def execute_run_under_lease(
         store.release_for_handoff(lease)
         logger.info("run %s: released for handoff (graceful shutdown)", run.id)
         return RunOutcome(run, "handoff")
+    except RunCancelledError as exc:
+        latency_ms = _elapsed_ms(started_at)
+        try:
+            store.finish(
+                lease,
+                run,
+                CANCELLED,
+                error_message=str(exc),
+                termination_reason="cancelled",
+                completed_at=_now(),
+                total_latency_ms=latency_ms,
+                **_totals(ledger, context, checkpoints),
+            )
+        except LeaseLostError:
+            return RunOutcome(run, "lease_lost")
+        emitter.emit_run_failed(f"cancelled: {exc}", latency_ms)
+        logger.info("run %s cancelled", run.id)
     except ReconciliationRequiredError as exc:
         # Pause, don't fail: a human resolves the receipt, then resumes the run.
         latency_ms = _elapsed_ms(started_at)
@@ -416,8 +550,10 @@ def execute_run_under_lease(
             return RunOutcome(run, "lease_lost")
         logger.exception("run %s failed unexpectedly", run.id)
 
-    # Record usage from the in-memory trace events (idempotent, best-effort).
-    record_run_usage(db, run, emitter.events)
+    # Record usage (idempotent, best-effort). Under the store lock: an abandoned
+    # timed-out node thread may still touch the shared session.
+    with store.lock:
+        record_run_usage(db, run, emitter.events)
     return RunOutcome(run, "finished")
 
 

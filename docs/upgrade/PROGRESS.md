@@ -51,7 +51,7 @@ DB tests errored with "password authentication failed" — environment, not code
 | 1 | Budget enforcement & resource governance | done (API 120, worker 95 tests pass) | see git log |
 | 2 | Durable execution (Streams, leases, checkpoints) | done (API 123, worker 114) | see git log |
 | 3 | Idempotent tools & safe recovery | done (API 128, worker 130) | see git log |
-| 4 | Parallel DAG, scheduling, backpressure | pending | |
+| 4 | Parallel DAG, scheduling, backpressure | done (API 136, worker 145) | see git log |
 | 5 | Benchmarks & fault injection | pending | |
 | 6 | Real local LLM inference, routing, evals | pending | |
 | 7 | Security, multi-tenancy, API hardening | pending | |
@@ -95,6 +95,13 @@ DB tests errored with "password authentication failed" — environment, not code
   the stricter behavior + new transient-retry test). Catalog infra/tool_catalog.json
   generated from registry (drift test). Migration 0013: tool_receipts, mock_tickets,
   mock_notifications.
+- D14. Phase 4: ready-set scheduler on bounded ThreadPool (per-run
+  max_concurrency default 4), process _NODE_SLOTS semaphore, provider slots +
+  429 cooldown (worker/ai/limits.py), RetryBudget per run, cancel_event checked
+  before model/tool/side-effect calls, fail-fast with deadline-capped grace,
+  cancel via cancel_requested_at (migration 0014), admission control with
+  pg_advisory_xact_lock -> 429 + Retry-After, GET /ops/queue, worker
+  worker_max_concurrent_runs pool. Emitter lock + metadata.seq.
 - D13. PROCESS: python patch scripts must assert anchors are unique/non-empty
   (an empty slice once corrupted NodeConfigPanel.tsx; restored from git).
 - D11. Test infra: tests/test_durable.py uses real Redis + committed rows with
@@ -102,9 +109,10 @@ DB tests errored with "password authentication failed" — environment, not code
 
 ## Next task
 
-Phase 4: parallel DAG scheduler (ready-set, bounded per-run + global concurrency,
-fail-fast cancellation, deadlines), DB access through RunStore lock (D8),
-thread-safe emitter (seq numbers), admission control (PG advisory lock, 429 +
-Retry-After), provider semaphores + rate-limit handling (retry_after), cancel
-endpoint, worker multi-run concurrency, frontend multi-active nodes + statuses
-(needs_reconciliation in BuilderPage live status), timing benchmark seq vs par.
+Phase 5: benchmarks/ suite (apps/worker/benchmarks): real worker subprocesses
+(1/2/4/8), mock provider with seeded latency via env, enqueue N runs, measure
+throughput, p50/p95/p99 e2e + queue wait (from DB timestamps), node rate,
+completion/failure/retry rates, CPU/mem (psutil if available else ps),
+fault injection (SIGKILL worker mid-run, STAGEHAND_FAULTS exit, duplicates,
+queue saturation 429s), seq vs parallel, raw JSON results + env/hardware/git sha,
+docs/experiments.md section. Keep simulated routing benchmark separate.

@@ -118,6 +118,7 @@ def test_redis_enqueue_called_with_payload(
     assert job["workflow_version_id"] == wf["current_version_id"]
     assert job["input"] == {"query": "go"}
     assert job["run_config"] == {
+        "max_concurrency": 4,
         "max_tokens": None,
         "max_steps": 25,
         "max_cost_usd": 0.5,

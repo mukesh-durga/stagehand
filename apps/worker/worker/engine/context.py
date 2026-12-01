@@ -50,6 +50,24 @@ class ExecutionContext:
     node_usage: dict[str, dict[str, float]] = field(default_factory=dict)
     _usage_lock: threading.Lock = field(default_factory=threading.Lock)
 
+    # --- parallel scheduling (phase 4) ---
+    max_concurrency: int = 1
+    # Set on sibling failure, user cancellation or deadline; nodes stop early.
+    cancel_event: threading.Event = field(default_factory=threading.Event)
+    # Per-run retry budget shared by every node (prevents retry storms).
+    retry_budget: Any = None
+
+    def db_call(self, fn: Callable[[Any], Any]) -> Any:
+        """Run ``fn(session)`` safely from any node thread.
+
+        With a RunStore the shared session is used under the store's lock, so
+        concurrent branches never use the session at the same time.
+        """
+        if self.store is not None:
+            with self.store.lock:
+                return fn(self.store.db)
+        return fn(self.db)
+
     def elapsed_seconds(self) -> float:
         return time.monotonic() - self._started_monotonic
 

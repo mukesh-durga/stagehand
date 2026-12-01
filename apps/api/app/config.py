@@ -137,6 +137,14 @@ class Settings(BaseSettings):
     # Run limits / defaults
     # Durable run queue (Redis Stream). Must match the worker's RUN_STREAM_KEY.
     run_stream_key: str = "stream:workflow_runs"
+    run_consumer_group: str = "stagehand-workers"
+
+    # Admission control (back-pressure): queued + running runs allowed at once,
+    # globally and per workflow (fairness). Excess requests get HTTP 429.
+    max_inflight_runs: int = 200
+    max_active_runs_per_workflow: int = 50
+    admission_retry_after_seconds: int = 5
+    default_run_concurrency: int = 4
     default_max_cost_usd: float = 0.50
     default_max_steps: int = 25
     default_max_runtime_seconds: int = 120

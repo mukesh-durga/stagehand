@@ -17,6 +17,8 @@ class RunConfig(BaseModel):
     max_cost_usd: float | None = Field(default=None, ge=0, le=100)
     max_runtime_seconds: int | None = Field(default=None, ge=1, le=3600)
     max_tokens: int | None = Field(default=None, ge=1, le=10_000_000)
+    # Parallel branches executed at once for this run.
+    max_concurrency: int | None = Field(default=None, ge=1, le=16)
 
 
 class RunBudget(BaseModel):
@@ -62,6 +64,7 @@ class WorkflowRunResponse(BaseModel):
     lease_expires_at: datetime | None = None
     last_heartbeat_at: datetime | None = None
     dispatched_at: datetime | None = None
+    cancel_requested_at: datetime | None = None
     started_at: datetime | None
     completed_at: datetime | None
     created_at: datetime

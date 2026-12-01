@@ -164,6 +164,15 @@ class RunStore:
             self.db.commit()
         return row is not None
 
+    def cancel_requested(self, run_id: uuid.UUID) -> bool:
+        with self.lock:
+            return bool(
+                self.db.execute(
+                    text("SELECT cancel_requested_at IS NOT NULL FROM workflow_runs WHERE id = :id"),
+                    {"id": run_id},
+                ).scalar()
+            )
+
     def get_run(self, run_id: uuid.UUID) -> WorkflowRun | None:
         with self.lock:
             run = self.db.get(WorkflowRun, run_id)

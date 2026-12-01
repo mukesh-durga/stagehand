@@ -37,6 +37,17 @@ class InvalidTokenError(Exception):
     """Raised when a bearer token is missing or invalid (-> HTTP 401)."""
 
 
+class QueueFullError(Exception):
+    """Admission refused: too many queued/running runs (-> HTTP 429)."""
+
+    def __init__(self, scope: str, depth: int, capacity: int, retry_after: int) -> None:
+        self.scope = scope
+        self.depth = depth
+        self.capacity = capacity
+        self.retry_after = retry_after
+        super().__init__(f"{scope} capacity reached ({depth}/{capacity})")
+
+
 class InvalidRunStateError(Exception):
     """The run is not in a state that allows this operation (-> HTTP 409)."""
 

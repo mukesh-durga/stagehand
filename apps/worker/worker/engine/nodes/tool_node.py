@@ -19,6 +19,7 @@ from worker.engine.context import ExecutionContext
 from worker.engine.errors import (
     IdempotencyConflictError,
     ReconciliationRequiredError,
+    RunCancelledError,
 )
 from worker.engine.nodes.base import NodeExecutor
 from worker.engine.retry_manager import RetryManager, RetryPolicy
@@ -129,6 +130,8 @@ class ToolNode(NodeExecutor):
                 )
 
             def operation() -> dict[str, Any]:
+                if context.cancel_event.is_set():
+                    raise RunCancelledError("run cancelled before side effect")
                 guarded = invoke_side_effect(
                     tool,
                     tool_input,
@@ -142,6 +145,8 @@ class ToolNode(NodeExecutor):
         else:
 
             def operation() -> dict[str, Any]:
+                if context.cancel_event.is_set():
+                    raise RunCancelledError("run cancelled before tool call")
                 return tool.validate_output(tool.execute(tool_input))
 
         rm = RetryManager(
@@ -154,7 +159,9 @@ class ToolNode(NodeExecutor):
                 ReconciliationRequiredError,
                 IdempotencyConflictError,
                 LeaseLostError,
+                RunCancelledError,
             ),
+            retry_budget=context.retry_budget,
         )
 
         start = time.monotonic()
