@@ -151,6 +151,15 @@ class Settings(BaseSettings):
     # globally and per workflow (fairness). Excess requests get HTTP 429.
     max_inflight_runs: int = 200
     max_active_runs_per_workflow: int = 50
+    max_active_runs_per_user: int = 100
+
+    # API hardening (docs/security.md).
+    rate_limit_enabled: bool = True
+    auth_rate_limit_per_minute: int = 10
+    run_rate_limit_per_minute: int = 60
+    eval_rate_limit_per_minute: int = 30
+    trust_proxy_headers: bool = False
+    max_request_bytes: int = 1_000_000
     admission_retry_after_seconds: int = 5
     default_run_concurrency: int = 4
     default_max_cost_usd: float = 0.50
@@ -193,6 +202,10 @@ class Settings(BaseSettings):
             if self.app_env == "production":
                 raise ValueError("JWT_SECRET_KEY is required when APP_ENV=production")
             self.jwt_secret_key = self._DEV_JWT_SECRET
+        if self.app_env == "production" and (
+            len(self.jwt_secret_key) < 32 or self.jwt_secret_key == self._DEV_JWT_SECRET
+        ):
+            raise ValueError("JWT_SECRET_KEY must be a random value of at least 32 characters")
         return self
 
     @property

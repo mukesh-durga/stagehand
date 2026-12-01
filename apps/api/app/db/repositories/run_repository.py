@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models.run import NodeExecution, WorkflowRun
+from app.db.models.workflow import Workflow
 
 
 class RunRepository:
@@ -19,9 +20,16 @@ class RunRepository:
         return self.db.get(WorkflowRun, run_id)
 
     def list_recent(
-        self, workflow_id: uuid.UUID | None = None, limit: int = 50
+        self,
+        workflow_id: uuid.UUID | None = None,
+        limit: int = 50,
+        owner_id: uuid.UUID | None = None,
     ) -> list[WorkflowRun]:
         stmt = select(WorkflowRun)
+        if owner_id is not None:
+            stmt = stmt.join(Workflow, Workflow.id == WorkflowRun.workflow_id).where(
+                Workflow.owner_id == owner_id
+            )
         if workflow_id is not None:
             stmt = stmt.where(WorkflowRun.workflow_id == workflow_id)
         stmt = stmt.order_by(WorkflowRun.created_at.desc()).limit(limit)

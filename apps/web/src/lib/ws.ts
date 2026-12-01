@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "@/lib/api";
+import { getToken } from "@/lib/auth";
 import type { TraceEvent } from "@/types";
 
 /**
@@ -35,7 +36,9 @@ export function connectRunTrace(
   runId: string,
   handlers: TraceSocketHandlers,
 ): WebSocket {
-  const socket = new WebSocket(runTraceSocketUrl(runId));
+  // The token rides in the subprotocol header (not the URL, which ends up in logs).
+  const token = getToken();
+  const socket = new WebSocket(runTraceSocketUrl(runId), token ? ["bearer", token] : undefined);
 
   socket.onopen = () => handlers.onOpen?.();
   socket.onerror = (event) => handlers.onError?.(event);

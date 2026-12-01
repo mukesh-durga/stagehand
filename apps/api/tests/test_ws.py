@@ -38,7 +38,7 @@ def _clear_overrides():
 
 
 def _make_run(db_session) -> WorkflowRun:
-    wf = Workflow(name="t")
+    wf = Workflow(name="t", owner_id=db_session.info.get("test_user_id"))
     db_session.add(wf)
     db_session.flush()
     version = WorkflowVersion(
@@ -89,7 +89,7 @@ def test_ws_connects_and_streams_events(client: TestClient, db_session) -> None:
         ]
     )
 
-    with client.websocket_connect(f"/ws/runs/{run.id}") as websocket:
+    with client.websocket_connect(f"/ws/runs/{run.id}", subprotocols=_bearer(client)) as websocket:
         assert websocket.receive_json()["type"] == "connected"
         assert websocket.receive_json()["event_type"] == "run_started"
         assert websocket.receive_json()["event_type"] == "node_started"
@@ -100,10 +100,22 @@ def test_ws_connects_and_streams_events(client: TestClient, db_session) -> None:
             websocket.receive_json()
 
 
-def test_ws_missing_run_closes(client: TestClient) -> None:
+def _bearer(client: TestClient) -> list[str]:
+    return ["bearer", client.headers["Authorization"].split(" ", 1)[1]]
+
+
+def test_ws_missing_run_is_rejected(client: TestClient) -> None:
     _use_redis([])
-    with client.websocket_connect(f"/ws/runs/{uuid.uuid4()}") as websocket:
-        first = websocket.receive_json()
-        assert first["type"] == "error"
-        with pytest.raises(WebSocketDisconnect):
-            websocket.receive_json()
+    with pytest.raises(WebSocketDisconnect) as ei:
+        with client.websocket_connect(f"/ws/runs/{uuid.uuid4()}", subprotocols=_bearer(client)):
+            pass
+    assert ei.value.code == 4404
+
+
+def test_ws_requires_token(client: TestClient, db_session) -> None:
+    run = _make_run(db_session)
+    _use_redis([])
+    with pytest.raises(WebSocketDisconnect) as ei:
+        with client.websocket_connect(f"/ws/runs/{run.id}"):
+            pass
+    assert ei.value.code == 4401

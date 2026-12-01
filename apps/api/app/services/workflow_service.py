@@ -39,11 +39,13 @@ def _current_version(
     return repo.get_version(workflow.current_version_id)
 
 
-def create_workflow(db: Session, data: WorkflowCreate) -> WorkflowResponse:
+def create_workflow(
+    db: Session, data: WorkflowCreate, owner_id: uuid.UUID | None = None
+) -> WorkflowResponse:
     validate_graph(data.graph)
     repo = WorkflowRepository(db)
 
-    workflow = Workflow(name=data.name, description=data.description)
+    workflow = Workflow(name=data.name, description=data.description, owner_id=owner_id)
     repo.add(workflow)
     db.flush()  # assign workflow.id
 
@@ -62,9 +64,9 @@ def create_workflow(db: Session, data: WorkflowCreate) -> WorkflowResponse:
     return _to_response(workflow, version)
 
 
-def list_workflows(db: Session) -> list[WorkflowResponse]:
+def list_workflows(db: Session, owner_id: uuid.UUID | None = None) -> list[WorkflowResponse]:
     repo = WorkflowRepository(db)
-    return [_to_response(wf, _current_version(repo, wf)) for wf in repo.list_all()]
+    return [_to_response(wf, _current_version(repo, wf)) for wf in repo.list_all(owner_id)]
 
 
 def get_workflow(db: Session, workflow_id: uuid.UUID) -> WorkflowResponse:

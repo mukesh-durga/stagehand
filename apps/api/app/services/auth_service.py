@@ -1,6 +1,7 @@
 """Authentication business logic: signup, signin, and token issuance."""
 
 import uuid
+from functools import lru_cache
 
 import jwt
 from sqlalchemy.orm import Session
@@ -19,6 +20,11 @@ from app.services.exceptions import (
     InvalidCredentialsError,
     InvalidTokenError,
 )
+
+
+@lru_cache
+def _dummy_hash() -> str:
+    return hash_password("timing-equalizer-not-a-real-password")
 
 
 def _user_read(user: User) -> UserRead:
@@ -48,9 +54,10 @@ def signup(db: Session, data: UserCreate) -> TokenResponse:
 
 def signin(db: Session, data: UserLogin) -> TokenResponse:
     user = UserRepository(db).get_by_email(data.email)
-    # Verify even when the user is missing is unnecessary here; a simple check is
-    # fine for this scope. Both branches return the same generic 401 upstream.
-    if user is None or not verify_password(data.password, user.password_hash):
+    # Always run bcrypt, even for unknown emails, so response time does not
+    # reveal which accounts exist.
+    password_hash = user.password_hash if user is not None else _dummy_hash()
+    if not verify_password(data.password, password_hash) or user is None:
         raise InvalidCredentialsError()
     return _token_response(user)
 

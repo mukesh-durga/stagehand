@@ -3,7 +3,7 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, true
 from sqlalchemy.orm import Session
 
 from app.db.models.run import WorkflowRun
@@ -89,12 +89,13 @@ def record_run_usage(
     return len(events)
 
 
-def backfill(db: Session, store: TraceStore) -> int:
-    """Record usage for completed/failed runs that have none yet."""
+def backfill(db: Session, store: TraceStore, workflow_ids: Any = None) -> int:
+    """Record usage for completed/failed runs that have none yet (owner-scoped)."""
     store.ensure_ready()
-    runs = db.scalars(
-        select(WorkflowRun).where(WorkflowRun.status.in_(("completed", "failed")))
-    ).all()
+    stmt = select(WorkflowRun).where(WorkflowRun.status.in_(("completed", "failed")))
+    if workflow_ids is not None:
+        stmt = stmt.where(WorkflowRun.workflow_id.in_(workflow_ids))
+    runs = db.scalars(stmt).all()
     total = 0
     for run in runs:
         existing = db.scalar(
@@ -118,8 +119,11 @@ def list_usage_events(
     workflow_id: uuid.UUID | None = None,
     event_type: str | None = None,
     limit: int = 100,
+    workflow_ids: Any = None,
 ) -> list[UsageEventResponse]:
     stmt = select(UsageEvent)
+    if workflow_ids is not None:
+        stmt = stmt.where(UsageEvent.workflow_id.in_(workflow_ids))
     if run_id is not None:
         stmt = stmt.where(UsageEvent.run_id == run_id)
     if workflow_id is not None:
@@ -130,12 +134,15 @@ def list_usage_events(
     return [_to_response(r) for r in db.scalars(stmt)]
 
 
-def get_usage_summary(db: Session) -> UsageSummaryResponse:
+def get_usage_summary(db: Session, workflow_ids: Any = None) -> UsageSummaryResponse:
+    # Owner scope applied to every aggregate below.
+    scope = UsageEvent.workflow_id.in_(workflow_ids) if workflow_ids is not None else true()
+
     def count(event_type: str) -> int:
         return db.scalar(
             select(func.count())
             .select_from(UsageEvent)
-            .where(UsageEvent.event_type == event_type)
+            .where(UsageEvent.event_type == event_type, scope)
         ) or 0
 
     total_runs = count("run_completed")
@@ -148,13 +155,13 @@ def get_usage_summary(db: Session) -> UsageSummaryResponse:
             func.coalesce(func.sum(UsageEvent.input_tokens), 0),
             func.coalesce(func.sum(UsageEvent.output_tokens), 0),
             func.coalesce(func.sum(UsageEvent.total_tokens), 0),
-        ).where(UsageEvent.event_type == "model_usage")
+        ).where(UsageEvent.event_type == "model_usage", scope)
     ).one()
 
     # Total cost summed over run_completed events (avoids double-counting models).
     total_cost = db.scalar(
         select(func.coalesce(func.sum(UsageEvent.estimated_cost_usd), 0.0)).where(
-            UsageEvent.event_type == "run_completed"
+            UsageEvent.event_type == "run_completed", scope
         )
     ) or 0.0
 
@@ -162,7 +169,7 @@ def get_usage_summary(db: Session) -> UsageSummaryResponse:
         (m or "unknown"): round(float(c), 6)
         for m, c in db.execute(
             select(UsageEvent.model_name, func.sum(UsageEvent.estimated_cost_usd))
-            .where(UsageEvent.event_type == "model_usage")
+            .where(UsageEvent.event_type == "model_usage", scope)
             .group_by(UsageEvent.model_name)
         ).all()
     }
@@ -171,7 +178,7 @@ def get_usage_summary(db: Session) -> UsageSummaryResponse:
         str(w): round(float(c), 6)
         for w, c in db.execute(
             select(UsageEvent.workflow_id, func.sum(UsageEvent.estimated_cost_usd))
-            .where(UsageEvent.event_type == "run_completed")
+            .where(UsageEvent.event_type == "run_completed", scope)
             .group_by(UsageEvent.workflow_id)
         ).all()
         if w is not None
@@ -181,7 +188,7 @@ def get_usage_summary(db: Session) -> UsageSummaryResponse:
         d.strftime("%Y-%m-%d"): int(n)
         for d, n in db.execute(
             select(func.date(UsageEvent.created_at), func.count())
-            .where(UsageEvent.event_type == "run_completed")
+            .where(UsageEvent.event_type == "run_completed", scope)
             .group_by(func.date(UsageEvent.created_at))
             .order_by(func.date(UsageEvent.created_at))
         ).all()

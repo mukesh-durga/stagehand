@@ -19,8 +19,10 @@ class WorkflowRepository:
     def get(self, workflow_id: uuid.UUID) -> Workflow | None:
         return self.db.get(Workflow, workflow_id)
 
-    def list_all(self) -> list[Workflow]:
+    def list_all(self, owner_id: uuid.UUID | None = None) -> list[Workflow]:
         stmt = select(Workflow).order_by(Workflow.created_at.desc())
+        if owner_id is not None:
+            stmt = stmt.where(Workflow.owner_id == owner_id)
         return list(self.db.scalars(stmt))
 
     def delete(self, workflow: Workflow) -> None:

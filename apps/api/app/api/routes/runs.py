@@ -6,7 +6,9 @@ import redis
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from app.api.authz import CurrentUser, require_run, require_workflow
 from app.api.deps import get_trace_store
+from app.core.hardening import eval_rate_limit, run_rate_limit
 from app.db.postgres import get_db
 from app.db.redis import get_redis
 from app.db.trace_store import TraceStore
@@ -49,14 +51,17 @@ def _queue_full(exc: QueueFullError) -> HTTPException:
     "/workflows/{workflow_id}/run",
     response_model=WorkflowRunResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(run_rate_limit)],
 )
 def create_run(
     workflow_id: uuid.UUID,
     payload: WorkflowRunCreate,
     background_tasks: BackgroundTasks,
+    user: CurrentUser,
     db: Session = Depends(get_db),
     redis_client: redis.Redis = Depends(get_redis),
 ) -> WorkflowRunResponse:
+    require_workflow(db, user, workflow_id)
     try:
         return run_service.create_run(
             db, redis_client, workflow_id, payload, background_tasks=background_tasks
@@ -74,14 +79,18 @@ def create_run(
 
 @router.get("/runs", response_model=list[WorkflowRunResponse])
 def list_runs(
+    user: CurrentUser,
     workflow_id: uuid.UUID | None = Query(default=None),
     db: Session = Depends(get_db),
 ) -> list[WorkflowRunResponse]:
-    return run_service.list_runs(db, workflow_id=workflow_id)
+    return run_service.list_runs(db, workflow_id=workflow_id, owner_id=user.id)
 
 
 @router.get("/runs/{run_id}", response_model=WorkflowRunResponse)
-def get_run(run_id: uuid.UUID, db: Session = Depends(get_db)) -> WorkflowRunResponse:
+def get_run(
+    run_id: uuid.UUID, user: CurrentUser, db: Session = Depends(get_db)
+) -> WorkflowRunResponse:
+    require_run(db, user, run_id)
     try:
         return run_service.get_run(db, run_id)
     except RunNotFoundError:
@@ -92,17 +101,18 @@ def get_run(run_id: uuid.UUID, db: Session = Depends(get_db)) -> WorkflowRunResp
     "/runs/{run_id}/replay",
     response_model=WorkflowRunResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(run_rate_limit)],
 )
 def replay_run(
     run_id: uuid.UUID,
     background_tasks: BackgroundTasks,
+    user: CurrentUser,
     db: Session = Depends(get_db),
     redis_client: redis.Redis = Depends(get_redis),
 ) -> WorkflowRunResponse:
+    require_run(db, user, run_id)
     try:
-        return run_service.replay_run(
-            db, redis_client, run_id, background_tasks=background_tasks
-        )
+        return run_service.replay_run(db, redis_client, run_id, background_tasks=background_tasks)
     except RunNotFoundError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found")
     except QueueFullError as exc:
@@ -111,20 +121,22 @@ def replay_run(
 
 @router.get("/runs/{run_id}/replays", response_model=list[WorkflowRunResponse])
 def list_replays(
-    run_id: uuid.UUID, db: Session = Depends(get_db)
+    run_id: uuid.UUID, user: CurrentUser, db: Session = Depends(get_db)
 ) -> list[WorkflowRunResponse]:
+    require_run(db, user, run_id)
     return run_service.list_replays(db, run_id)
 
 
-@router.get(
-    "/runs/{run_id}/diff/{other_run_id}", response_model=RunDiffResponse
-)
+@router.get("/runs/{run_id}/diff/{other_run_id}", response_model=RunDiffResponse)
 def diff_runs(
     run_id: uuid.UUID,
     other_run_id: uuid.UUID,
+    user: CurrentUser,
     db: Session = Depends(get_db),
     store: TraceStore = Depends(get_trace_store),
 ) -> RunDiffResponse:
+    require_run(db, user, run_id)
+    require_run(db, user, other_run_id)
     try:
         return diff_service.diff_runs(db, store, run_id, other_run_id)
     except RunNotFoundError:
@@ -135,13 +147,16 @@ def diff_runs(
     "/runs/{run_id}/eval",
     response_model=list[EvalResultResponse],
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(eval_rate_limit)],
 )
 def run_eval(
     run_id: uuid.UUID,
+    user: CurrentUser,
     payload: EvalRequest | None = None,
     db: Session = Depends(get_db),
     store: TraceStore = Depends(get_trace_store),
 ) -> list[EvalResultResponse]:
+    require_run(db, user, run_id)
     try:
         return eval_service.run_eval(db, store, run_id, payload or EvalRequest())
     except RunNotFoundError:
@@ -163,17 +178,20 @@ def run_eval(
 
 @router.get("/runs/{run_id}/evals", response_model=list[EvalResultResponse])
 def list_evals(
-    run_id: uuid.UUID, db: Session = Depends(get_db)
+    run_id: uuid.UUID, user: CurrentUser, db: Session = Depends(get_db)
 ) -> list[EvalResultResponse]:
+    require_run(db, user, run_id)
     return eval_service.list_evals(db, run_id)
 
 
 @router.get("/runs/{run_id}/trace", response_model=list[TraceEventResponse])
 def get_run_trace(
     run_id: uuid.UUID,
+    user: CurrentUser,
     db: Session = Depends(get_db),
     store: TraceStore = Depends(get_trace_store),
 ) -> list[TraceEventResponse]:
+    require_run(db, user, run_id)
     try:
         return trace_service.get_run_trace(db, store, run_id)
     except RunNotFoundError:
@@ -182,9 +200,10 @@ def get_run_trace(
 
 @router.get("/runs/{run_id}/nodes", response_model=list[NodeExecutionResponse])
 def list_node_executions(
-    run_id: uuid.UUID, db: Session = Depends(get_db)
+    run_id: uuid.UUID, user: CurrentUser, db: Session = Depends(get_db)
 ) -> list[NodeExecutionResponse]:
     """Durable step checkpoints: status, attempts, worker, fencing token, usage."""
+    require_run(db, user, run_id)
     try:
         return run_service.list_node_executions(db, run_id)
     except RunNotFoundError:
@@ -192,7 +211,10 @@ def list_node_executions(
 
 
 @router.post("/runs/{run_id}/cancel", response_model=WorkflowRunResponse)
-def cancel_run(run_id: uuid.UUID, db: Session = Depends(get_db)) -> WorkflowRunResponse:
+def cancel_run(
+    run_id: uuid.UUID, user: CurrentUser, db: Session = Depends(get_db)
+) -> WorkflowRunResponse:
+    require_run(db, user, run_id)
     try:
         return run_service.cancel_run(db, run_id)
     except RunNotFoundError:

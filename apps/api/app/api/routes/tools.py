@@ -6,6 +6,7 @@ import redis
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.api.authz import CurrentUser, require_run
 from app.db.postgres import get_db
 from app.db.redis import get_redis
 from app.schemas.run import WorkflowRunResponse
@@ -26,12 +27,15 @@ def _404() -> HTTPException:
 
 
 @router.get("/tools", response_model=list[ToolCatalogEntry])
-def list_tools() -> list[ToolCatalogEntry]:
+def list_tools(user: CurrentUser) -> list[ToolCatalogEntry]:
     return svc.list_tools()
 
 
 @router.get("/runs/{run_id}/tool-receipts", response_model=list[ToolReceiptResponse])
-def list_receipts(run_id: uuid.UUID, db: Session = Depends(get_db)) -> list[ToolReceiptResponse]:
+def list_receipts(
+    run_id: uuid.UUID, user: CurrentUser, db: Session = Depends(get_db)
+) -> list[ToolReceiptResponse]:
+    require_run(db, user, run_id)
     try:
         return svc.list_receipts(db, run_id)
     except RunNotFoundError:
@@ -45,10 +49,12 @@ def resolve_receipt(
     run_id: uuid.UUID,
     receipt_id: uuid.UUID,
     payload: ResolveReceiptRequest,
+    user: CurrentUser,
     db: Session = Depends(get_db),
 ) -> ToolReceiptResponse:
+    require_run(db, user, run_id)
     try:
-        return svc.resolve_receipt(db, run_id, receipt_id, payload)
+        return svc.resolve_receipt(db, run_id, receipt_id, payload, resolved_by=user.email)
     except RunNotFoundError:
         raise _404()
     except ReceiptNotFoundError:
@@ -63,9 +69,11 @@ def resolve_receipt(
 @router.post("/runs/{run_id}/resume", response_model=WorkflowRunResponse)
 def resume_run(
     run_id: uuid.UUID,
+    user: CurrentUser,
     db: Session = Depends(get_db),
     redis_client: redis.Redis = Depends(get_redis),
 ) -> WorkflowRunResponse:
+    require_run(db, user, run_id)
     try:
         return svc.resume_run(db, redis_client, run_id)
     except RunNotFoundError:

@@ -36,8 +36,9 @@ class WorkflowEdge(BaseModel):
 
 
 class WorkflowGraph(BaseModel):
-    nodes: list[WorkflowNode] = Field(default_factory=list)
-    edges: list[WorkflowEdge] = Field(default_factory=list)
+    # Bounded so one request cannot create an arbitrarily large execution plan.
+    nodes: list[WorkflowNode] = Field(default_factory=list, max_length=100)
+    edges: list[WorkflowEdge] = Field(default_factory=list, max_length=400)
 
 
 class WorkflowCreate(BaseModel):

@@ -26,6 +26,7 @@ from worker.ai.providers.base import (
     ModelResponse,
 )
 from worker.engine.budget import BudgetLedger
+from worker.security.redaction import scrub_text
 
 
 @dataclass
@@ -50,6 +51,12 @@ def metered_generate(
     slot_timeout_s: float = 30.0,
     **extra: Any,
 ) -> MeteredResult:
+    # Secret-shaped strings never leave the worker for a model provider.
+    clean: list[Message] = []
+    for m in messages:
+        content, _ = scrub_text(str(m.get("content", "")))
+        clean.append({**m, "content": content})
+    messages = clean
     price = price_for(getattr(provider, "kind", "unknown"), model)
     est_input = estimate_input_tokens(messages)
     reserve_tokens = est_input + max_tokens

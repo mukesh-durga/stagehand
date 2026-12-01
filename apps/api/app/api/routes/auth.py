@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.db.models.user import User
+from app.core.hardening import auth_rate_limit
 from app.db.postgres import get_db
 from app.schemas.auth import TokenResponse, UserCreate, UserLogin, UserRead
 from app.services import auth_service
@@ -13,7 +14,12 @@ from app.services.exceptions import EmailAlreadyExistsError, InvalidCredentialsE
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("/signup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/signup",
+    response_model=TokenResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(auth_rate_limit)],
+)
 def signup(payload: UserCreate, db: Session = Depends(get_db)) -> TokenResponse:
     try:
         return auth_service.signup(db, payload)
@@ -24,7 +30,9 @@ def signup(payload: UserCreate, db: Session = Depends(get_db)) -> TokenResponse:
         )
 
 
-@router.post("/signin", response_model=TokenResponse)
+@router.post(
+    "/signin", response_model=TokenResponse, dependencies=[Depends(auth_rate_limit)]
+)
 def signin(payload: UserLogin, db: Session = Depends(get_db)) -> TokenResponse:
     try:
         return auth_service.signin(db, payload)

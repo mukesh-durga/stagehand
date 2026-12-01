@@ -1,10 +1,11 @@
 """Pydantic schemas for workflow runs."""
 
+import json
 import uuid
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class RunConfig(BaseModel):
@@ -36,9 +37,20 @@ class RunBudget(BaseModel):
     cost_sources: list[str] = Field(default_factory=list)
 
 
+MAX_RUN_INPUT_BYTES = 64_000
+
+
 class WorkflowRunCreate(BaseModel):
     input: dict[str, Any] = Field(default_factory=dict)
     run_config: RunConfig | None = None
+
+    @field_validator("input")
+    @classmethod
+    def _bounded_input(cls, v: dict[str, Any]) -> dict[str, Any]:
+        # Run input is persisted, sent to models and copied into checkpoints.
+        if len(json.dumps(v, default=str)) > MAX_RUN_INPUT_BYTES:
+            raise ValueError(f"run input exceeds {MAX_RUN_INPUT_BYTES} bytes")
+        return v
 
 
 class WorkflowRunResponse(BaseModel):

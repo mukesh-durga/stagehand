@@ -5,15 +5,23 @@ transaction that is rolled back after each test, so tests are isolated and leave
 the database clean. Requires PostgreSQL to be running (see README).
 """
 
+import functools
+import os
 from collections.abc import Iterator
 
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session
+# Request rate limits are exercised by dedicated tests (test_security.py); keep
+# them off for the rest so suites don't depend on call counts.
+os.environ.setdefault("RATE_LIMIT_ENABLED", "false")
 
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy.orm import Session  # noqa: E402
+
+from app.core.security import create_access_token, hash_password  # noqa: E402
+from app.db.models.user import User  # noqa: E402
 from app.db.postgres import engine, get_db
-from app.db.redis import get_redis
-from app.main import app
+from app.db.redis import get_redis  # noqa: E402
+from app.main import app  # noqa: E402
 
 
 @pytest.fixture
@@ -35,8 +43,29 @@ def db_session() -> Iterator[Session]:
         connection.close()
 
 
+@functools.lru_cache
+def _password_hash() -> str:
+    return hash_password("password-123")  # bcrypt is slow: hash once per session
+
+
+def make_user(db: Session, email: str = "owner@example.com") -> tuple[User, str]:
+    user = User(name=email.split("@")[0], email=email, password_hash=_password_hash())
+    db.add(user)
+    db.flush()
+    return user, create_access_token(subject=str(user.id), email=user.email)
+
+
 @pytest.fixture
-def client(db_session: Session) -> Iterator[TestClient]:
+def test_user(db_session: Session) -> tuple[User, str]:
+    """The default signed-in user. Its id is stored on the session so test
+    helpers that insert workflows directly can assign ownership."""
+    user, token = make_user(db_session)
+    db_session.info["test_user_id"] = user.id
+    return user, token
+
+
+@pytest.fixture
+def anon_client(db_session: Session) -> Iterator[TestClient]:
     def override_get_db() -> Iterator[Session]:
         yield db_session
 
@@ -46,6 +75,13 @@ def client(db_session: Session) -> Iterator[TestClient]:
             yield test_client
     finally:
         app.dependency_overrides.pop(get_db, None)
+
+
+@pytest.fixture
+def client(anon_client: TestClient, test_user: tuple[User, str]) -> TestClient:
+    """Authenticated as ``test_user`` by default."""
+    anon_client.headers["Authorization"] = f"Bearer {test_user[1]}"
+    return anon_client
 
 
 class FakeRedis:

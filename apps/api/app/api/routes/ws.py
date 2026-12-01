@@ -16,7 +16,12 @@ import redis.asyncio as aioredis
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 from sqlalchemy.orm import Session
 
+from sqlalchemy import select
+
 from app.db.models.run import WorkflowRun
+from app.db.models.workflow import Workflow
+from app.services import auth_service
+from app.services.exceptions import InvalidTokenError
 from app.db.postgres import get_db
 from app.db.redis import get_async_redis, run_events_key
 
@@ -35,13 +40,30 @@ async def ws_run_trace(
     db: Session = Depends(get_db),
     redis_client: aioredis.Redis = Depends(get_async_redis),
 ) -> None:
-    await websocket.accept()
-
-    if db.get(WorkflowRun, run_id) is None:
-        await websocket.send_json({"type": "error", "detail": "Run not found"})
-        await websocket.close(code=4404)
+    # Authenticate and authorize BEFORE accepting: the browser sends the token
+    # as a subprotocol ("bearer", "<jwt>") so it never appears in URLs/logs.
+    protocols = [
+        p.strip() for p in websocket.headers.get("sec-websocket-protocol", "").split(",") if p.strip()
+    ]
+    token = protocols[1] if len(protocols) >= 2 and protocols[0] == "bearer" else None
+    if token is None:
+        await websocket.close(code=4401)  # handshake rejected (HTTP 403)
+        return
+    try:
+        user = auth_service.get_user_from_token(db, token)
+    except InvalidTokenError:
+        await websocket.close(code=4401)
+        return
+    owner = db.execute(
+        select(Workflow.owner_id)
+        .join(WorkflowRun, WorkflowRun.workflow_id == Workflow.id)
+        .where(WorkflowRun.id == run_id)
+    ).scalar()
+    if owner is None or owner != user.id:
+        await websocket.close(code=4404)  # missing or not yours: indistinguishable
         return
 
+    await websocket.accept(subprotocol="bearer")
     await websocket.send_json({"type": "connected", "run_id": str(run_id)})
 
     key = run_events_key(str(run_id))

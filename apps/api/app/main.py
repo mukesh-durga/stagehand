@@ -20,6 +20,11 @@ from app.api.routes import (
     ws,
 )
 from app.config import get_settings
+from app.core.hardening import (
+    BodySizeLimitMiddleware,
+    RequestIdMiddleware,
+    unhandled_exception_handler,
+)
 from app.db.postgres import SessionLocal
 from app.services.template_service import seed_templates
 
@@ -54,9 +59,13 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+        expose_headers=["X-Request-ID", "Retry-After"],
     )
+    app.add_middleware(RequestIdMiddleware)
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_bytes)
+    app.add_exception_handler(Exception, unhandled_exception_handler)
 
     app.include_router(health.router)
     app.include_router(ops.router)

@@ -168,8 +168,11 @@ def list_stats(
     workflow_version_id: uuid.UUID | None = None,
     node_id: str | None = None,
     route_key: str | None = None,
+    workflow_ids: Any = None,
 ) -> list[RoutingStatResponse]:
     stmt = select(ModelRoutingStats)
+    if workflow_ids is not None:  # owner scope (a subquery of owned workflow ids)
+        stmt = stmt.where(ModelRoutingStats.workflow_id.in_(workflow_ids))
     if workflow_id is not None:
         stmt = stmt.where(ModelRoutingStats.workflow_id == workflow_id)
     if workflow_version_id is not None:
@@ -184,11 +187,16 @@ def list_stats(
     return [_to_response(r) for r in db.scalars(stmt)]
 
 
-def get_stats_for_route(db: Session, route_key: str) -> list[RoutingStatResponse]:
-    return list_stats(db, route_key=route_key)
+def get_stats_for_route(
+    db: Session, route_key: str, workflow_ids: Any = None
+) -> list[RoutingStatResponse]:
+    return list_stats(db, route_key=route_key, workflow_ids=workflow_ids)
 
 
-def reset_stats(db: Session) -> int:
-    result = db.execute(delete(ModelRoutingStats))
+def reset_stats(db: Session, workflow_ids: Any = None) -> int:
+    stmt = delete(ModelRoutingStats)
+    if workflow_ids is not None:
+        stmt = stmt.where(ModelRoutingStats.workflow_id.in_(workflow_ids))
+    result = db.execute(stmt)
     db.commit()
     return result.rowcount or 0

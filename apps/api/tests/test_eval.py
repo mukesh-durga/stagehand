@@ -43,7 +43,7 @@ def _use_ch(by_run: dict[str, list[tuple[Any, ...]]]) -> None:
 
 
 def _make_run(db_session, **fields: Any) -> WorkflowRun:
-    wf = Workflow(name="t")
+    wf = Workflow(name="t", owner_id=db_session.info.get("test_user_id"))
     db_session.add(wf)
     db_session.flush()
     version = WorkflowVersion(

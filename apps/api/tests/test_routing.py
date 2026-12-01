@@ -45,7 +45,7 @@ def _use_ch(by_run):
 
 
 def _make_run(db_session, **fields):
-    wf = Workflow(name="t")
+    wf = Workflow(name="t", owner_id=db_session.info.get("test_user_id"))
     db_session.add(wf)
     db_session.flush()
     version = WorkflowVersion(
@@ -104,8 +104,10 @@ def test_routing_stats_by_route_key_empty(client: TestClient) -> None:
 
 
 def test_routing_stats_returns_row(client: TestClient, db_session) -> None:
+    run = _make_run(db_session)
     db_session.add(
         ModelRoutingStats(
+            workflow_id=run.workflow_id,
             route_key="wf:ver:ag1", model_name="mock-cheap", node_id="ag1",
             pulls=3, total_reward=2.4, average_reward=0.8,
         )
@@ -176,8 +178,12 @@ def test_eval_without_routing_decision_no_stats(client: TestClient, db_session) 
 
 
 def test_reset_routing_stats(client: TestClient, db_session) -> None:
+    run = _make_run(db_session)
     db_session.add(
-        ModelRoutingStats(route_key="rk", model_name="m", pulls=1, total_reward=0.5, average_reward=0.5)
+        ModelRoutingStats(
+            workflow_id=run.workflow_id, route_key="rk", model_name="m",
+            pulls=1, total_reward=0.5, average_reward=0.5,
+        )
     )
     db_session.flush()
     resp = client.post("/routing/stats/reset")

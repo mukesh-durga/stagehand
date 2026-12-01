@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db.models.run import WorkflowRun
+from app.db.models.workflow import Workflow
 from app.db.repositories.run_repository import RunRepository
 from app.db.repositories.workflow_repository import WorkflowRepository
 from app.schemas.run import (
@@ -180,7 +181,7 @@ _ADMISSION_LOCK_KEY = 7_412_031_001
 _ACTIVE = ("queued", "running")
 
 
-def _admit(db: Session, workflow_id: uuid.UUID) -> None:
+def _admit(db: Session, workflow_id: uuid.UUID, owner_id: uuid.UUID | None = None) -> None:
     """Atomic admission control.
 
     A transaction-scoped advisory lock serializes the count-then-insert, so two
@@ -208,6 +209,21 @@ def _admit(db: Session, workflow_id: uuid.UUID) -> None:
             settings.max_active_runs_per_workflow,
             settings.admission_retry_after_seconds,
         )
+    if owner_id is not None:
+        # Per-user quota: one tenant cannot occupy the whole queue.
+        per_user = db.scalar(
+            select(func.count())
+            .select_from(WorkflowRun)
+            .join(Workflow, Workflow.id == WorkflowRun.workflow_id)
+            .where(WorkflowRun.status.in_(_ACTIVE), Workflow.owner_id == owner_id)
+        ) or 0
+        if per_user >= settings.max_active_runs_per_user:
+            raise QueueFullError(
+                "user",
+                per_user,
+                settings.max_active_runs_per_user,
+                settings.admission_retry_after_seconds,
+            )
 
 
 def create_run(
@@ -223,7 +239,7 @@ def create_run(
     if workflow.current_version_id is None:
         raise WorkflowNotReadyError(str(workflow_id))
 
-    _admit(db, workflow.id)
+    _admit(db, workflow.id, workflow.owner_id)
     run = WorkflowRun(
         workflow_id=workflow.id,
         workflow_version_id=workflow.current_version_id,
@@ -259,7 +275,8 @@ def replay_run(
     if original is None:
         raise RunNotFoundError(str(run_id))
 
-    _admit(db, original.workflow_id)
+    owner = db.scalar(select(Workflow.owner_id).where(Workflow.id == original.workflow_id))
+    _admit(db, original.workflow_id, owner)
     replay = WorkflowRun(
         workflow_id=original.workflow_id,
         # Replay uses the ORIGINAL version, not the workflow's current version.
@@ -284,9 +301,12 @@ def list_replays(db: Session, run_id: uuid.UUID) -> list[WorkflowRunResponse]:
 
 
 def list_runs(
-    db: Session, workflow_id: uuid.UUID | None = None, limit: int = 50
+    db: Session,
+    workflow_id: uuid.UUID | None = None,
+    limit: int = 50,
+    owner_id: uuid.UUID | None = None,
 ) -> list[WorkflowRunResponse]:
-    runs = RunRepository(db).list_recent(workflow_id=workflow_id, limit=limit)
+    runs = RunRepository(db).list_recent(workflow_id=workflow_id, limit=limit, owner_id=owner_id)
     return [_to_response(r) for r in runs]
 
 

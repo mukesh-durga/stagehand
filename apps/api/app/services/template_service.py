@@ -1,5 +1,6 @@
 """Template gallery: seed data, queries, and cloning into a workflow."""
 
+import uuid
 from typing import Any
 
 from sqlalchemy import select
@@ -158,7 +159,11 @@ def get_template_by_slug(db: Session, slug: str) -> TemplateResponse:
 
 
 def clone_template(
-    db: Session, slug: str, name: str | None = None, description: str | None = None
+    db: Session,
+    slug: str,
+    name: str | None = None,
+    description: str | None = None,
+    owner_id: uuid.UUID | None = None,
 ) -> WorkflowResponse:
     template = db.scalar(select(Template).where(Template.slug == slug))
     if template is None:
@@ -170,4 +175,4 @@ def clone_template(
         description=description if description is not None else template.description,
         graph=WorkflowGraph(**template.graph_json),
     )
-    return workflow_service.create_workflow(db, payload)
+    return workflow_service.create_workflow(db, payload, owner_id=owner_id)

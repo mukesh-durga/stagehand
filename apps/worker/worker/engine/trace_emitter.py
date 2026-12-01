@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from worker.engine.trace import TraceEvent, run_events_key
+from worker.security.redaction import redact, scrub_text
 
 logger = logging.getLogger(__name__)
 
@@ -95,8 +96,10 @@ class TraceEmitter:
         tool_name: str,
         retry_count: int,
     ) -> TraceEvent:
-        meta = dict(metadata or {})
+        # Traces are broadcast and copied to analytics: never carry secrets.
+        meta = redact(dict(metadata or {}))
         meta.setdefault("seq", next(self._seq))
+        error_message = scrub_text(error_message)[0] if error_message else error_message
         event = TraceEvent(
             event_id=str(uuid.uuid4()),
             run_id=self.run_id,

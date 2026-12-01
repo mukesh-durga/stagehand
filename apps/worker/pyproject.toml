@@ -9,7 +9,7 @@ description = "Stagehand workflow worker and execution engine"
 requires-python = ">=3.11"
 dependencies = [
     "pydantic>=2.6",
-    "pydantic-settings>=2.2",
+    "pydantic-settings>=2.14.2",
     "sqlalchemy>=2.0",
     "psycopg2-binary>=2.9",
     "redis>=5.0",

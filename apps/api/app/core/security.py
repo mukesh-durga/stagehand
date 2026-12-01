@@ -16,6 +16,7 @@ from app.config import get_settings
 # bcrypt operates on at most 72 bytes; longer inputs are truncated to stay
 # within that limit (and to avoid bcrypt raising on oversized passwords).
 _BCRYPT_MAX_BYTES = 72
+_ISSUER = "stagehand"
 
 
 def _pw_bytes(password: str) -> bytes:
@@ -41,6 +42,7 @@ def create_access_token(
     payload: dict[str, Any] = {
         "sub": subject,
         "email": email,
+        "iss": _ISSUER,
         "iat": now,
         "exp": now + timedelta(minutes=settings.jwt_expires_minutes),
     }
@@ -52,4 +54,10 @@ def create_access_token(
 def decode_access_token(token: str) -> dict[str, Any]:
     """Decode and validate a token. Raises ``jwt.PyJWTError`` when invalid/expired."""
     settings = get_settings()
-    return jwt.decode(token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm])
+    return jwt.decode(
+        token,
+        settings.jwt_secret_key,
+        algorithms=[settings.jwt_algorithm],  # fixed list: no "alg" confusion
+        issuer=_ISSUER,
+        options={"require": ["exp", "iat", "sub", "iss"]},
+    )

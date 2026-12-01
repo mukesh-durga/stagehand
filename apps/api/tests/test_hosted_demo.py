@@ -48,7 +48,7 @@ def _demo_graph() -> dict[str, Any]:
 
 
 def _make_run(db_session, graph: dict[str, Any] | None = None) -> WorkflowRun:
-    wf = Workflow(name="demo")
+    wf = Workflow(name="demo", owner_id=db_session.info.get("test_user_id"))
     db_session.add(wf)
     db_session.flush()
     version = WorkflowVersion(

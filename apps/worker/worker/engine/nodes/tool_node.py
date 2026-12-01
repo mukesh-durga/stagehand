@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import time
 from typing import Any
@@ -24,10 +25,11 @@ from worker.engine.errors import (
 from worker.engine.nodes.base import NodeExecutor
 from worker.engine.retry_manager import RetryManager, RetryPolicy
 from worker.engine.run_store import LeaseLostError
-from worker.tools.base import ToolExecutionError
+from worker.tools.base import ToolExecutionError, ToolInputError
 from worker.tools.receipts import invoke_side_effect
 from worker.tools.registry import ToolNotFoundError, get_tool
 
+MAX_TOOL_INPUT_BYTES = 16_000
 _TEMPLATE = re.compile(r"\{\{\s*([A-Za-z0-9_.\-]+)\s*\}\}")
 # Config keys that are node settings, never tool input.
 _NODE_SETTINGS = {"toolName", "tool_name", "maxRetries", "timeoutMs", "timeout_ms", "label"}
@@ -95,7 +97,13 @@ class ToolNode(NodeExecutor):
 
         fields = set(tool.input_model.model_fields)
         try:
-            tool_input = tool.validate_input(_build_tool_input(config, node_input, fields))
+            raw_input = _build_tool_input(config, node_input, fields)
+            # Inputs may be rendered from model output: bound them before use.
+            if len(json.dumps(raw_input, default=str)) > MAX_TOOL_INPUT_BYTES:
+                raise ToolInputError(
+                    f"{tool_name}: input exceeds {MAX_TOOL_INPUT_BYTES} bytes"
+                )
+            tool_input = tool.validate_input(raw_input)
         except ToolExecutionError as exc:
             if emitter is not None:
                 emitter.emit_tool_failed(node_id, tool_name, str(exc))

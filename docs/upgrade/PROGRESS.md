@@ -54,7 +54,7 @@ DB tests errored with "password authentication failed" — environment, not code
 | 4 | Parallel DAG, scheduling, backpressure | done (API 136, worker 145) | see git log |
 | 5 | Benchmarks & fault injection | done (results in docs/experiments.md) | see git log |
 | 6 | Real local LLM inference, routing, evals | done (API 144, worker 166) | see git log |
-| 7 | Security, multi-tenancy, API hardening | pending | |
+| 7 | Security, multi-tenancy, API hardening | done (API 174, worker 170) | see git log |
 | 8 | Conditional router node | pending | |
 | 9 | Observability | pending | |
 | 10 | DB / API / frontend performance review | pending | |
@@ -126,6 +126,14 @@ DB tests errored with "password authentication failed" — environment, not code
   strong quality at -20.5% latency (heldout n=80). Found+fixed classification
   underscore-normalization bug via online validation. D-UCB(0.99) not better on
   short real streams; better only after long stable histories (synthetic test).
+- D17. Phase 7: workflows.owner_id (mig 0015); app/api/authz.py (404 for foreign);
+  all routes take CurrentUser; tests: `client` fixture authenticated (test_user,
+  db_session.info["test_user_id"] for helpers), `anon_client` for anonymous;
+  RATE_LIMIT_ENABLED=false in tests by default. WS token via subprotocol.
+  core/hardening.py: rate limits (fail-open), body limit, request id, safe 500.
+  JWT iss/exp/iat/sub required (old tokens invalid -> re-login). Worker:
+  security/redaction.py for traces + provider scrubbing; tool input 16KB cap.
+  Deps upgraded (PyJWT>=2.15 etc.; react-router-dom 7.18.7 build-verified only).
 - D13. PROCESS: python patch scripts must assert anchors are unique/non-empty
   (an empty slice once corrupted NodeConfigPanel.tsx; restored from git).
 - D11. Test infra: tests/test_durable.py uses real Redis + committed rows with
@@ -133,15 +141,11 @@ DB tests errored with "password authentication failed" — environment, not code
 
 ## Next task
 
-Phase 7: security. workflows.owner_id (migration 0015, nullable; legacy rows
-invisible; scripts/claim_orphans.py), authz helpers returning 404 for foreign
-resources on every route (workflows, versions, runs, trace, nodes, receipts,
-resolve/resume/cancel, eval, replay, diff both runs, routing stats/reset scoped,
-usage scoped, templates clone owner, ops requires auth), WS auth via
-Sec-WebSocket-Protocol "bearer,<token>" before accept + frontend ws.ts, Redis
-rate limiter (auth by IP, runs by user; fail-open documented), per-user active
-run quota in admission, body size limit 413, safe 500 handler + request id,
-JWT require exp/sub, dummy-hash timing on signin, prod secret length check,
-trace redaction of secrets + secret scrubbing before providers, tool input size
-cap, pip-audit/npm audit. Test client fixture authenticates by default; update
-test helpers to set owner_id; cross-user IDOR tests.
+Phase 8: router node with validated condition DSL (no eval): branches
+[{id,label,condition}], default; edges from router carry sourceHandle=branch id;
+selected branch runs, others skipped; skip propagation (node runs iff >=1 active
+incoming edge after all preds resolved); "skipped" node status checkpointed;
+routing decision in checkpoint output + trace events branch_selected /
+node_skipped; API validation of conditions; builder UI (router config + handles);
+tests with parallel, budget, recovery, idempotency, replay, diff; example
+workflows (Phase 12 builds on them).

@@ -69,7 +69,7 @@ def _trace_row(event_type: str, ts: datetime, node_id: str = "") -> tuple[Any, .
 
 
 def _make_run(db_session) -> WorkflowRun:
-    wf = Workflow(name="t")
+    wf = Workflow(name="t", owner_id=db_session.info.get("test_user_id"))
     db_session.add(wf)
     db_session.flush()
     version = WorkflowVersion(
