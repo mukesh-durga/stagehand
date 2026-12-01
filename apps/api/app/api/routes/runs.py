@@ -12,7 +12,7 @@ from app.db.redis import get_redis
 from app.db.trace_store import TraceStore
 from app.schemas.diff import RunDiffResponse
 from app.schemas.eval import EvalRequest, EvalResultResponse
-from app.schemas.run import WorkflowRunCreate, WorkflowRunResponse
+from app.schemas.run import NodeExecutionResponse, WorkflowRunCreate, WorkflowRunResponse
 from app.schemas.trace import TraceEventResponse
 from app.services import diff_service, eval_service, run_service, trace_service
 from app.services.exceptions import (
@@ -149,5 +149,16 @@ def get_run_trace(
 ) -> list[TraceEventResponse]:
     try:
         return trace_service.get_run_trace(db, store, run_id)
+    except RunNotFoundError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found")
+
+
+@router.get("/runs/{run_id}/nodes", response_model=list[NodeExecutionResponse])
+def list_node_executions(
+    run_id: uuid.UUID, db: Session = Depends(get_db)
+) -> list[NodeExecutionResponse]:
+    """Durable step checkpoints: status, attempts, worker, fencing token, usage."""
+    try:
+        return run_service.list_node_executions(db, run_id)
     except RunNotFoundError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found")

@@ -49,14 +49,28 @@ def client(db_session: Session) -> Iterator[TestClient]:
 
 
 class FakeRedis:
-    """Captures rpush calls so tests can assert on the enqueued job."""
+    """Captures stream XADDs (and legacy list pushes) so tests can assert on jobs."""
 
     def __init__(self) -> None:
         self.lists: dict[str, list[str]] = {}
+        self.streams: dict[str, list[dict[str, str]]] = {}
+        self.fail_xadd = False
 
     def rpush(self, key: str, value: str) -> int:
         self.lists.setdefault(key, []).append(value)
         return len(self.lists[key])
+
+    def xadd(self, key: str, fields: dict[str, str], **_kw) -> str:
+        if self.fail_xadd:
+            raise ConnectionError("redis unavailable (simulated)")
+        entries = self.streams.setdefault(key, [])
+        entries.append(dict(fields))
+        return f"{len(entries)}-0"
+
+    def jobs(self, key: str = "stream:workflow_runs") -> list[dict]:
+        import json
+
+        return [json.loads(e["job"]) for e in self.streams.get(key, [])]
 
 
 @pytest.fixture

@@ -11,8 +11,10 @@ import redis.asyncio as aioredis
 
 from app.config import get_settings
 
-# Queue key for pending workflow run jobs (consumed by the worker in Milestone 6).
+# Legacy list key (pre-streams); the run queue is now a Redis Stream whose key
+# comes from settings.run_stream_key (default "stream:workflow_runs").
 RUN_QUEUE_KEY = "queue:workflow_runs"
+RUN_STREAM_KEY = "stream:workflow_runs"
 
 
 def run_events_key(run_id: str) -> str:

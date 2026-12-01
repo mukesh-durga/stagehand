@@ -13,6 +13,7 @@ from worker.engine.errors import BudgetExceededError
 from worker.engine.metering import MeteredResult, metered_generate
 from worker.engine.nodes.base import NodeExecutor
 from worker.engine.retry_manager import RetryManager, RetryPolicy
+from worker.engine.run_store import LeaseLostError
 
 _POLICIES = {"cheap", "strong", "adaptive"}
 
@@ -153,13 +154,14 @@ class AgentNode(NodeExecutor):
             on_attempt=make_on_attempt(model_name, False),
             on_retry=on_retry,
             # A budget refusal is final: retrying or falling back cannot fit.
-            non_retryable=(BudgetExceededError,),
+            # Losing the lease means another worker owns the run: stop.
+            non_retryable=(BudgetExceededError, LeaseLostError),
         )
 
         try:
             metered: MeteredResult = rm.run(call(provider, model_name, "primary", False))
             used_model = model_name
-        except BudgetExceededError:
+        except (BudgetExceededError, LeaseLostError):
             raise
         except Exception as primary_exc:
             if not fallback_model:
@@ -173,12 +175,18 @@ class AgentNode(NodeExecutor):
             fb_rm = RetryManager(
                 RetryPolicy(max_retries=0, timeout_ms=timeout_ms),
                 on_attempt=make_on_attempt(fb_model, True),
-                non_retryable=(BudgetExceededError,),
+                non_retryable=(BudgetExceededError, LeaseLostError),
             )
             metered = fb_rm.run(call(fb_provider, fb_model, "fallback", True))
             used_model = metered.response.model_name or fb_model
 
         response: ModelResponse = metered.response
+        context.record_usage(
+            node_id,
+            input_tokens=response.input_tokens,
+            output_tokens=response.output_tokens,
+            cost_usd=response.estimated_cost_usd,
+        )
 
         if emitter is not None:
             emitter.emit_model_completed(

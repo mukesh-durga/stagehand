@@ -7,6 +7,7 @@ import type {
   EvalRequest,
   EvalResult,
   HealthResponse,
+  NodeExecution,
   RoutingStat,
   RunDiffResponse,
   SigninPayload,
@@ -173,6 +174,11 @@ export function replayRun(runId: string): Promise<WorkflowRun> {
 
 export function getRunReplays(runId: string): Promise<WorkflowRun[]> {
   return request<WorkflowRun[]>(`/runs/${runId}/replays`);
+}
+
+/** Durable step checkpoints (attempt history, worker, fencing token, usage). */
+export function getRunNodes(runId: string): Promise<NodeExecution[]> {
+  return request<NodeExecution[]>(`/runs/${runId}/nodes`);
 }
 
 export function diffRuns(

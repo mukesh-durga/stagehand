@@ -1,12 +1,17 @@
 """Tests for the Redis job consumer."""
 
 import json
+import threading
+import time
+from collections import Counter
 
 import pytest
 import redis.exceptions
 from sqlalchemy.orm import Session
 
-from worker.consumer import RUN_QUEUE_KEY, parse_job, process_job, run_worker_loop
+from worker.config import get_settings
+from worker.consumer import Worker, parse_job, process_job
+from worker.queue import QueueMessage
 from worker.engine.errors import InvalidJobError
 
 from .conftest import simple_graph
@@ -43,130 +48,86 @@ def test_process_job_completes_run(db_session: Session, make_run):
     assert result.output_json == {"query": "go"}
 
 
-class _FakeRedis:
-    """Returns a single queued job, then signals empty."""
-
-    def __init__(self, raws):
-        self._raws = list(raws)
-
-    def blpop(self, key, timeout=0):
-        if self._raws:
-            return (key, self._raws.pop(0))
-        return None
-
-
-class _ScriptedRedis:
-    """Runs through a script of actions: ('raise', exc) or ('return', value)."""
+class _ScriptedQueue:
+    """A RunQueue stand-in whose read() follows a script of actions."""
 
     def __init__(self, actions):
         self._actions = list(actions)
+        self.acked: list[str] = []
 
-    def blpop(self, key, timeout=0):
+    def ensure_group(self):
+        pass
+
+    def reclaim(self, **_kw):
+        return []
+
+    def read(self, **_kw):
+        if not self._actions:
+            return []
         action, payload = self._actions.pop(0)
         if action == "raise":
             raise payload
-        return (key, payload) if payload is not None else None
+        return payload
 
 
-class _NoopSession:
-    def commit(self):
-        pass
-
-    def rollback(self):
-        pass
-
-    def close(self):
-        pass
-
-
-def test_run_worker_loop_consumes_job(monkeypatch):
-    seen = []
-    monkeypatch.setattr(
-        "worker.consumer.process_job", lambda db, job, **kwargs: seen.append(job)
-    )
-    fake = _FakeRedis([json.dumps({"run_id": "r1"})])
-
-    processed = run_worker_loop(
-        redis_client=fake,
-        session_factory=lambda: _NoopSession(),
-        clickhouse_client=None,
-        stop_after=1,
-        block_timeout=0,
-    )
-
-    assert processed == 1
-    assert seen == [{"run_id": "r1"}]
+def _bare_worker(queue) -> Worker:
+    w = Worker.__new__(Worker)
+    w.settings = get_settings().model_copy()
+    w.settings.sweep_interval_seconds = 10_000
+    w.settings.reclaim_interval_seconds = 10_000
+    w.queue = queue
+    w.stop_event = threading.Event()
+    w.handoff_event = threading.Event()
+    w.stats = Counter()
+    w._last_reclaim = w._last_sweep = time.monotonic()
+    w.worker_id = "test-worker"
+    return w
 
 
-def test_run_worker_loop_discards_invalid_job(monkeypatch):
-    called = []
-    monkeypatch.setattr(
-        "worker.consumer.process_job", lambda db, job, **kwargs: called.append(job)
-    )
-    fake = _FakeRedis(["not json{"])
-
-    processed = run_worker_loop(
-        redis_client=fake,
-        session_factory=lambda: _NoopSession(),
-        clickhouse_client=None,
-        stop_after=1,
-        block_timeout=0,
-    )
-
-    assert processed == 1
-    assert called == []  # invalid job never reached process_job
+def _msg(job, raw=None):
+    return QueueMessage(id="1-0", job=job, raw=raw or json.dumps(job))
 
 
-def test_run_worker_loop_survives_redis_timeout(monkeypatch):
-    """A BLPOP socket timeout must not crash the worker; it keeps polling."""
-    seen = []
-    monkeypatch.setattr(
-        "worker.consumer.process_job", lambda db, job, **kwargs: seen.append(job)
-    )
-    fake = _ScriptedRedis(
-        [
-            ("raise", redis.exceptions.TimeoutError("Timeout reading from socket")),
-            ("return", json.dumps({"run_id": "r1"})),
-        ]
-    )
-
-    processed = run_worker_loop(
-        redis_client=fake,
-        session_factory=lambda: _NoopSession(),
-        clickhouse_client=None,
-        stop_after=1,
-        block_timeout=0,
-    )
-
-    assert processed == 1
-    assert seen == [{"run_id": "r1"}]
+def test_worker_dispatches_stream_message(monkeypatch):
+    handled = []
+    queue = _ScriptedQueue([("return", [_msg({"run_id": "r1"})])])
+    w = _bare_worker(queue)
+    monkeypatch.setattr(Worker, "handle", lambda self, msg: handled.append(msg.job) or "completed")
+    assert w.run(stop_after=1, block_ms=0) == 1
+    assert handled == [{"run_id": "r1"}]
 
 
-def test_run_worker_loop_survives_connection_error(monkeypatch):
-    """A transient Redis connection error is retried, not fatal."""
+def test_worker_dead_letters_invalid_job():
+    dead = []
+
+    class Q(_ScriptedQueue):
+        def dead_letter(self, msg, reason):
+            dead.append(reason)
+
+    w = _bare_worker(Q([("return", [QueueMessage(id="1-0", job=None, raw="x", parse_error="bad")])]))
+    assert w.run(stop_after=1, block_ms=0) == 1
+    assert w.stats["invalid"] == 1
+    assert dead and "invalid payload" in dead[0]
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        redis.exceptions.TimeoutError("Timeout reading from socket"),
+        redis.exceptions.ConnectionError("connection refused"),
+    ],
+)
+def test_worker_survives_redis_errors(monkeypatch, exc):
+    """A Redis timeout or connection error must not crash the worker."""
     monkeypatch.setattr("worker.consumer.time.sleep", lambda _s: None)
-    seen = []
-    monkeypatch.setattr(
-        "worker.consumer.process_job", lambda db, job, **kwargs: seen.append(job)
-    )
-    fake = _ScriptedRedis(
-        [
-            ("raise", redis.exceptions.ConnectionError("connection refused")),
-            ("return", json.dumps({"run_id": "r2"})),
-        ]
-    )
-
-    processed = run_worker_loop(
-        redis_client=fake,
-        session_factory=lambda: _NoopSession(),
-        clickhouse_client=None,
-        stop_after=1,
-        block_timeout=0,
-    )
-
-    assert processed == 1
-    assert seen == [{"run_id": "r2"}]
+    handled = []
+    queue = _ScriptedQueue([("raise", exc), ("return", [_msg({"run_id": "r2"})])])
+    w = _bare_worker(queue)
+    monkeypatch.setattr(Worker, "handle", lambda self, msg: handled.append(msg.job) or "completed")
+    assert w.run(stop_after=1, block_ms=0) == 1
+    assert handled == [{"run_id": "r2"}]
+    assert w.stats["redis_errors"] == 1
 
 
-def test_queue_key_matches_api():
-    assert RUN_QUEUE_KEY == "queue:workflow_runs"
+def test_stream_key_matches_api_default():
+    assert get_settings().run_stream_key == "stream:workflow_runs"

@@ -49,7 +49,7 @@ DB tests errored with "password authentication failed" — environment, not code
 |---|---|---|---|
 | — | Preserve uncommitted routing benchmark | done | 98b9f41 |
 | 1 | Budget enforcement & resource governance | done (API 120, worker 95 tests pass) | see git log |
-| 2 | Durable execution (Streams, leases, checkpoints) | pending | |
+| 2 | Durable execution (Streams, leases, checkpoints) | done (API 123, worker 114) | see git log |
 | 3 | Idempotent tools & safe recovery | pending | |
 | 4 | Parallel DAG, scheduling, backpressure | pending | |
 | 5 | Benchmarks & fault injection | pending | |
@@ -75,9 +75,24 @@ DB tests errored with "password authentication failed" — environment, not code
 - D5. OpenAI gpt-4o price corrected to $2.50/$10 per 1M (was $5/$15).
 - D6. Migration 0011: workflow_runs.run_config_json, budget_json, termination_reason.
   API persists resolved run config at creation (needed for Phase 2 recovery).
+- D7. Phase 2: Redis Stream `stream:workflow_runs`, group `stagehand-workers`, DLQ
+  `<stream>:dlq`. Runs table = outbox (`dispatched_at`), sweeper in every worker
+  (Redis SET NX lock). Lease acquire = conditional UPDATE (+fencing_token,
+  +attempt_count); fenced writes = SELECT ... FOR UPDATE on (owner, token).
+  `clock_timestamp()` for lease time. Migration 0012: lease cols + node_executions.
+- D8. RunStore uses ONE session guarded by an RLock. Phase 4 must route all
+  node-thread DB access (UCB reads, version load, usage) through that lock.
+- D9. Metering releases reservations only on `Exception`, not BaseException, so
+  simulated/real process death leaves the persisted reservation for recovery.
+- D10. Orphan recovery only for runs with attempt_count > 0 (legacy stuck runs
+  left for operators).
+- D11. Test infra: tests/test_durable.py uses real Redis + committed rows with
+  per-test stream keys and cleanup; `faults.arm(point, skip=n)`.
 
 ## Next task
 
-Phase 2: Redis Streams queue (XADD/XREADGROUP/XACK/XAUTOCLAIM, DLQ), runs-table
-outbox sweeper, run leases + fencing tokens, run state machine, node_executions
-checkpoints (migration 0012), recovery + fault-injection tests.
+Phase 3: tool registry metadata (side effects, idempotency, schemas, timeouts,
+retry, error classes, reconciliation), tool_receipts table (migration 0013),
+stable idempotency keys (run:node:invocation), mock_create_ticket (transactional,
+atomic receipt + ticket), mock_send_notification (external, no idempotency →
+needs_reconciliation), reconciliation API + UI, resume after resolution.

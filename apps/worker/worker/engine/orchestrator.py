@@ -1,16 +1,33 @@
-"""Orchestrates a single workflow run: validate, plan, execute, update status."""
+"""Orchestrates a single workflow run: lease, load, validate, execute, checkpoint.
+
+Durable execution (runtime upgrade phase 2)
+-------------------------------------------
+A run executes only under a lease (``engine.run_store``). Each step is
+checkpointed in ``node_executions``: a step's completed output is persisted
+before the next dependent step starts, so a worker that takes over a crashed
+run reuses completed steps instead of re-executing them. Every write is fenced
+by the lease's fencing token, so a worker that lost ownership cannot overwrite
+the new owner's results.
+"""
+
+from __future__ import annotations
 
 import logging
+import os
+import socket
+import threading
 import time
+import uuid
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Any
 
 from sqlalchemy.orm import Session
 
+from worker import faults
 from worker.config import get_settings
-from worker.engine.context import ExecutionContext
 from worker.engine.budget import BudgetLedger, BudgetLimits
+from worker.engine.context import ExecutionContext
 from worker.engine.errors import (
     BudgetExceededError,
     EngineError,
@@ -25,6 +42,8 @@ from worker.engine.nodes.input_node import InputNode
 from worker.engine.nodes.output_node import OutputNode
 from worker.engine.nodes.router_node import RouterNode
 from worker.engine.nodes.tool_node import ToolNode
+from worker.engine.run_state import COMPLETED, FAILED
+from worker.engine.run_store import Lease, LeaseLostError, RunStore
 from worker.engine.trace_emitter import TraceEmitter
 from worker.engine.workflow_loader import load_workflow_version
 from worker.engine.workflow_validator import validate_graph
@@ -42,8 +61,16 @@ NODE_REGISTRY: dict[str, NodeExecutor] = {
 }
 
 
+class WorkerShutdown(Exception):
+    """Graceful shutdown requested; hand the run to another worker."""
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def default_worker_id() -> str:
+    return f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
 
 
 def _predecessors(edges: list[dict[str, Any]]) -> dict[str, list[str]]:
@@ -70,6 +97,13 @@ def _node_input(
     return {s: outputs[s] for s in sources if s in outputs}
 
 
+def _check_ownership(context: ExecutionContext) -> None:
+    if context.lease is not None and context.lease.lost.is_set():
+        raise LeaseLostError(f"lease on run {context.run_id} lost")
+    if context.stop_event is not None and context.stop_event.is_set():
+        raise WorkerShutdown("worker shutting down")
+
+
 def execute_graph(
     graph: dict[str, Any], context: ExecutionContext, emitter: TraceEmitter
 ) -> Any:
@@ -80,8 +114,24 @@ def execute_graph(
 
     order = topological_order(nodes, edges)
     preds = _predecessors(edges)
+    store: RunStore | None = context.store
+    lease: Lease | None = context.lease
 
     for node_id in order:
+        _check_ownership(context)
+        node = nodes_by_id[node_id]
+
+        checkpoint = context.checkpoints.get(node_id)
+        if checkpoint is not None and checkpoint.status == COMPLETED:
+            # Completed in an earlier attempt: reuse, never re-execute.
+            context.step_count += 1
+            context.node_outputs[node_id] = checkpoint.output_json
+            context.reused_nodes.append(node_id)
+            emitter.emit_checkpoint_reused(
+                node_id, attempt=checkpoint.attempt_count, worker_id=checkpoint.worker_id or ""
+            )
+            continue
+
         context.step_count += 1
         if context.step_count > context.max_steps:
             raise MaxStepsExceededError(
@@ -94,9 +144,20 @@ def execute_graph(
         # No headroom left at all: stop before starting another step.
         context.budget.ensure_available(node_id)
 
-        node = nodes_by_id[node_id]
         node_input = _node_input(node, preds, context.node_outputs, context.input)
         executor = NODE_REGISTRY[node["type"]]
+
+        row = None
+        if store is not None and lease is not None:
+            row = store.node_started(
+                lease,
+                run=context.run,
+                node_id=node_id,
+                node_type=node["type"],
+                node_input=node_input,
+                depends_on=preds.get(node_id, []),
+            )
+        faults.hit("before_node_execute")
 
         emitter.emit_node_started(node_id)
         node_start = time.monotonic()
@@ -106,8 +167,22 @@ def execute_graph(
             latency_ms = int((time.monotonic() - node_start) * 1000)
             context.failed_node_id = node_id
             emitter.emit_node_failed(node_id, str(exc), latency_ms)
+            if row is not None and not isinstance(exc, LeaseLostError):
+                store.node_finished(
+                    lease, row, status=FAILED, error=str(exc), latency_ms=latency_ms,
+                    usage=context.node_usage.get(node_id),
+                )
             raise
         latency_ms = int((time.monotonic() - node_start) * 1000)
+        faults.hit("after_node_execute")  # result in memory, checkpoint not yet durable
+
+        if row is not None:
+            store.node_finished(
+                lease, row, status=COMPLETED, output=output, latency_ms=latency_ms,
+                usage=context.node_usage.get(node_id),
+            )
+        faults.hit("after_checkpoint")
+
         context.node_outputs[node_id] = output
         emitter.emit_node_completed(
             node_id,
@@ -170,56 +245,81 @@ def _resolve_limits(run_config: dict[str, Any] | None) -> tuple[int, int, float]
     return lim.max_steps, lim.max_runtime_seconds, float(lim.max_cost_usd or 0.0)
 
 
-def _model_totals(emitter: TraceEmitter) -> tuple[int, int]:
-    tin = tout = 0
-    for e in emitter.events:
-        if e.event_type == "model_completed":
-            tin += int(e.input_tokens or 0)
-            tout += int(e.output_tokens or 0)
-    return tin, tout
+@dataclass
+class RunOutcome:
+    """What happened to a run handed to ``execute_run_under_lease``."""
+
+    run: WorkflowRun
+    kind: str  # finished | not_acquired | lease_lost | handoff
 
 
-def _budget_record(ledger: BudgetLedger) -> dict[str, Any]:
-    return ledger.snapshot().as_dict()
+def _ledger_for(run: WorkflowRun, limits: RunLimits, lease: Lease) -> BudgetLedger:
+    """Rebuild the ledger; on recovery, in-flight reservations count as spent."""
+    snap = run.budget_json or {}
+    consumed = float(snap.get("consumed_usd") or 0.0)
+    consumed_tokens = int(snap.get("consumed_tokens") or 0)
+    if lease.is_recovery:
+        consumed += float(snap.get("reserved_usd") or 0.0)
+        consumed_tokens += int(snap.get("reserved_tokens") or 0)
+    return BudgetLedger(
+        BudgetLimits(max_cost_usd=limits.max_cost_usd, max_tokens=limits.max_tokens),
+        consumed_usd=consumed,
+        consumed_tokens=consumed_tokens,
+        warn_ratio=get_settings().budget_warn_ratio,
+    )
 
 
-def execute_run(
+def execute_run_under_lease(
     db: Session,
     run: WorkflowRun,
     run_config: dict[str, Any] | None = None,
     emitter: TraceEmitter | None = None,
-) -> WorkflowRun:
-    """Execute a queued run end to end, updating its status and output.
+    *,
+    lease: Lease | None = None,
+    store: RunStore | None = None,
+    worker_id: str | None = None,
+    stop_event: threading.Event | None = None,
+) -> RunOutcome:
+    store = store or RunStore(db)
+    settings = get_settings()
+    if lease is None:
+        lease = store.acquire(run.id, worker_id or default_worker_id(), settings.lease_ttl_seconds)
+        if lease is None:
+            db.refresh(run)
+            return RunOutcome(run, "not_acquired")
+    db.refresh(run)
+    faults.hit("after_acquire")
 
-    When no ``emitter`` is supplied a sink-less one is used (events are recorded
-    but not published/persisted) — production callers pass an emitter wired to
-    Redis and ClickHouse.
-    """
     if emitter is None:
         emitter = TraceEmitter.from_run(run)
 
     limits = resolve_limits(run_config, run.run_config_json)
-    settings = get_settings()
-    ledger = BudgetLedger(
-        BudgetLimits(max_cost_usd=limits.max_cost_usd, max_tokens=limits.max_tokens),
-        warn_ratio=settings.budget_warn_ratio,
-        on_warning=lambda snap: emitter.emit_budget_warning(snap.as_dict()),
-    )
+    ledger = _ledger_for(run, limits, lease)
 
-    run.status = "running"
-    run.started_at = _now()
-    run.run_config_json = asdict(limits)
-    run.budget_json = _budget_record(ledger)
-    db.commit()
-    emitter.emit_run_started()
+    def persist_budget(snap: Any) -> None:
+        # Fenced write of every reservation/settlement: after a crash the next
+        # owner charges in-flight reservations instead of forgetting them.
+        store.update_run(lease, run, budget_json=snap.as_dict())
 
-    def on_node_completed(_node_id: str) -> None:
-        # Live budget visibility for the API while the run is in flight.
-        run.budget_json = _budget_record(ledger)
-        run.estimated_cost_usd = ledger.snapshot().consumed_usd
-        db.commit()
+    ledger._on_warning = lambda snap: emitter.emit_budget_warning(snap.as_dict())
+    ledger._on_change = persist_budget
 
-    start = time.monotonic()
+    checkpoints = store.load_checkpoints(run.id) if lease.is_recovery else {}
+    store.update_run(lease, run, run_config_json=asdict(limits), budget_json=ledger.snapshot().as_dict())
+
+    if lease.is_recovery:
+        emitter.emit_run_recovered(
+            attempt=lease.attempt,
+            fencing_token=lease.fencing_token,
+            worker_id=lease.worker_id,
+            completed_checkpoints=sorted(
+                k for k, v in checkpoints.items() if v.status == COMPLETED
+            ),
+        )
+    else:
+        emitter.emit_run_started()
+
+    started_at = run.started_at or _now()
     context: ExecutionContext | None = None
     try:
         version = load_workflow_version(db, run.workflow_version_id)
@@ -239,19 +339,36 @@ def execute_run(
             db=db,
             budget=ledger,
             max_tokens=limits.max_tokens,
-            on_node_completed=on_node_completed,
+            store=store,
+            lease=lease,
+            run=run,
+            checkpoints=checkpoints,
+            stop_event=stop_event,
         )
         output = execute_graph(graph, context, emitter)
+        faults.hit("before_complete")
 
-        _finalize_usage(run, ledger, emitter)
-        run.status = "completed"
-        run.termination_reason = "completed"
-        run.output_json = output if isinstance(output, dict) else {"result": output}
-        run.completed_at = _now()
-        run.total_latency_ms = int((time.monotonic() - start) * 1000)
-        db.commit()
-        emitter.emit_run_completed(run.total_latency_ms)
-        logger.info("run %s completed", run.id)
+        totals = _totals(ledger, context, checkpoints)
+        latency_ms = _elapsed_ms(started_at)
+        store.finish(
+            lease,
+            run,
+            COMPLETED,
+            termination_reason="completed",
+            output_json=output if isinstance(output, dict) else {"result": output},
+            completed_at=_now(),
+            total_latency_ms=latency_ms,
+            **totals,
+        )
+        emitter.emit_run_completed(latency_ms)
+        logger.info("run %s completed (attempt %s)", run.id, lease.attempt)
+    except LeaseLostError:
+        logger.warning("run %s: lease lost; stopping without writing", run.id)
+        return RunOutcome(run, "lease_lost")
+    except WorkerShutdown:
+        store.release_for_handoff(lease)
+        logger.info("run %s: released for handoff (graceful shutdown)", run.id)
+        return RunOutcome(run, "handoff")
     except EngineError as exc:
         if isinstance(exc, BudgetExceededError):
             emitter.emit_budget_exceeded(
@@ -260,50 +377,91 @@ def execute_run(
                 requested=float(exc.requested),
                 available=float(exc.available),
                 limit=float(exc.limit),
-                snapshot=_budget_record(ledger),
+                snapshot=ledger.snapshot().as_dict(),
             )
-        _finalize_usage(run, ledger, emitter)
-        latency_ms = _mark_failed(db, run, str(exc), start, termination_reason_for(exc))
-        emitter.emit_run_failed(str(exc), latency_ms)
+        if not _fail(store, lease, run, ledger, context, checkpoints, str(exc),
+                     termination_reason_for(exc), started_at, emitter):
+            return RunOutcome(run, "lease_lost")
         logger.warning("run %s failed: %s", run.id, exc)
     except Exception as exc:  # noqa: BLE001 - never let the worker crash on a job
-        reason = (
-            "node_failed" if context is not None and context.failed_node_id else "error"
-        )
-        _finalize_usage(run, ledger, emitter)
-        latency_ms = _mark_failed(db, run, f"Unexpected error: {exc}", start, reason)
-        emitter.emit_run_failed(f"Unexpected error: {exc}", latency_ms)
+        reason = "node_failed" if context is not None and context.failed_node_id else "error"
+        if not _fail(store, lease, run, ledger, context, checkpoints,
+                     f"Unexpected error: {exc}", reason, started_at, emitter):
+            return RunOutcome(run, "lease_lost")
         logger.exception("run %s failed unexpectedly", run.id)
 
     # Record usage from the in-memory trace events (idempotent, best-effort).
     record_run_usage(db, run, emitter.events)
+    return RunOutcome(run, "finished")
 
-    return run
+
+def _fail(
+    store: RunStore,
+    lease: Lease,
+    run: WorkflowRun,
+    ledger: BudgetLedger,
+    context: ExecutionContext | None,
+    checkpoints: dict[str, Any],
+    message: str,
+    reason: str,
+    started_at: datetime,
+    emitter: TraceEmitter,
+) -> bool:
+    latency_ms = _elapsed_ms(started_at)
+    try:
+        store.finish(
+            lease,
+            run,
+            FAILED,
+            error_message=message,
+            termination_reason=reason,
+            completed_at=_now(),
+            total_latency_ms=latency_ms,
+            **_totals(ledger, context, checkpoints),
+        )
+    except LeaseLostError:
+        logger.warning("run %s: lease lost while recording failure", run.id)
+        return False
+    emitter.emit_run_failed(message, latency_ms)
+    return True
 
 
-def _finalize_usage(run: WorkflowRun, ledger: BudgetLedger, emitter: TraceEmitter) -> None:
-    # Charge anything still in flight (timed-out calls) before persisting totals.
+def _elapsed_ms(started_at: datetime) -> int:
+    if started_at.tzinfo is None:
+        started_at = started_at.replace(tzinfo=timezone.utc)
+    return max(0, int((_now() - started_at).total_seconds() * 1000))
+
+
+def _totals(
+    ledger: BudgetLedger, context: ExecutionContext | None, checkpoints: dict[str, Any]
+) -> dict[str, Any]:
+    """Charge in-flight reservations, then total tokens across all attempts."""
+    ledger._on_change = None  # final snapshot is written by finish()
     ledger.settle_outstanding()
     snap = ledger.snapshot()
-    tin, tout = _model_totals(emitter)
-    run.total_input_tokens = tin
-    run.total_output_tokens = tout
-    run.estimated_cost_usd = snap.consumed_usd
-    run.budget_json = snap.as_dict()
+    tin = tout = 0
+    executed = context.node_usage if context is not None else {}
+    for node_id, usage in executed.items():
+        tin += int(usage["input_tokens"])
+        tout += int(usage["output_tokens"])
+    for node_id, cp in checkpoints.items():
+        if node_id not in executed and cp.status == COMPLETED:
+            tin += int(cp.input_tokens or 0)
+            tout += int(cp.output_tokens or 0)
+    return {
+        "total_input_tokens": tin,
+        "total_output_tokens": tout,
+        "estimated_cost_usd": snap.consumed_usd,
+        "budget_json": snap.as_dict(),
+    }
 
 
-def _mark_failed(
+def execute_run(
     db: Session,
     run: WorkflowRun,
-    message: str,
-    start: float,
-    termination_reason: str = "error",
-) -> int:
-    latency_ms = int((time.monotonic() - start) * 1000)
-    run.status = "failed"
-    run.error_message = message
-    run.termination_reason = termination_reason
-    run.completed_at = _now()
-    run.total_latency_ms = latency_ms
-    db.commit()
-    return latency_ms
+    run_config: dict[str, Any] | None = None,
+    emitter: TraceEmitter | None = None,
+    **kwargs: Any,
+) -> WorkflowRun:
+    """Backward-compatible entry point: acquire a lease, execute, return the run."""
+    return execute_run_under_lease(db, run, run_config, emitter, **kwargs).run

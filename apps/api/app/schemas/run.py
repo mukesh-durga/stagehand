@@ -55,7 +55,37 @@ class WorkflowRunResponse(BaseModel):
     termination_reason: str | None = None
     run_config: dict[str, Any] | None = None
     budget: RunBudget | None = None
+    # Durable execution: attempts > 1 means the run was recovered by another worker.
+    attempt_count: int = 0
+    recovered: bool = False
+    lease_owner: str | None = None
+    lease_expires_at: datetime | None = None
+    last_heartbeat_at: datetime | None = None
+    dispatched_at: datetime | None = None
     started_at: datetime | None
     completed_at: datetime | None
     created_at: datetime
     updated_at: datetime
+
+
+class NodeExecutionResponse(BaseModel):
+    """A durable step checkpoint."""
+
+    node_id: str
+    node_type: str
+    invocation_id: str
+    status: str
+    attempt_count: int
+    attempts: list[dict[str, Any]]
+    depends_on: list[str]
+    input: Any | None
+    output: Any | None
+    error_message: str | None
+    input_tokens: int
+    output_tokens: int
+    cost_usd: float
+    latency_ms: int | None
+    worker_id: str | None
+    fencing_token: int
+    started_at: datetime | None
+    completed_at: datetime | None

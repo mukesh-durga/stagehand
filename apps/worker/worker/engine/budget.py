@@ -101,6 +101,7 @@ class BudgetLedger:
         consumed_tokens: int = 0,
         warn_ratio: float = 0.8,
         on_warning: OnWarning | None = None,
+        on_change: OnWarning | None = None,
     ) -> None:
         self.limits = limits or BudgetLimits()
         self._lock = threading.Lock()
@@ -114,6 +115,9 @@ class BudgetLedger:
         self._warn_ratio = warn_ratio
         self._warned = False
         self._on_warning = on_warning
+        # Called (outside the lock) after every reserve/commit/release so the
+        # orchestrator can persist reservations durably before a provider call.
+        self._on_change = on_change
 
     # --- internals (call with lock held) ---
 
@@ -198,7 +202,13 @@ class BudgetLedger:
                     )
             res = Reservation(next(self._ids), node_id, label, float(cost_usd), int(tokens))
             self._outstanding[res.id] = res
-            return res
+            snap = self._snapshot_locked()
+        self._changed(snap)
+        return res
+
+    def _changed(self, snap: BudgetSnapshot) -> None:
+        if self._on_change is not None:
+            self._on_change(snap)
 
     def commit(
         self, res: Reservation, *, cost_usd: float, tokens: int, cost_source: str
@@ -217,8 +227,10 @@ class BudgetLedger:
             if tokens > res.tokens:
                 self._overrun_tokens += tokens - res.tokens
             warn = self._maybe_warn_locked()
+            snap = self._snapshot_locked()
         if warn is not None and self._on_warning is not None:
             self._on_warning(warn)
+        self._changed(snap)
 
     def commit_reserved(self, res: Reservation, *, cost_source: str) -> None:
         """Charge the full reservation (outcome unknown: timeout/cancellation)."""
@@ -230,6 +242,8 @@ class BudgetLedger:
                 return
             self._outstanding.pop(res.id, None)
             res.state = "released"
+            snap = self._snapshot_locked()
+        self._changed(snap)
 
     def settle_outstanding(self) -> int:
         """At run end, conservatively charge any still-outstanding reservation."""

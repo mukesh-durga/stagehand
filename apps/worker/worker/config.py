@@ -3,6 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # apps/worker/worker/config.py -> parents[3] == repo root.
@@ -63,6 +64,27 @@ class Settings(BaseSettings):
     default_max_tokens: int | None = None
     # Emit a budget_warning trace event once utilization crosses this ratio.
     budget_warn_ratio: float = 0.8
+
+    @field_validator("default_max_tokens", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, v: object) -> object:
+        return None if v == "" else v
+
+    # Durable queue + leases (runtime upgrade phase 2). See docs/durable-execution.md.
+    run_stream_key: str = "stream:workflow_runs"
+    run_consumer_group: str = "stagehand-workers"
+    lease_ttl_seconds: float = 30.0
+    heartbeat_interval_seconds: float = 10.0
+    # A pending message idle this long is reclaimed (must exceed heartbeat interval).
+    visibility_timeout_ms: int = 45000
+    reclaim_interval_seconds: float = 10.0
+    max_deliveries: int = 5
+    # Outbox sweeper: dispatch queued runs whose XADD may have been lost.
+    dispatch_grace_seconds: float = 10.0
+    redispatch_after_seconds: float = 300.0
+    orphan_grace_seconds: float = 5.0
+    sweep_interval_seconds: float = 15.0
+    shutdown_grace_seconds: float = 20.0
 
     # AI providers / models (optional; mock provider is used when keys are absent)
     openai_api_key: str = ""

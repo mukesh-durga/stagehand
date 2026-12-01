@@ -6,10 +6,18 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { ApiError, getRun, getRunReplays, getRunTrace, replayRun } from "@/lib/api";
-import type { TraceEvent, WorkflowRun } from "@/types";
+import {
+  ApiError,
+  getRun,
+  getRunNodes,
+  getRunReplays,
+  getRunTrace,
+  replayRun,
+} from "@/lib/api";
+import type { NodeExecution, TraceEvent, WorkflowRun } from "@/types";
 
 import { BudgetPanel } from "./BudgetPanel";
+import { CheckpointsPanel } from "./CheckpointsPanel";
 import { EvalSection } from "./EvalSection";
 import { RunStatusBadge } from "./RunStatusBadge";
 import { TraceEventDetail } from "./TraceEventDetail";
@@ -17,7 +25,8 @@ import { TraceEventDetail } from "./TraceEventDetail";
 function eventBadgeVariant(eventType: string) {
   if (eventType.endsWith("_failed") || eventType.endsWith("_exceeded"))
     return "destructive" as const;
-  if (eventType === "budget_warning") return "muted" as const;
+  if (eventType === "budget_warning" || eventType === "checkpoint_reused")
+    return "muted" as const;
   if (eventType.endsWith("_completed")) return "success" as const;
   if (eventType === "retry_scheduled" || eventType === "fallback_used")
     return "muted" as const;
@@ -52,6 +61,7 @@ export function RunDetailPage() {
   const [run, setRun] = useState<WorkflowRun | null>(null);
   const [events, setEvents] = useState<TraceEvent[]>([]);
   const [replays, setReplays] = useState<WorkflowRun[]>([]);
+  const [nodes, setNodes] = useState<NodeExecution[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -64,14 +74,16 @@ export function RunDetailPage() {
     setError(null);
     setNotFound(false);
     try {
-      const [runData, traceData, replayData] = await Promise.all([
+      const [runData, traceData, replayData, nodeData] = await Promise.all([
         getRun(runId),
         getRunTrace(runId),
         getRunReplays(runId),
+        getRunNodes(runId).catch(() => [] as NodeExecution[]),
       ]);
       setRun(runData);
       setEvents(traceData);
       setReplays(replayData);
+      setNodes(nodeData);
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         setNotFound(true);
@@ -205,6 +217,8 @@ export function RunDetailPage() {
       </div>
 
       <BudgetPanel run={run} />
+
+      <CheckpointsPanel run={run} nodes={nodes} />
 
       {/* Input / output / error */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

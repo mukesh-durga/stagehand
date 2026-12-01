@@ -61,9 +61,11 @@ def metered_generate(
             max_tokens=max_tokens,
             **extra,
         )
-    except BaseException:
+    except Exception:
         # Provider raised before returning a billable response. We assume no
         # charge (true for connection errors / 4xx / 5xx on the APIs we use).
+        # BaseException (process death, KeyboardInterrupt) deliberately does not
+        # release: the persisted reservation is charged by the recovering worker.
         ledger.release(res)
         raise
 

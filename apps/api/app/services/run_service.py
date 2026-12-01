@@ -7,6 +7,7 @@ This milestone only creates a run record and enqueues a job. The worker
 import json
 import logging
 import uuid
+from datetime import datetime, timezone
 
 import redis
 from fastapi import BackgroundTasks
@@ -14,10 +15,15 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db.models.run import WorkflowRun
-from app.db.redis import RUN_QUEUE_KEY
 from app.db.repositories.run_repository import RunRepository
 from app.db.repositories.workflow_repository import WorkflowRepository
-from app.schemas.run import RunBudget, RunConfig, WorkflowRunCreate, WorkflowRunResponse
+from app.schemas.run import (
+    NodeExecutionResponse,
+    RunBudget,
+    RunConfig,
+    WorkflowRunCreate,
+    WorkflowRunResponse,
+)
 from app.services.exceptions import (
     RunNotFoundError,
     WorkflowNotFoundError,
@@ -84,6 +90,12 @@ def _to_response(run: WorkflowRun) -> WorkflowRunResponse:
         termination_reason=run.termination_reason,
         run_config=run.run_config_json,
         budget=_budget(run),
+        attempt_count=run.attempt_count or 0,
+        recovered=(run.attempt_count or 0) > 1,
+        lease_owner=run.lease_owner,
+        lease_expires_at=run.lease_expires_at,
+        last_heartbeat_at=run.last_heartbeat_at,
+        dispatched_at=run.dispatched_at,
         started_at=run.started_at,
         completed_at=run.completed_at,
         created_at=run.created_at,
@@ -109,6 +121,7 @@ def _resolve_run_config(run_config: RunConfig | None) -> dict[str, float | int |
 
 
 def _dispatch_run(
+    db: Session,
     redis_client: redis.Redis,
     run: WorkflowRun,
     run_config: dict[str, float | int],
@@ -141,7 +154,16 @@ def _dispatch_run(
         "run_config": run_config,
         "created_at": run.created_at.isoformat(),
     }
-    redis_client.rpush(RUN_QUEUE_KEY, json.dumps(job))
+    # Transactional outbox: the run row is already committed with
+    # dispatched_at=NULL. If XADD fails (or this process dies before the stamp
+    # below), the worker's outbox sweeper publishes the run later.
+    try:
+        redis_client.xadd(settings.run_stream_key, {"job": json.dumps(job)})
+    except Exception:  # noqa: BLE001 - dispatch is recovered by the sweeper
+        logger.warning("XADD failed for run %s; left for outbox sweeper", run.id, exc_info=True)
+        return
+    run.dispatched_at = datetime.now(timezone.utc)
+    db.commit()
 
 
 def create_run(
@@ -168,7 +190,7 @@ def create_run(
     db.commit()
     db.refresh(run)
 
-    _dispatch_run(redis_client, run, run.run_config_json or {}, background_tasks)
+    _dispatch_run(db, redis_client, run, run.run_config_json or {}, background_tasks)
 
     return _to_response(run)
 
@@ -206,7 +228,7 @@ def replay_run(
     db.commit()
     db.refresh(replay)
 
-    _dispatch_run(redis_client, replay, replay.run_config_json or {}, background_tasks)
+    _dispatch_run(db, redis_client, replay, replay.run_config_json or {}, background_tasks)
 
     return _to_response(replay)
 
@@ -220,3 +242,32 @@ def list_runs(
 ) -> list[WorkflowRunResponse]:
     runs = RunRepository(db).list_recent(workflow_id=workflow_id, limit=limit)
     return [_to_response(r) for r in runs]
+
+
+def list_node_executions(db: Session, run_id: uuid.UUID) -> list[NodeExecutionResponse]:
+    repo = RunRepository(db)
+    if repo.get(run_id) is None:
+        raise RunNotFoundError(str(run_id))
+    return [
+        NodeExecutionResponse(
+            node_id=n.node_id,
+            node_type=n.node_type,
+            invocation_id=n.invocation_id,
+            status=n.status,
+            attempt_count=n.attempt_count,
+            attempts=list(n.attempts_json or []),
+            depends_on=list(n.depends_on or []),
+            input=n.input_json,
+            output=n.output_json,
+            error_message=n.error_message,
+            input_tokens=n.input_tokens,
+            output_tokens=n.output_tokens,
+            cost_usd=n.cost_usd,
+            latency_ms=n.latency_ms,
+            worker_id=n.worker_id,
+            fencing_token=n.fencing_token,
+            started_at=n.started_at,
+            completed_at=n.completed_at,
+        )
+        for n in repo.list_node_executions(run_id)
+    ]

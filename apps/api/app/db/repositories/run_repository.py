@@ -5,7 +5,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models.run import WorkflowRun
+from app.db.models.run import NodeExecution, WorkflowRun
 
 
 class RunRepository:
@@ -32,5 +32,13 @@ class RunRepository:
             select(WorkflowRun)
             .where(WorkflowRun.replay_of_run_id == run_id)
             .order_by(WorkflowRun.created_at.desc())
+        )
+        return list(self.db.scalars(stmt))
+
+    def list_node_executions(self, run_id: uuid.UUID) -> list[NodeExecution]:
+        stmt = (
+            select(NodeExecution)
+            .where(NodeExecution.run_id == run_id)
+            .order_by(NodeExecution.started_at.asc().nulls_last(), NodeExecution.node_id)
         )
         return list(self.db.scalars(stmt))

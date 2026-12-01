@@ -1,37 +1,64 @@
-"""Redis job consumer: parse jobs and dispatch them to the orchestrator."""
+"""Durable worker: consume run jobs from a Redis Stream consumer group.
+
+Per message:
+  1. dead-letter if delivered more than ``max_deliveries`` times;
+  2. acquire the run lease in Postgres (conditional UPDATE + fencing token);
+     a run that is already terminal is a duplicate delivery -> XACK;
+     a run leased by a live worker -> leave pending (reclaimed later if needed);
+  3. execute under the lease with a heartbeat thread that renews the lease and
+     resets the message's idle time;
+  4. XACK only after the run's terminal state is durably written.
+
+Crashes at any point leave either the lease (expires) or the pending message
+(reclaimed by XAUTOCLAIM), or both; the outbox sweeper (``dispatcher``) covers
+the remaining gaps (lost XADD, lost messages for orphaned runs).
+"""
+
+from __future__ import annotations
 
 import json
 import logging
+import signal
+import threading
 import time
 import uuid
+from collections import Counter
 from collections.abc import Callable
 from typing import Any
 
 import redis
 import redis.exceptions
+from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
+from worker import faults
 from worker.clickhouse import ensure_trace_table, get_clickhouse
-from worker.config import get_settings
+from worker.config import Settings, get_settings
 from worker.db import SessionLocal, session_scope
+from worker.dispatcher import sweep
 from worker.engine.errors import InvalidJobError
-from worker.engine.orchestrator import execute_run
+from worker.engine.orchestrator import (
+    default_worker_id,
+    execute_run,
+    execute_run_under_lease,
+)
+from worker.engine.run_state import NEEDS_RECONCILIATION, TERMINAL_STATES
+from worker.engine.run_store import Lease, RunStore, renew_lease
 from worker.engine.trace_emitter import TraceEmitter
 from worker.models import WorkflowRun
+from worker.queue import QueueMessage, RunQueue
 
 logger = logging.getLogger(__name__)
 
+# Legacy list key (pre-streams). Kept for reference; no longer consumed.
 RUN_QUEUE_KEY = "queue:workflow_runs"
 
 _UNSET = object()
 
 
 def _build_clickhouse() -> Any | None:
-    """Create a ClickHouse client and ensure the trace table exists.
-
-    Returns None when ClickHouse is disabled (CLICKHOUSE_ENABLED=false) or
-    unavailable, so the worker still runs without ClickHouse trace persistence.
-    """
+    """ClickHouse client, or None when disabled/unavailable (traces then skip it)."""
     if not get_settings().clickhouse_enabled:
         logger.info("ClickHouse disabled (CLICKHOUSE_ENABLED=false); skipping")
         return None
@@ -45,7 +72,7 @@ def _build_clickhouse() -> Any | None:
 
 
 def parse_job(raw: str) -> dict[str, Any]:
-    """Parse and minimally validate a raw Redis job payload."""
+    """Parse and minimally validate a raw job payload."""
     try:
         job = json.loads(raw)
     except (TypeError, ValueError) as exc:
@@ -62,7 +89,7 @@ def process_job(
     redis_client: Any | None = None,
     clickhouse_client: Any | None = None,
 ) -> WorkflowRun | None:
-    """Load the run referenced by a job and execute it with tracing."""
+    """Load the run referenced by a job and execute it (acquiring a lease)."""
     run_id = uuid.UUID(str(job["run_id"]))
     run = db.get(WorkflowRun, run_id)
     if run is None:
@@ -74,6 +101,255 @@ def process_job(
     return execute_run(db, run, job.get("run_config"), emitter=emitter)
 
 
+class Heartbeat:
+    """Renews the lease and keeps the queue message from being reclaimed."""
+
+    def __init__(
+        self,
+        lease: Lease,
+        *,
+        session_factory: Callable[[], Session],
+        queue: RunQueue | None,
+        msg_id: str | None,
+        interval: float,
+    ) -> None:
+        self.lease = lease
+        self._sf = session_factory
+        self._queue = queue
+        self._msg_id = msg_id
+        self._interval = interval
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._loop, name="lease-heartbeat", daemon=True)
+        self.beats = 0
+
+    def start(self) -> Heartbeat:
+        self._thread.start()
+        return self
+
+    def stop(self) -> None:
+        self._stop.set()
+        self._thread.join(timeout=5)
+
+    def _loop(self) -> None:
+        while not self._stop.wait(self._interval):
+            try:
+                if not renew_lease(self._sf, self.lease):
+                    logger.warning("run %s: lease renewal refused; lease lost", self.lease.run_id)
+                    self.lease.lost.set()
+                    return
+                if self._queue is not None and self._msg_id is not None:
+                    self._queue.touch(self._msg_id)
+                self.beats += 1
+            except Exception:  # noqa: BLE001 - a missed beat is retried next tick
+                logger.warning("heartbeat failed for run %s", self.lease.run_id, exc_info=True)
+
+
+_DEAD_LETTER_SQL = text(
+    """
+    UPDATE workflow_runs
+       SET status = 'dead_lettered', termination_reason = 'dead_lettered',
+           error_message = :reason, completed_at = clock_timestamp(),
+           lease_owner = NULL, lease_expires_at = NULL
+     WHERE id = :run_id
+       AND (status = 'queued'
+            OR (status = 'running'
+                AND (lease_expires_at IS NULL OR lease_expires_at < clock_timestamp())))
+    RETURNING 1
+    """
+)
+
+
+class Worker:
+    def __init__(
+        self,
+        redis_client: redis.Redis | None = None,
+        session_factory: Callable[[], Session] = SessionLocal,
+        clickhouse_client: Any = _UNSET,
+        *,
+        settings: Settings | None = None,
+        worker_id: str | None = None,
+        stream: str | None = None,
+    ) -> None:
+        self.settings = settings or get_settings()
+        self.redis = redis_client or redis.Redis.from_url(
+            self.settings.redis_url, decode_responses=True
+        )
+        self.session_factory = session_factory
+        self.clickhouse = _build_clickhouse() if clickhouse_client is _UNSET else clickhouse_client
+        self.worker_id = worker_id or default_worker_id()
+        self.queue = RunQueue(
+            self.redis,
+            stream=stream or self.settings.run_stream_key,
+            group=self.settings.run_consumer_group,
+            consumer=self.worker_id,
+        )
+        # stop_event: stop taking new messages. handoff_event: in-flight runs
+        # stop at the next step boundary and hand off (set after the grace period).
+        self.stop_event = threading.Event()
+        self.handoff_event = threading.Event()
+        self.stats: Counter[str] = Counter()
+        self._last_reclaim = 0.0
+        self._last_sweep = 0.0
+
+    # --- lifecycle -------------------------------------------------------
+
+    def install_signal_handlers(self) -> None:
+        def _handler(signum: int, _frame: Any) -> None:
+            logger.info(
+                "worker %s: signal %s; draining for up to %.0fs",
+                self.worker_id, signum, self.settings.shutdown_grace_seconds,
+            )
+            self.request_stop()
+
+        signal.signal(signal.SIGTERM, _handler)
+        signal.signal(signal.SIGINT, _handler)
+
+    def request_stop(self, grace_seconds: float | None = None) -> None:
+        """Stop consuming; let an in-flight run finish within the grace period,
+        after which it is checkpointed and handed off at the next step boundary."""
+        self.stop_event.set()
+        grace = self.settings.shutdown_grace_seconds if grace_seconds is None else grace_seconds
+        if grace <= 0:
+            self.handoff_event.set()
+        else:
+            timer = threading.Timer(grace, self.handoff_event.set)
+            timer.daemon = True
+            timer.start()
+
+    def run(self, *, stop_after: int | None = None, block_ms: int = 1000) -> int:
+        """Consume until stopped. ``stop_after`` bounds handled messages (tests)."""
+        self.queue.ensure_group()
+        handled = 0
+        while not self.stop_event.is_set():
+            try:
+                handled += self.tick(block_ms=block_ms)
+            except (redis.exceptions.TimeoutError, redis.exceptions.ConnectionError) as exc:
+                self.stats["redis_errors"] += 1
+                logger.warning("redis unavailable (%s); backing off", exc)
+                time.sleep(min(5.0, max(0.1, block_ms / 1000)))
+            if stop_after is not None and handled >= stop_after:
+                break
+        return handled
+
+    def tick(self, *, block_ms: int = 1000) -> int:
+        now = time.monotonic()
+        if now - self._last_sweep >= self.settings.sweep_interval_seconds:
+            self._last_sweep = now
+            self._sweep()
+        messages: list[QueueMessage] = []
+        if now - self._last_reclaim >= self.settings.reclaim_interval_seconds:
+            self._last_reclaim = now
+            messages = self.queue.reclaim(
+                min_idle_ms=self.settings.visibility_timeout_ms, count=10
+            )
+            self.stats["reclaimed"] += len(messages)
+        if not messages:
+            messages = self.queue.read(count=1, block_ms=block_ms)
+        for msg in messages:
+            if self.stop_event.is_set():
+                break  # leave unprocessed messages pending for other workers
+            self.handle(msg)
+        return len(messages)
+
+    def _sweep(self) -> None:
+        try:
+            counts = sweep(self.session_factory, self.queue, self.redis, self.settings, self.worker_id)
+            for k, v in counts.items():
+                self.stats[f"sweep_{k}"] += v
+        except Exception:  # noqa: BLE001 - sweeping is a safety net, never fatal
+            logger.warning("outbox sweep failed", exc_info=True)
+
+    # --- per message -----------------------------------------------------
+
+    def handle(self, msg: QueueMessage) -> str:
+        outcome = self._handle(msg)
+        self.stats[outcome] += 1
+        logger.info(
+            "worker=%s msg=%s run=%s outcome=%s deliveries=%s reclaimed=%s",
+            self.worker_id, msg.id, (msg.job or {}).get("run_id"), outcome,
+            msg.deliveries, msg.reclaimed,
+        )
+        return outcome
+
+    def _handle(self, msg: QueueMessage) -> str:
+        if msg.job is None:
+            self.queue.dead_letter(msg, f"invalid payload: {msg.parse_error}")
+            return "invalid"
+
+        try:
+            run_id = uuid.UUID(str(msg.job["run_id"]))
+        except ValueError:
+            self.queue.dead_letter(msg, "invalid run_id")
+            return "invalid"
+
+        if msg.deliveries > self.settings.max_deliveries:
+            return self._dead_letter(msg, run_id)
+
+        try:
+            with session_scope(self.session_factory) as db:
+                return self._execute(db, msg, run_id)
+        except OperationalError:
+            # Postgres unavailable: leave the message pending; it is retried by
+            # this or another worker after the visibility timeout.
+            logger.warning("postgres unavailable while handling run %s", run_id, exc_info=True)
+            return "db_unavailable"
+
+    def _dead_letter(self, msg: QueueMessage, run_id: uuid.UUID) -> str:
+        reason = f"exceeded max deliveries ({msg.deliveries} > {self.settings.max_deliveries})"
+        with session_scope(self.session_factory) as db:
+            db.execute(_DEAD_LETTER_SQL, {"run_id": run_id, "reason": reason})
+        self.queue.dead_letter(msg, reason)
+        return "dead_lettered"
+
+    def _execute(self, db: Session, msg: QueueMessage, run_id: uuid.UUID) -> str:
+        store = RunStore(db)
+        lease = store.acquire(run_id, self.worker_id, self.settings.lease_ttl_seconds)
+        if lease is None:
+            run = store.get_run(run_id)
+            if run is None:
+                self.queue.ack(msg.id)
+                return "missing"
+            if run.status in TERMINAL_STATES or run.status == NEEDS_RECONCILIATION:
+                self.queue.ack(msg.id)  # duplicate delivery of a finished run
+                return "duplicate"
+            return "lease_held"  # a live worker owns it; leave pending
+
+        run = store.get_run(run_id)
+        emitter = TraceEmitter.from_run(
+            run, redis_client=self.redis, clickhouse_client=self.clickhouse
+        )
+        heartbeat = Heartbeat(
+            lease,
+            session_factory=self.session_factory,
+            queue=self.queue,
+            msg_id=msg.id,
+            interval=self.settings.heartbeat_interval_seconds,
+        ).start()
+        try:
+            outcome = execute_run_under_lease(
+                db,
+                run,
+                msg.job.get("run_config"),
+                emitter,
+                lease=lease,
+                store=store,
+                stop_event=self.handoff_event,
+            )
+        finally:
+            heartbeat.stop()
+
+        if outcome.kind == "finished":
+            faults.hit("after_complete_before_ack")
+            self.queue.ack(msg.id)
+            return "recovered" if lease.is_recovery else "completed"
+        if outcome.kind == "handoff":
+            # Fast handoff: publish a fresh message, then ack ours.
+            self.queue.publish({**msg.job, "handoff_from": self.worker_id})
+            self.queue.ack(msg.id)
+            return "handoff"
+        return outcome.kind  # lease_lost: the new owner holds its own message
+
+
 def run_worker_loop(
     redis_client: redis.Redis | None = None,
     session_factory: Callable[[], Session] = SessionLocal,
@@ -82,60 +358,6 @@ def run_worker_loop(
     stop_after: int | None = None,
     block_timeout: int = 5,
 ) -> int:
-    """Consume jobs from the queue.
-
-    Runs forever by default. ``stop_after`` bounds the number of loop iterations
-    (used by tests). Returns the number of jobs processed.
-    """
-    if redis_client is None:
-        settings = get_settings()
-        redis_client = redis.Redis.from_url(settings.redis_url, decode_responses=True)
-
-    if clickhouse_client is _UNSET:
-        clickhouse_client = _build_clickhouse()
-
-    processed = 0
-    while True:
-        try:
-            item = redis_client.blpop(RUN_QUEUE_KEY, timeout=block_timeout)
-        except redis.exceptions.TimeoutError:
-            # No job arrived within the BLPOP window — normal when idle. Keep polling.
-            logger.debug("BLPOP timed out with no job; continuing to poll")
-            continue
-        except redis.exceptions.ConnectionError as exc:
-            # Redis temporarily unavailable — back off briefly and retry.
-            logger.warning("Redis connection error: %s; retrying shortly", exc)
-            time.sleep(min(max(block_timeout, 1), 5))
-            continue
-
-        if item is None:
-            if stop_after is not None:
-                break
-            continue
-
-        _, raw = item
-        try:
-            job = parse_job(raw)
-        except InvalidJobError as exc:
-            logger.warning("discarding invalid job: %s", exc)
-            processed += 1
-            if stop_after is not None and processed >= stop_after:
-                break
-            continue
-
-        try:
-            with session_scope(session_factory) as db:
-                process_job(
-                    db,
-                    job,
-                    redis_client=redis_client,
-                    clickhouse_client=clickhouse_client,
-                )
-        except Exception:  # noqa: BLE001 - keep the worker alive across jobs
-            logger.exception("failed to process job %s", job.get("run_id"))
-
-        processed += 1
-        if stop_after is not None and processed >= stop_after:
-            break
-
-    return processed
+    """Backward-compatible entry point."""
+    worker = Worker(redis_client, session_factory, clickhouse_client)
+    return worker.run(stop_after=stop_after, block_ms=int(block_timeout * 1000))

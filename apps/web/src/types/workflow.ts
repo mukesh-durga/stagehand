@@ -96,10 +96,48 @@ export interface WorkflowRun {
   termination_reason?: string | null;
   run_config?: RunConfig | null;
   budget?: RunBudget | null;
+  attempt_count?: number;
+  recovered?: boolean;
+  lease_owner?: string | null;
+  lease_expires_at?: string | null;
+  last_heartbeat_at?: string | null;
+  dispatched_at?: string | null;
   started_at: string | null;
   completed_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface NodeAttempt {
+  worker_id?: string;
+  fencing_token?: number;
+  run_attempt?: number;
+  started_at?: string;
+  ended_at?: string;
+  status?: string;
+  error?: string;
+}
+
+/** A durable step checkpoint (one per run + node). */
+export interface NodeExecution {
+  node_id: string;
+  node_type: string;
+  invocation_id: string;
+  status: string;
+  attempt_count: number;
+  attempts: NodeAttempt[];
+  depends_on: string[];
+  input: unknown;
+  output: unknown;
+  error_message: string | null;
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+  latency_ms: number | null;
+  worker_id: string | null;
+  fencing_token: number;
+  started_at: string | null;
+  completed_at: string | null;
 }
 
 export interface RunConfig {

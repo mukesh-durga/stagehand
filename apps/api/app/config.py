@@ -135,6 +135,8 @@ class Settings(BaseSettings):
     default_eval_model_name: str = ""
 
     # Run limits / defaults
+    # Durable run queue (Redis Stream). Must match the worker's RUN_STREAM_KEY.
+    run_stream_key: str = "stream:workflow_runs"
     default_max_cost_usd: float = 0.50
     default_max_steps: int = 25
     default_max_runtime_seconds: int = 120

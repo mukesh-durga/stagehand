@@ -221,6 +221,10 @@ def test_create_run_hosted_dispatches_demo(db_session, monkeypatch) -> None:
         def rpush(self, key, value):
             self.pushes.append((key, value))
 
+        def xadd(self, key, fields, **_kw):
+            self.pushes.append((key, fields))
+            return "1-0"
+
     monkeypatch.setattr(demo_executor, "execute_demo_run", lambda run_id: None)
 
     wf = Workflow(name="demo")
@@ -253,6 +257,10 @@ def test_create_run_local_enqueues_redis(db_session, monkeypatch) -> None:
         def rpush(self, key, value):
             self.pushes.append((key, value))
 
+        def xadd(self, key, fields, **_kw):
+            self.pushes.append((key, fields))
+            return "1-0"
+
     wf = Workflow(name="demo")
     db_session.add(wf)
     db_session.flush()
@@ -268,3 +276,4 @@ def test_create_run_local_enqueues_redis(db_session, monkeypatch) -> None:
     )
 
     assert len(redis.pushes) == 1  # job enqueued for the worker
+    assert redis.pushes[0][0] == "stream:workflow_runs"

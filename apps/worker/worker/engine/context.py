@@ -1,9 +1,10 @@
 """Execution context carried through a single workflow run."""
 
+import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from collections.abc import Callable
 from typing import Any
 
 from worker.engine.budget import BudgetLedger
@@ -35,5 +36,31 @@ class ExecutionContext:
     # Hook invoked after each node completes (live budget persistence).
     on_node_completed: Callable[[str], None] | None = None
 
+    # --- durable execution (phase 2) ---
+    # RunStore + Lease when the run is executed under a lease (None in unit tests).
+    store: Any = None
+    lease: Any = None
+    run: Any = None
+    # Completed checkpoints from earlier attempts: node_id -> NodeExecution.
+    checkpoints: dict[str, Any] = field(default_factory=dict)
+    reused_nodes: list[str] = field(default_factory=list)
+    # Set on graceful shutdown; checked between steps.
+    stop_event: threading.Event | None = None
+    # Per-node model usage recorded by executors (thread-safe).
+    node_usage: dict[str, dict[str, float]] = field(default_factory=dict)
+    _usage_lock: threading.Lock = field(default_factory=threading.Lock)
+
     def elapsed_seconds(self) -> float:
         return time.monotonic() - self._started_monotonic
+
+    def record_usage(
+        self, node_id: str, *, input_tokens: int, output_tokens: int, cost_usd: float
+    ) -> None:
+        with self._usage_lock:
+            u = self.node_usage.setdefault(
+                node_id, {"input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0, "calls": 0}
+            )
+            u["input_tokens"] += input_tokens
+            u["output_tokens"] += output_tokens
+            u["cost_usd"] += cost_usd
+            u["calls"] += 1

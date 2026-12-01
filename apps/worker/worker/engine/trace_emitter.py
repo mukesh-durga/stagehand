@@ -316,3 +316,35 @@ class TraceEmitter:
                 "budget": snapshot,
             },
         )
+
+    # --- durable execution events (runtime upgrade phase 2) ---
+
+    def emit_run_recovered(
+        self,
+        *,
+        attempt: int,
+        fencing_token: int,
+        worker_id: str,
+        completed_checkpoints: list[str],
+    ) -> TraceEvent:
+        return self.emit(
+            "run_recovered",
+            "running",
+            retry_count=max(0, attempt - 1),
+            metadata={
+                "attempt": attempt,
+                "fencing_token": fencing_token,
+                "worker_id": worker_id,
+                "completed_checkpoints": completed_checkpoints,
+            },
+        )
+
+    def emit_checkpoint_reused(
+        self, node_id: str, *, attempt: int, worker_id: str
+    ) -> TraceEvent:
+        return self.emit(
+            "checkpoint_reused",
+            "success",
+            node_id=node_id,
+            metadata={"checkpoint_attempts": attempt, "completed_by": worker_id},
+        )

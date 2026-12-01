@@ -1,13 +1,12 @@
 """Tests for run creation and retrieval (Milestone 5)."""
 
-import json
 import uuid
 from typing import Any
 
 from fastapi.testclient import TestClient
 
 from app.db.models.run import WorkflowRun
-from app.db.redis import RUN_QUEUE_KEY
+from app.db.redis import RUN_STREAM_KEY
 
 from .conftest import FakeRedis
 
@@ -110,10 +109,10 @@ def test_redis_enqueue_called_with_payload(
         f"/workflows/{wf['id']}/run", json={"input": {"query": "go"}}
     ).json()
 
-    assert RUN_QUEUE_KEY in fake_redis.lists
-    assert len(fake_redis.lists[RUN_QUEUE_KEY]) == 1
+    assert RUN_STREAM_KEY in fake_redis.streams
+    assert len(fake_redis.streams[RUN_STREAM_KEY]) == 1
 
-    job = json.loads(fake_redis.lists[RUN_QUEUE_KEY][0])
+    job = fake_redis.jobs()[0]
     assert job["run_id"] == body["id"]
     assert job["workflow_id"] == wf["id"]
     assert job["workflow_version_id"] == wf["current_version_id"]
@@ -133,7 +132,7 @@ def test_run_config_overrides(client: TestClient, fake_redis: FakeRedis) -> None
         f"/workflows/{wf['id']}/run",
         json={"input": {}, "run_config": {"max_steps": 5, "max_cost_usd": 0.01}},
     )
-    job = json.loads(fake_redis.lists[RUN_QUEUE_KEY][0])
+    job = fake_redis.jobs()[0]
     assert job["run_config"]["max_steps"] == 5
     assert job["run_config"]["max_cost_usd"] == 0.01
     # unspecified field falls back to settings default
@@ -204,11 +203,11 @@ def test_replay_copies_input(client: TestClient, fake_redis: FakeRedis) -> None:
 def test_replay_pushes_redis_job(client: TestClient, fake_redis: FakeRedis) -> None:
     wf = _create_workflow(client)
     original = _run_for(client, wf, {"query": "x"})
-    fake_redis.lists.clear()  # ignore the original run's job
+    fake_redis.streams.clear()  # ignore the original run's job
     replay = client.post(f"/runs/{original['id']}/replay").json()
 
-    assert len(fake_redis.lists[RUN_QUEUE_KEY]) == 1
-    job = json.loads(fake_redis.lists[RUN_QUEUE_KEY][0])
+    assert len(fake_redis.streams[RUN_STREAM_KEY]) == 1
+    job = fake_redis.jobs()[0]
     assert job["run_id"] == replay["id"]
     assert job["workflow_version_id"] == original["workflow_version_id"]
     assert job["input"] == {"query": "x"}

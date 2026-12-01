@@ -27,6 +27,9 @@ EVENT_TYPES = {
     # Runtime upgrade phase 1: budget governance.
     "budget_warning",
     "budget_exceeded",
+    # Runtime upgrade phase 2: durable execution.
+    "run_recovered",
+    "checkpoint_reused",
 }
 
 
