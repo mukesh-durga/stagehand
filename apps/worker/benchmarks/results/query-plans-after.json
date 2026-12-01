@@ -1,0 +1,152 @@
+{
+  "label": "after",
+  "row_counts": {
+    "workflow_runs": 50000,
+    "node_executions": 250000,
+    "usage_events": 151450,
+    "trace_events_pg": 301287
+  },
+  "seed_seconds": null,
+  "queries": {
+    "runs_list_by_owner": {
+      "median_ms": 0.226,
+      "plan": [
+        "Limit",
+        "Nested Loop",
+        "Index Scan on workflow_runs using ix_workflow_runs_created_at",
+        "Memoize",
+        "Index Scan on workflows using workflows_pkey"
+      ],
+      "seq_scans": [],
+      "shared_hit_blocks": 400,
+      "shared_read_blocks": 0
+    },
+    "runs_list_by_workflow": {
+      "median_ms": 0.032,
+      "plan": [
+        "Limit",
+        "Index Scan on workflow_runs using ix_workflow_runs_workflow_created"
+      ],
+      "seq_scans": [],
+      "shared_hit_blocks": 53,
+      "shared_read_blocks": 0
+    },
+    "checkpoints_by_run": {
+      "median_ms": 0.02,
+      "plan": [
+        "Bitmap Heap Scan on node_executions",
+        "Bitmap Index Scan using uq_node_executions_run_node"
+      ],
+      "seq_scans": [],
+      "shared_hit_blocks": 4,
+      "shared_read_blocks": 0
+    },
+    "trace_by_run": {
+      "median_ms": 0.018,
+      "plan": [
+        "Sort",
+        "Bitmap Heap Scan on trace_events_pg",
+        "Bitmap Index Scan using ix_trace_events_pg_run_id"
+      ],
+      "seq_scans": [],
+      "shared_hit_blocks": 4,
+      "shared_read_blocks": 0
+    },
+    "admission_global": {
+      "median_ms": 0.05,
+      "plan": [
+        "Aggregate",
+        "Index Only Scan on workflow_runs using ix_workflow_runs_status_lease"
+      ],
+      "seq_scans": [],
+      "shared_hit_blocks": 5,
+      "shared_read_blocks": 0
+    },
+    "admission_per_workflow": {
+      "median_ms": 0.042,
+      "plan": [
+        "Aggregate",
+        "Bitmap Heap Scan on workflow_runs",
+        "BitmapAnd",
+        "Bitmap Index Scan using ix_workflow_runs_workflow_created",
+        "Bitmap Index Scan using ix_workflow_runs_status_lease"
+      ],
+      "seq_scans": [],
+      "shared_hit_blocks": 7,
+      "shared_read_blocks": 0
+    },
+    "admission_per_user": {
+      "median_ms": 0.136,
+      "plan": [
+        "Aggregate",
+        "Hash Join",
+        "Index Scan on workflow_runs using ix_workflow_runs_status",
+        "Hash",
+        "Seq Scan on workflows"
+      ],
+      "seq_scans": [
+        "Seq Scan on workflows"
+      ],
+      "shared_hit_blocks": 217,
+      "shared_read_blocks": 0
+    },
+    "sweeper_candidates": {
+      "median_ms": 0.152,
+      "plan": [
+        "Limit",
+        "Sort",
+        "Bitmap Heap Scan on workflow_runs",
+        "BitmapOr",
+        "Bitmap Index Scan using ix_workflow_runs_status_lease",
+        "Bitmap Index Scan using ix_workflow_runs_status_lease"
+      ],
+      "seq_scans": [],
+      "shared_hit_blocks": 180,
+      "shared_read_blocks": 0
+    },
+    "overview_owner_24h": {
+      "median_ms": 0.578,
+      "plan": [
+        "Aggregate",
+        "Hash Join",
+        "Bitmap Heap Scan on workflow_runs",
+        "Bitmap Index Scan using ix_workflow_runs_created_at",
+        "Hash",
+        "Seq Scan on workflows"
+      ],
+      "seq_scans": [
+        "Seq Scan on workflows"
+      ],
+      "shared_hit_blocks": 104,
+      "shared_read_blocks": 0
+    },
+    "provider_stats_owner_24h": {
+      "median_ms": 1.857,
+      "plan": [
+        "Aggregate",
+        "Nested Loop",
+        "Seq Scan on workflows",
+        "Index Scan on trace_events_pg using ix_trace_events_pg_wf_type_ts"
+      ],
+      "seq_scans": [
+        "Seq Scan on workflows"
+      ],
+      "shared_hit_blocks": 2217,
+      "shared_read_blocks": 0
+    },
+    "usage_summary_owner": {
+      "median_ms": 3.335,
+      "plan": [
+        "Aggregate",
+        "Nested Loop",
+        "Seq Scan on workflows",
+        "Index Only Scan on usage_events using ix_usage_events_wf_type"
+      ],
+      "seq_scans": [
+        "Seq Scan on workflows"
+      ],
+      "shared_hit_blocks": 514,
+      "shared_read_blocks": 0
+    }
+  }
+}

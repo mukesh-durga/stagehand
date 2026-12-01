@@ -1,6 +1,7 @@
 """Database access for workflow runs."""
 
 import uuid
+from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -24,8 +25,11 @@ class RunRepository:
         workflow_id: uuid.UUID | None = None,
         limit: int = 50,
         owner_id: uuid.UUID | None = None,
+        before: datetime | None = None,
     ) -> list[WorkflowRun]:
         stmt = select(WorkflowRun)
+        if before is not None:  # keyset pagination on created_at (indexed)
+            stmt = stmt.where(WorkflowRun.created_at < before)
         if owner_id is not None:
             stmt = stmt.join(Workflow, Workflow.id == WorkflowRun.workflow_id).where(
                 Workflow.owner_id == owner_id

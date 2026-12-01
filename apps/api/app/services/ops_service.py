@@ -83,11 +83,14 @@ def workers(redis_client: redis.Redis) -> list[dict[str, Any]]:
     return sorted(out, key=lambda w: w.get("worker_id", ""))
 
 
+# Analytics windows use now() (STABLE), not clock_timestamp() (VOLATILE): a
+# volatile bound cannot drive an index range scan (measured in
+# docs/performance.md). Lease/fencing SQL keeps clock_timestamp() for correctness.
 _OVERVIEW_SQL = text(
     """
     WITH owned AS (
         SELECT r.* FROM workflow_runs r JOIN workflows w ON w.id = r.workflow_id
-        WHERE w.owner_id = :owner AND r.created_at > clock_timestamp() - make_interval(hours => :hours)
+        WHERE w.owner_id = :owner AND r.created_at > now() - make_interval(hours => :hours)
     )
     SELECT
       count(*)                                                    AS total,
@@ -116,7 +119,7 @@ _TREND_SQL = text(
            count(*) FILTER (WHERE r.status = 'completed') AS completed,
            count(*) FILTER (WHERE r.status <> 'completed') AS not_completed
     FROM workflow_runs r JOIN workflows w ON w.id = r.workflow_id
-    WHERE w.owner_id = :owner AND r.completed_at > clock_timestamp() - make_interval(hours => :hours)
+    WHERE w.owner_id = :owner AND r.completed_at > now() - make_interval(hours => :hours)
     GROUP BY 1 ORDER BY 1
     """
 )
@@ -129,7 +132,7 @@ _PROVIDER_SQL = text(
            sum(e.input_tokens + e.output_tokens) AS tokens
     FROM trace_events_pg e JOIN workflows w ON w.id = e.workflow_id
     WHERE w.owner_id = :owner AND e.event_type = 'model_completed'
-      AND e.timestamp > clock_timestamp() - make_interval(hours => :hours)
+      AND e.timestamp > now() - make_interval(hours => :hours)
     GROUP BY e.model_name ORDER BY calls DESC
     """
 )

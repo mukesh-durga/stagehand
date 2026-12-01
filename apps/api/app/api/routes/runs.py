@@ -1,9 +1,10 @@
 """Workflow run creation and retrieval endpoints."""
 
 import uuid
+from datetime import datetime
 
 import redis
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.authz import CurrentUser, require_run, require_workflow
@@ -81,9 +82,13 @@ def create_run(
 def list_runs(
     user: CurrentUser,
     workflow_id: uuid.UUID | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    before: datetime | None = Query(default=None, description="cursor: created_at of the last item seen"),
     db: Session = Depends(get_db),
 ) -> list[WorkflowRunResponse]:
-    return run_service.list_runs(db, workflow_id=workflow_id, owner_id=user.id)
+    return run_service.list_runs(
+        db, workflow_id=workflow_id, owner_id=user.id, limit=limit, before=before
+    )
 
 
 @router.get("/runs/{run_id}", response_model=WorkflowRunResponse)
@@ -188,14 +193,22 @@ def list_evals(
 def get_run_trace(
     run_id: uuid.UUID,
     user: CurrentUser,
+    response: Response,
+    limit: int = Query(default=5000, ge=1, le=20000),
     db: Session = Depends(get_db),
     store: TraceStore = Depends(get_trace_store),
 ) -> list[TraceEventResponse]:
+    """Ordered, de-duplicated trace. Bounded: longer traces are truncated to
+    ``limit`` events and the response carries ``X-Trace-Truncated: <total>``."""
     require_run(db, user, run_id)
     try:
-        return trace_service.get_run_trace(db, store, run_id)
+        events = trace_service.get_run_trace(db, store, run_id)
     except RunNotFoundError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found")
+    if len(events) > limit:
+        response.headers["X-Trace-Truncated"] = str(len(events))
+        return events[:limit]
+    return events
 
 
 @router.get("/runs/{run_id}/nodes", response_model=list[NodeExecutionResponse])

@@ -57,7 +57,7 @@ DB tests errored with "password authentication failed" — environment, not code
 | 7 | Security, multi-tenancy, API hardening | done (API 174, worker 170) | see git log |
 | 8 | Conditional router node | done (API 217, worker 217) | see git log |
 | 9 | Observability | done (API 222, worker 224) | see git log |
-| 10 | DB / API / frontend performance review | pending | |
+| 10 | DB / API / frontend performance review | done (API 223, worker 227) | see git log |
 | 11 | Integration tests, CI, release readiness | pending | |
 | 12 | Reference demo workflows | pending | |
 | 13 | Architecture docs & final review | pending | |
@@ -147,6 +147,14 @@ DB tests errored with "password authentication failed" — environment, not code
   /ops/workers, /ops/overview (owner-scoped); trace order (ts, seq) + dedupe;
   WS ?after=n + client reconnect/backoff; Ops page; runbooks.md.
   Flake fixed: rate-limit test now pins hardening._now.
+- D20. Phase 10: query_plans.py (seed 50k runs, EXPLAIN ANALYZE, cleanup);
+  mig 0016 composite indexes (runs wf+created, trace_pg wf+type+ts, usage wf+type)
+  replacing single-col ones + drop usage event_type idx; analytics windows use
+  now() not clock_timestamp() (volatile blocks index range scans); workflow list
+  N+1 fixed + SQL pagination; /runs limit+before cursor; trace limit +
+  X-Trace-Truncated; DB pool settings; safe_trim stream retention in sweeper;
+  input/output steps not checkpointed (1-worker overhead 15%->9.5%); budget
+  settle coalesced into checkpoint txn (no measurable gain - reported).
 - D13. PROCESS: python patch scripts must assert anchors are unique/non-empty
   (an empty slice once corrupted NodeConfigPanel.tsx; restored from git).
 - D11. Test infra: tests/test_durable.py uses real Redis + committed rows with
@@ -154,13 +162,12 @@ DB tests errored with "password authentication failed" — environment, not code
 
 ## Next task
 
-Phase 10: performance review. EXPLAIN ANALYZE hot queries (run list by owner,
-node_executions by run, receipts by run, admission counts, sweeper candidates,
-overview); add justified composite indexes (migration 0016) e.g.
-workflow_runs(workflow_id, created_at desc), (status) partial for active,
-node_executions(run_id) covered by unique; pagination (limit/offset or cursor)
-on /runs, /workflows, usage events, trace (limit); reduce durable overhead
-(budget persist per reservation -> coalesce?) and measure with infra_bench
-current-1w vs legacy; ClickHouse batching measured (clickhouse-on vs off rerun);
-Redis stream retention (XTRIM MINID safe: below oldest pending id), DB pool
-sizing; frontend large trace rendering (virtualize/limit), loading/error states.
+Phase 11: CI. .github/workflows/ci.yml with jobs: api (ruff, pytest with
+postgres+redis service containers, alembic upgrade head + downgrade base +
+upgrade head migration check), worker (ruff, pytest incl. durable tests with
+services, benchmark smoke `infra_bench.py --profile smoke`), web (npm ci, tsc
+build, vitest unit tests for graph.ts conversion / router editor / ws reconnect
+logic), security (pip-audit, npm audit). Add vitest + a few frontend tests.
+Docker compose: healthchecks exist; add api/worker services (profiles) with
+depends_on healthy, migrations on start, resource limits; env validation;
+README local dev instructions update. Flakiness: run suites 3x.

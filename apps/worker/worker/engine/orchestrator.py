@@ -91,6 +91,9 @@ def _check_ownership(context: ExecutionContext) -> None:
         raise WorkerShutdown("worker shutting down")
 
 
+# Deterministic, side-effect-free, zero-cost steps: never checkpointed.
+_UNCHECKPOINTED = frozenset({"input", "output"})
+
 # Process-wide cap on concurrently executing node threads (across all runs).
 _NODE_SLOTS = threading.BoundedSemaphore(max(1, get_settings().worker_max_concurrent_nodes))
 
@@ -253,7 +256,9 @@ def execute_graph(
                     break
                 node_input = active_input(node)
                 row = None
-                if store is not None and lease is not None:
+                # Pure, free steps (input/output) are recomputed on recovery
+                # instead of checkpointed: saves two fenced commits each.
+                if store is not None and lease is not None and node["type"] not in _UNCHECKPOINTED:
                     row = store.node_started(
                         lease,
                         run=context.run,
@@ -300,6 +305,7 @@ def execute_graph(
                         store.node_finished(
                             lease, row, status=COMPLETED, output=output,
                             latency_ms=latency_ms, usage=context.node_usage.get(node_id),
+                            run=context.run, budget_json=context.budget.snapshot().as_dict(),
                         )
                     faults.hit("after_checkpoint")
                     context.node_outputs[node_id] = output
@@ -451,10 +457,15 @@ def execute_run_under_lease(
     limits = resolve_limits(run_config, run.run_config_json)
     ledger = _ledger_for(run, limits, lease)
 
-    def persist_budget(snap: Any) -> None:
-        # Fenced write of every reservation/settlement: after a crash the next
-        # owner charges in-flight reservations instead of forgetting them.
-        store.update_run(lease, run, budget_json=snap.as_dict())
+    def persist_budget(snap: Any, kind: str) -> None:
+        # Reservations are persisted (fenced) BEFORE the provider call starts, so
+        # after a crash the next owner charges in-flight spend. Settlements are
+        # not written separately: the next checkpoint write carries the latest
+        # snapshot (store.node_finished(budget=...)), and until then the persisted
+        # reservation over-states spend, never under-states it. Saves one fenced
+        # write per model call (measured in docs/performance.md).
+        if kind == "reserve":
+            store.update_run(lease, run, budget_json=snap.as_dict())
 
     ledger._on_warning = lambda snap: emitter.emit_budget_warning(snap.as_dict())
     ledger._on_change = persist_budget

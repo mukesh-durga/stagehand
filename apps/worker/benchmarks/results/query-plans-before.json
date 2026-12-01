@@ -1,0 +1,158 @@
+{
+  "label": "before",
+  "row_counts": {
+    "workflow_runs": 50000,
+    "node_executions": 250000,
+    "usage_events": 151450,
+    "trace_events_pg": 301287
+  },
+  "seed_seconds": 16.4,
+  "queries": {
+    "runs_list_by_owner": {
+      "median_ms": 0.161,
+      "plan": [
+        "Limit",
+        "Nested Loop",
+        "Index Scan on workflow_runs using ix_workflow_runs_created_at",
+        "Memoize",
+        "Index Scan on workflows using workflows_pkey"
+      ],
+      "seq_scans": [],
+      "shared_hit_blocks": 436,
+      "shared_read_blocks": 0
+    },
+    "runs_list_by_workflow": {
+      "median_ms": 0.103,
+      "plan": [
+        "Limit",
+        "Sort",
+        "Bitmap Heap Scan on workflow_runs",
+        "Bitmap Index Scan using ix_workflow_runs_workflow_id"
+      ],
+      "seq_scans": [],
+      "shared_hit_blocks": 102,
+      "shared_read_blocks": 0
+    },
+    "checkpoints_by_run": {
+      "median_ms": 0.026,
+      "plan": [
+        "Bitmap Heap Scan on node_executions",
+        "Bitmap Index Scan using uq_node_executions_run_node"
+      ],
+      "seq_scans": [],
+      "shared_hit_blocks": 8,
+      "shared_read_blocks": 0
+    },
+    "trace_by_run": {
+      "median_ms": 0.041,
+      "plan": [
+        "Sort",
+        "Bitmap Heap Scan on trace_events_pg",
+        "Bitmap Index Scan using ix_trace_events_pg_run_id"
+      ],
+      "seq_scans": [],
+      "shared_hit_blocks": 9,
+      "shared_read_blocks": 0
+    },
+    "admission_global": {
+      "median_ms": 0.088,
+      "plan": [
+        "Aggregate",
+        "Index Only Scan on workflow_runs using ix_workflow_runs_status"
+      ],
+      "seq_scans": [],
+      "shared_hit_blocks": 204,
+      "shared_read_blocks": 0
+    },
+    "admission_per_workflow": {
+      "median_ms": 0.062,
+      "plan": [
+        "Aggregate",
+        "Bitmap Heap Scan on workflow_runs",
+        "BitmapAnd",
+        "Bitmap Index Scan using ix_workflow_runs_workflow_id",
+        "Bitmap Index Scan using ix_workflow_runs_status_lease"
+      ],
+      "seq_scans": [],
+      "shared_hit_blocks": 6,
+      "shared_read_blocks": 0
+    },
+    "admission_per_user": {
+      "median_ms": 0.153,
+      "plan": [
+        "Aggregate",
+        "Hash Join",
+        "Index Scan on workflow_runs using ix_workflow_runs_status",
+        "Hash",
+        "Seq Scan on workflows"
+      ],
+      "seq_scans": [
+        "Seq Scan on workflows"
+      ],
+      "shared_hit_blocks": 229,
+      "shared_read_blocks": 0
+    },
+    "sweeper_candidates": {
+      "median_ms": 0.297,
+      "plan": [
+        "Limit",
+        "Sort",
+        "Bitmap Heap Scan on workflow_runs",
+        "BitmapOr",
+        "Bitmap Index Scan using ix_workflow_runs_status_lease",
+        "Bitmap Index Scan using ix_workflow_runs_status_lease"
+      ],
+      "seq_scans": [],
+      "shared_hit_blocks": 356,
+      "shared_read_blocks": 0
+    },
+    "overview_owner_24h": {
+      "median_ms": 6.368,
+      "plan": [
+        "Aggregate",
+        "Hash Join",
+        "Seq Scan on workflow_runs",
+        "Hash",
+        "Seq Scan on workflows"
+      ],
+      "seq_scans": [
+        "Seq Scan on workflow_runs",
+        "Seq Scan on workflows"
+      ],
+      "shared_hit_blocks": 2066,
+      "shared_read_blocks": 0
+    },
+    "provider_stats_owner_24h": {
+      "median_ms": 6.006,
+      "plan": [
+        "Aggregate",
+        "Hash Join",
+        "Bitmap Heap Scan on trace_events_pg",
+        "Bitmap Index Scan using ix_trace_events_pg_event_type",
+        "Hash",
+        "Seq Scan on workflows"
+      ],
+      "seq_scans": [
+        "Seq Scan on workflows"
+      ],
+      "shared_hit_blocks": 1542,
+      "shared_read_blocks": 0
+    },
+    "usage_summary_owner": {
+      "median_ms": 7.308,
+      "plan": [
+        "Aggregate",
+        "Hash Join",
+        "Bitmap Heap Scan on usage_events",
+        "Bitmap Index Scan using ix_usage_events_event_type",
+        "Hash",
+        "Seq Scan on workflows"
+      ],
+      "seq_scans": [
+        "Seq Scan on workflows"
+      ],
+      "shared_hit_blocks": 1158,
+      "shared_read_blocks": 0
+    }
+  }
+}

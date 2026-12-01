@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import (
     BigInteger,
     DateTime,
+    Index,
     Float,
     ForeignKey,
     Integer,
@@ -37,15 +38,20 @@ TERMINAL_STATUSES = ("completed", "failed", "cancelled", "dead_lettered")
 
 class WorkflowRun(Base):
     __tablename__ = "workflow_runs"
+    __table_args__ = (
+        Index("ix_workflow_runs_workflow_created", "workflow_id", "created_at"),
+        Index("ix_workflow_runs_status_dispatched", "status", "dispatched_at"),
+        Index("ix_workflow_runs_status_lease", "status", "lease_expires_at"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
+    # Indexed by ix_workflow_runs_workflow_created (workflow_id, created_at).
     workflow_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("workflows.id", ondelete="CASCADE"),
         nullable=False,
-        index=True,
     )
     workflow_version_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),

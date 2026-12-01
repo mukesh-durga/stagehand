@@ -57,7 +57,7 @@ class TraceEventPg(Base):
 
     __table_args__ = (
         Index("ix_trace_events_pg_run_id", "run_id"),
-        Index("ix_trace_events_pg_workflow_id", "workflow_id"),
+        Index("ix_trace_events_pg_wf_type_ts", "workflow_id", "event_type", "timestamp"),
         Index("ix_trace_events_pg_timestamp", "timestamp"),
         Index("ix_trace_events_pg_event_type", "event_type"),
         Index("ix_trace_events_pg_node_id", "node_id"),

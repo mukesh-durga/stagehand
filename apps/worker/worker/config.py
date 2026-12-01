@@ -109,6 +109,11 @@ class Settings(BaseSettings):
     # diff, evals and routing feedback still see them.
     trace_pg_fallback: bool = True
     worker_registry_ttl_seconds: int = 30
+    dlq_max_len: int = 10_000
+    # SQLAlchemy pool: each concurrent run uses a session, plus heartbeats,
+    # the trace sink and the sweeper (see docs/performance.md for sizing).
+    db_pool_size: int = 10
+    db_max_overflow: int = 10
 
     # Mock provider workload shaping (benchmarks / demos; no effect on real providers).
     mock_latency_ms: int = 0

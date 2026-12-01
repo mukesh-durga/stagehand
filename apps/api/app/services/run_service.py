@@ -305,8 +305,11 @@ def list_runs(
     workflow_id: uuid.UUID | None = None,
     limit: int = 50,
     owner_id: uuid.UUID | None = None,
+    before: datetime | None = None,
 ) -> list[WorkflowRunResponse]:
-    runs = RunRepository(db).list_recent(workflow_id=workflow_id, limit=limit, owner_id=owner_id)
+    runs = RunRepository(db).list_recent(
+        workflow_id=workflow_id, limit=limit, owner_id=owner_id, before=before
+    )
     return [_to_response(r) for r in runs]
 
 

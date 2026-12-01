@@ -30,7 +30,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from worker.config import Settings
-from worker.queue import RunQueue
+from worker.queue import RunQueue, safe_trim
 
 logger = logging.getLogger(__name__)
 
@@ -106,6 +106,12 @@ def sweep(
         raise
     finally:
         db.close()
+    # Bounded stream growth: drop acknowledged history (never pending entries).
+    try:
+        trim = safe_trim(queue, dlq_max_len=settings.dlq_max_len)
+        counts.update(trim)
+    except Exception:  # noqa: BLE001 - retention is housekeeping
+        logger.warning("stream trim failed", exc_info=True)
     if any(counts.values()):
         logger.info("outbox sweep: %s", counts)
     return counts

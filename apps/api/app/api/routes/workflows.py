@@ -2,7 +2,7 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.authz import CurrentUser, require_workflow
@@ -30,8 +30,13 @@ def create_workflow(
 
 
 @router.get("", response_model=list[WorkflowResponse])
-def list_workflows(user: CurrentUser, db: Session = Depends(get_db)) -> list[WorkflowResponse]:
-    return workflow_service.list_workflows(db, owner_id=user.id)
+def list_workflows(
+    user: CurrentUser,
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+) -> list[WorkflowResponse]:
+    return workflow_service.list_workflows(db, owner_id=user.id, limit=limit, offset=offset)
 
 
 @router.get("/{workflow_id}", response_model=WorkflowResponse)

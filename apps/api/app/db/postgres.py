@@ -17,6 +17,8 @@ _settings = get_settings()
 engine = create_engine(
     _settings.effective_database_url,
     pool_pre_ping=True,
+    pool_size=_settings.db_pool_size,
+    max_overflow=_settings.db_max_overflow,
     future=True,
 )
 

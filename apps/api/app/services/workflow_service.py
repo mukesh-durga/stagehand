@@ -64,9 +64,13 @@ def create_workflow(
     return _to_response(workflow, version)
 
 
-def list_workflows(db: Session, owner_id: uuid.UUID | None = None) -> list[WorkflowResponse]:
+def list_workflows(
+    db: Session, owner_id: uuid.UUID | None = None, limit: int = 100, offset: int = 0
+) -> list[WorkflowResponse]:
     repo = WorkflowRepository(db)
-    return [_to_response(wf, _current_version(repo, wf)) for wf in repo.list_all(owner_id)]
+    workflows = repo.list_all(owner_id, limit=limit, offset=offset)
+    versions = repo.get_versions([wf.current_version_id for wf in workflows if wf.current_version_id])
+    return [_to_response(wf, versions.get(wf.current_version_id)) for wf in workflows]
 
 
 def get_workflow(db: Session, workflow_id: uuid.UUID) -> WorkflowResponse:

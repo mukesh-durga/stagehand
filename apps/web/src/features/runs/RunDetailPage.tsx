@@ -61,6 +61,9 @@ function JsonBlock({ data }: { data: unknown }) {
   );
 }
 
+// Long traces render the first page; "show all" renders the rest on demand.
+const TRACE_PAGE = 300;
+
 const fmtTime = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "—");
 
 export function RunDetailPage() {
@@ -78,6 +81,7 @@ export function RunDetailPage() {
   const [selected, setSelected] = useState<TraceEvent | null>(null);
   const [replaying, setReplaying] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [showAllEvents, setShowAllEvents] = useState(false);
 
   const load = useCallback(async () => {
     if (!runId) return;
@@ -303,7 +307,7 @@ export function RunDetailPage() {
               <span className="text-sm text-muted-foreground">No trace events.</span>
             ) : (
               <ul className="flex flex-col gap-1 font-mono text-xs">
-                {events.map((e) => (
+                {(showAllEvents ? events : events.slice(0, TRACE_PAGE)).map((e) => (
                   <li key={e.event_id}>
                     <button
                       onClick={() => setSelected(e)}
@@ -339,6 +343,16 @@ export function RunDetailPage() {
                   </li>
                 ))}
               </ul>
+            )}
+            {!showAllEvents && events.length > TRACE_PAGE && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-2"
+                onClick={() => setShowAllEvents(true)}
+              >
+                Show all {events.length} events
+              </Button>
             )}
           </CardContent>
         </Card>

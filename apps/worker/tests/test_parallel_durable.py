@@ -33,12 +33,13 @@ def test_crash_mid_parallel_branch_reuses_completed_sibling(r, stream, settings,
     # Checkpoints: in(0), then the first finished branch(1) -> crash.
     _crash(w1, "after_checkpoint", skip=1)
     done_before = {k for k, v in _nodes(run_id).items() if v.status == "completed"}
-    assert "in" in done_before and len(done_before) == 2
+    # Pure input/output steps are recomputed, not checkpointed; one branch is.
+    assert "in" not in _nodes(run_id) and len(done_before) == 1
 
     _recover(r, stream, settings, run_id)
     assert _run(run_id).status == "completed"
     # The branch checkpointed before the crash was not re-executed.
-    first_branch = (done_before - {"in"}).pop()
+    first_branch = done_before.pop()
     assert calls[first_branch] == 1
     assert calls["a2"] == 1
 

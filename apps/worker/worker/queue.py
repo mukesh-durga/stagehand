@@ -141,3 +141,35 @@ class RunQueue:
 
 def _s(v: Any) -> str:
     return v.decode() if isinstance(v, bytes) else str(v)
+
+
+def _id_key(stream_id: str) -> tuple[int, int]:
+    ms, _, seq = stream_id.partition("-")
+    return int(ms), int(seq or 0)
+
+
+def safe_trim(queue: RunQueue, *, dlq_max_len: int = 10_000) -> dict[str, int]:
+    """Trim acknowledged history from the run stream without risking recovery.
+
+    Everything strictly below ``min(oldest pending id, group last-delivered id)``
+    has been delivered AND acknowledged, so no consumer can still need it:
+    pending (unacked) entries and never-delivered entries are always kept. The
+    dead-letter stream is capped (approximately) at ``dlq_max_len``.
+    """
+    r = queue.r
+    try:
+        groups = r.xinfo_groups(queue.stream)
+    except redis.exceptions.ResponseError:
+        return {"trimmed": 0, "dlq_trimmed": 0}
+    group = next((g for g in groups if _s(g.get("name")) == queue.group), None)
+    if group is None:
+        return {"trimmed": 0, "dlq_trimmed": 0}
+    floor = _s(group.get("last-delivered-id") or "0-0")
+    pending = r.xpending(queue.stream, queue.group)
+    if pending and pending.get("pending"):
+        oldest = _s(pending.get("min"))
+        if _id_key(oldest) < _id_key(floor):
+            floor = oldest
+    trimmed = 0 if floor == "0-0" else int(r.xtrim(queue.stream, minid=floor, approximate=False))
+    dlq_trimmed = int(r.xtrim(queue.dlq, maxlen=dlq_max_len, approximate=True))
+    return {"trimmed": trimmed, "dlq_trimmed": dlq_trimmed}

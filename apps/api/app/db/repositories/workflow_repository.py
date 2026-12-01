@@ -19,11 +19,22 @@ class WorkflowRepository:
     def get(self, workflow_id: uuid.UUID) -> Workflow | None:
         return self.db.get(Workflow, workflow_id)
 
-    def list_all(self, owner_id: uuid.UUID | None = None) -> list[Workflow]:
+    def list_all(
+        self, owner_id: uuid.UUID | None = None, limit: int | None = None, offset: int = 0
+    ) -> list[Workflow]:
         stmt = select(Workflow).order_by(Workflow.created_at.desc())
         if owner_id is not None:
             stmt = stmt.where(Workflow.owner_id == owner_id)
+        if limit is not None:
+            stmt = stmt.limit(limit).offset(offset)
         return list(self.db.scalars(stmt))
+
+    def get_versions(self, version_ids: list[uuid.UUID]) -> dict[uuid.UUID, WorkflowVersion]:
+        """Batch-load versions (avoids one query per workflow in listings)."""
+        if not version_ids:
+            return {}
+        rows = self.db.scalars(select(WorkflowVersion).where(WorkflowVersion.id.in_(version_ids)))
+        return {v.id: v for v in rows}
 
     def delete(self, workflow: Workflow) -> None:
         self.db.delete(workflow)

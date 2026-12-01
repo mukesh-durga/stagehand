@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
+    Index,
     DateTime,
     Float,
     ForeignKey,
@@ -21,6 +22,7 @@ from app.db.postgres import Base
 
 class UsageEvent(Base):
     __tablename__ = "usage_events"
+    __table_args__ = (Index("ix_usage_events_wf_type", "workflow_id", "event_type"),)
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
@@ -35,7 +37,6 @@ class UsageEvent(Base):
         UUID(as_uuid=True),
         ForeignKey("workflows.id", ondelete="SET NULL"),
         nullable=True,
-        index=True,
     )
     workflow_version_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
@@ -43,7 +44,7 @@ class UsageEvent(Base):
         nullable=True,
         index=True,
     )
-    event_type: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    event_type: Mapped[str] = mapped_column(String(32), nullable=False)
     model_name: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
     tool_name: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
     input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

@@ -203,12 +203,14 @@ class BudgetLedger:
             res = Reservation(next(self._ids), node_id, label, float(cost_usd), int(tokens))
             self._outstanding[res.id] = res
             snap = self._snapshot_locked()
-        self._changed(snap)
+        self._changed(snap, "reserve")
         return res
 
-    def _changed(self, snap: BudgetSnapshot) -> None:
+    def _changed(self, snap: BudgetSnapshot, kind: str) -> None:
+        """kind: "reserve" (money may be committed by a provider call that is
+        about to start) or "settle" (commit/release of an existing reservation)."""
         if self._on_change is not None:
-            self._on_change(snap)
+            self._on_change(snap, kind)
 
     def commit(
         self, res: Reservation, *, cost_usd: float, tokens: int, cost_source: str
@@ -230,7 +232,7 @@ class BudgetLedger:
             snap = self._snapshot_locked()
         if warn is not None and self._on_warning is not None:
             self._on_warning(warn)
-        self._changed(snap)
+        self._changed(snap, "settle")
 
     def commit_reserved(self, res: Reservation, *, cost_source: str) -> None:
         """Charge the full reservation (outcome unknown: timeout/cancellation)."""
@@ -243,7 +245,7 @@ class BudgetLedger:
             self._outstanding.pop(res.id, None)
             res.state = "released"
             snap = self._snapshot_locked()
-        self._changed(snap)
+        self._changed(snap, "settle")
 
     def settle_outstanding(self) -> int:
         """At run end, conservatively charge any still-outstanding reservation."""

@@ -1,0 +1,750 @@
+{
+  "environment": {
+    "timestamp": "2026-12-01T14:07:24.289427+00:00",
+    "git_sha": "dd1ae3d425562bfc32ae9ef807c1f8c4c61d0456",
+    "git_dirty_apps": true,
+    "python": "3.12.2",
+    "platform": "macOS-26.5.1-arm64-arm-64bit",
+    "cpu": "Apple M3 Pro",
+    "cpu_cores": 11,
+    "memory_gb": 19.3,
+    "redis": "Redis server v=7.4.12 sha=00000000:0 malloc=jemalloc-5.3.0 bits=64 build=6d565d4e3893fa59",
+    "postgres": "postgres (PostgreSQL) 16.16",
+    "workload": "mock provider, seeded latency (MOCK_SEED=7); no LLM calls"
+  },
+  "profile": "full",
+  "scenarios": [
+    {
+      "scenario": {
+        "name": "legacy-1w",
+        "group": "baseline",
+        "engine": "legacy",
+        "workers": 1,
+        "worker_runs": 1,
+        "run_concurrency": 1,
+        "runs": 48,
+        "graph": "linear3",
+        "latency_ms": 100,
+        "jitter_ms": 30,
+        "failure_rate": 0.0,
+        "rate_limit_rate": 0.0,
+        "max_retries": 2,
+        "duplicate_jobs": 1,
+        "kill_at_s": null,
+        "worker_faults": "",
+        "pause_container": null,
+        "pause_at_s": 1.0,
+        "pause_for_s": 3.0,
+        "clickhouse": false,
+        "trace_pg": false,
+        "lease_ttl_s": 5.0,
+        "heartbeat_s": 1.5,
+        "visibility_ms": 6000,
+        "timeout_s": 180.0,
+        "reps": 3,
+        "notes": "pre-upgrade worker @ 591f9d1"
+      },
+      "repetitions": [
+        {
+          "runs": 48,
+          "completed": 48,
+          "completion_rate": 1.0,
+          "status_counts": {
+            "completed": 48
+          },
+          "throughput_runs_per_s": 2.915,
+          "nodes_per_s": null,
+          "e2e_ms": {
+            "p50": 8279.2,
+            "p95": 15564.2,
+            "p99": 16291.9,
+            "mean": 8300.4
+          },
+          "queue_wait_ms": {
+            "p50": 7968.5,
+            "p95": 15232.4,
+            "p99": 15914.0
+          },
+          "wall_s": 16.468,
+          "busy_run_seconds": 15.977,
+          "recovered_runs": 0,
+          "node_reexecutions": 0,
+          "retry_events": 0,
+          "tickets_total": 0,
+          "duplicate_side_effects": 0,
+          "recovery_latency_ms": null,
+          "cpu_pct_mean": 1.6,
+          "cpu_pct_peak": 3.0,
+          "rss_mb_peak": 78.7,
+          "harness_wait_s": 16.7,
+          "timed_out": false,
+          "fault_exit_codes": [],
+          "worker_utilization": 0.97
+        },
+        {
+          "runs": 48,
+          "completed": 48,
+          "completion_rate": 1.0,
+          "status_counts": {
+            "completed": 48
+          },
+          "throughput_runs_per_s": 2.922,
+          "nodes_per_s": null,
+          "e2e_ms": {
+            "p50": 8458.5,
+            "p95": 15570.8,
+            "p99": 16256.2,
+            "mean": 8436.3
+          },
+          "queue_wait_ms": {
+            "p50": 8118.9,
+            "p95": 15243.2,
+            "p99": 15892.6
+          },
+          "wall_s": 16.428,
+          "busy_run_seconds": 15.868,
+          "recovered_runs": 0,
+          "node_reexecutions": 0,
+          "retry_events": 0,
+          "tickets_total": 0,
+          "duplicate_side_effects": 0,
+          "recovery_latency_ms": null,
+          "cpu_pct_mean": 1.7,
+          "cpu_pct_peak": 4.0,
+          "rss_mb_peak": 79.8,
+          "harness_wait_s": 16.52,
+          "timed_out": false,
+          "fault_exit_codes": [],
+          "worker_utilization": 0.966
+        },
+        {
+          "runs": 48,
+          "completed": 48,
+          "completion_rate": 1.0,
+          "status_counts": {
+            "completed": 48
+          },
+          "throughput_runs_per_s": 3.013,
+          "nodes_per_s": null,
+          "e2e_ms": {
+            "p50": 8277.3,
+            "p95": 15164.1,
+            "p99": 15774.2,
+            "mean": 8234.2
+          },
+          "queue_wait_ms": {
+            "p50": 7966.0,
+            "p95": 14839.1,
+            "p99": 15456.5
+          },
+          "wall_s": 15.931,
+          "busy_run_seconds": 15.354,
+          "recovered_runs": 0,
+          "node_reexecutions": 0,
+          "retry_events": 0,
+          "tickets_total": 0,
+          "duplicate_side_effects": 0,
+          "recovery_latency_ms": null,
+          "cpu_pct_mean": 1.9,
+          "cpu_pct_peak": 3.7,
+          "rss_mb_peak": 79.8,
+          "harness_wait_s": 16.03,
+          "timed_out": false,
+          "fault_exit_codes": [],
+          "worker_utilization": 0.964
+        }
+      ],
+      "summary": {
+        "throughput_runs_per_s": {
+          "mean": 2.95,
+          "stdev": 0.055,
+          "n": 3
+        },
+        "e2e_p50_ms": {
+          "mean": 8338.333,
+          "stdev": 104.072,
+          "n": 3
+        },
+        "e2e_p95_ms": {
+          "mean": 15433.033,
+          "stdev": 232.926,
+          "n": 3
+        },
+        "e2e_p99_ms": {
+          "mean": 16107.433,
+          "stdev": 289.14,
+          "n": 3
+        },
+        "queue_wait_p95_ms": {
+          "mean": 15104.9,
+          "stdev": 230.253,
+          "n": 3
+        },
+        "completion_rate": {
+          "mean": 1.0,
+          "stdev": 0.0,
+          "n": 3
+        },
+        "cpu_pct_mean": {
+          "mean": 1.733,
+          "stdev": 0.153,
+          "n": 3
+        },
+        "rss_mb_peak": {
+          "mean": 79.433,
+          "stdev": 0.635,
+          "n": 3
+        }
+      }
+    },
+    {
+      "scenario": {
+        "name": "current-1w",
+        "group": "baseline",
+        "engine": "current",
+        "workers": 1,
+        "worker_runs": 1,
+        "run_concurrency": 1,
+        "runs": 48,
+        "graph": "linear3",
+        "latency_ms": 100,
+        "jitter_ms": 30,
+        "failure_rate": 0.0,
+        "rate_limit_rate": 0.0,
+        "max_retries": 2,
+        "duplicate_jobs": 1,
+        "kill_at_s": null,
+        "worker_faults": "",
+        "pause_container": null,
+        "pause_at_s": 1.0,
+        "pause_for_s": 3.0,
+        "clickhouse": false,
+        "trace_pg": false,
+        "lease_ttl_s": 5.0,
+        "heartbeat_s": 1.5,
+        "visibility_ms": 6000,
+        "timeout_s": 180.0,
+        "reps": 3,
+        "notes": ""
+      },
+      "repetitions": [
+        {
+          "runs": 48,
+          "completed": 48,
+          "completion_rate": 1.0,
+          "status_counts": {
+            "completed": 48
+          },
+          "throughput_runs_per_s": 2.636,
+          "nodes_per_s": 7.91,
+          "e2e_ms": {
+            "p50": 9154.3,
+            "p95": 17290.7,
+            "p99": 18026.4,
+            "mean": 9230.5
+          },
+          "queue_wait_ms": {
+            "p50": 8828.8,
+            "p95": 16942.6,
+            "p99": 17688.2
+          },
+          "wall_s": 18.208,
+          "busy_run_seconds": 15.867,
+          "recovered_runs": 0,
+          "node_reexecutions": 0,
+          "retry_events": 0,
+          "tickets_total": 0,
+          "duplicate_side_effects": 0,
+          "recovery_latency_ms": null,
+          "cpu_pct_mean": 3.1,
+          "cpu_pct_peak": 4.6,
+          "rss_mb_peak": 83.6,
+          "harness_wait_s": 18.46,
+          "timed_out": false,
+          "fault_exit_codes": [],
+          "worker_utilization": 0.871
+        },
+        {
+          "runs": 48,
+          "completed": 48,
+          "completion_rate": 1.0,
+          "status_counts": {
+            "completed": 48
+          },
+          "throughput_runs_per_s": 2.663,
+          "nodes_per_s": 7.99,
+          "e2e_ms": {
+            "p50": 9084.4,
+            "p95": 17157.1,
+            "p99": 17868.6,
+            "mean": 9214.5
+          },
+          "queue_wait_ms": {
+            "p50": 8775.3,
+            "p95": 16769.3,
+            "p99": 17556.9
+          },
+          "wall_s": 18.027,
+          "busy_run_seconds": 15.614,
+          "recovered_runs": 0,
+          "node_reexecutions": 0,
+          "retry_events": 0,
+          "tickets_total": 0,
+          "duplicate_side_effects": 0,
+          "recovery_latency_ms": null,
+          "cpu_pct_mean": 3.3,
+          "cpu_pct_peak": 4.5,
+          "rss_mb_peak": 84.0,
+          "harness_wait_s": 18.23,
+          "timed_out": false,
+          "fault_exit_codes": [],
+          "worker_utilization": 0.866
+        },
+        {
+          "runs": 48,
+          "completed": 48,
+          "completion_rate": 1.0,
+          "status_counts": {
+            "completed": 48
+          },
+          "throughput_runs_per_s": 2.703,
+          "nodes_per_s": 8.11,
+          "e2e_ms": {
+            "p50": 9288.4,
+            "p95": 16906.6,
+            "p99": 17594.9,
+            "mean": 9142.9
+          },
+          "queue_wait_ms": {
+            "p50": 8953.5,
+            "p95": 16594.9,
+            "p99": 17283.3
+          },
+          "wall_s": 17.757,
+          "busy_run_seconds": 15.352,
+          "recovered_runs": 0,
+          "node_reexecutions": 0,
+          "retry_events": 0,
+          "tickets_total": 0,
+          "duplicate_side_effects": 0,
+          "recovery_latency_ms": null,
+          "cpu_pct_mean": 3.2,
+          "cpu_pct_peak": 5.6,
+          "rss_mb_peak": 83.5,
+          "harness_wait_s": 17.72,
+          "timed_out": false,
+          "fault_exit_codes": [],
+          "worker_utilization": 0.865
+        }
+      ],
+      "summary": {
+        "throughput_runs_per_s": {
+          "mean": 2.667,
+          "stdev": 0.034,
+          "n": 3
+        },
+        "e2e_p50_ms": {
+          "mean": 9175.7,
+          "stdev": 103.67,
+          "n": 3
+        },
+        "e2e_p95_ms": {
+          "mean": 17118.133,
+          "stdev": 194.992,
+          "n": 3
+        },
+        "e2e_p99_ms": {
+          "mean": 17829.967,
+          "stdev": 218.329,
+          "n": 3
+        },
+        "queue_wait_p95_ms": {
+          "mean": 16768.933,
+          "stdev": 173.85,
+          "n": 3
+        },
+        "completion_rate": {
+          "mean": 1.0,
+          "stdev": 0.0,
+          "n": 3
+        },
+        "cpu_pct_mean": {
+          "mean": 3.2,
+          "stdev": 0.1,
+          "n": 3
+        },
+        "rss_mb_peak": {
+          "mean": 83.7,
+          "stdev": 0.265,
+          "n": 3
+        }
+      }
+    },
+    {
+      "scenario": {
+        "name": "legacy-4w",
+        "group": "baseline",
+        "engine": "legacy",
+        "workers": 4,
+        "worker_runs": 1,
+        "run_concurrency": 1,
+        "runs": 48,
+        "graph": "linear3",
+        "latency_ms": 100,
+        "jitter_ms": 30,
+        "failure_rate": 0.0,
+        "rate_limit_rate": 0.0,
+        "max_retries": 2,
+        "duplicate_jobs": 1,
+        "kill_at_s": null,
+        "worker_faults": "",
+        "pause_container": null,
+        "pause_at_s": 1.0,
+        "pause_for_s": 3.0,
+        "clickhouse": false,
+        "trace_pg": false,
+        "lease_ttl_s": 5.0,
+        "heartbeat_s": 1.5,
+        "visibility_ms": 6000,
+        "timeout_s": 180.0,
+        "reps": 3,
+        "notes": "pre-upgrade worker @ 591f9d1"
+      },
+      "repetitions": [
+        {
+          "runs": 48,
+          "completed": 48,
+          "completion_rate": 1.0,
+          "status_counts": {
+            "completed": 48
+          },
+          "throughput_runs_per_s": 11.974,
+          "nodes_per_s": null,
+          "e2e_ms": {
+            "p50": 2103.1,
+            "p95": 3861.7,
+            "p99": 3991.3,
+            "mean": 2109.4
+          },
+          "queue_wait_ms": {
+            "p50": 1776.5,
+            "p95": 3533.7,
+            "p99": 3649.0
+          },
+          "wall_s": 4.009,
+          "busy_run_seconds": 15.253,
+          "recovered_runs": 0,
+          "node_reexecutions": 0,
+          "retry_events": 0,
+          "tickets_total": 0,
+          "duplicate_side_effects": 0,
+          "recovery_latency_ms": null,
+          "cpu_pct_mean": 6.8,
+          "cpu_pct_peak": 13.6,
+          "rss_mb_peak": 345.4,
+          "harness_wait_s": 4.1,
+          "timed_out": false,
+          "fault_exit_codes": [],
+          "worker_utilization": 0.951
+        },
+        {
+          "runs": 48,
+          "completed": 48,
+          "completion_rate": 1.0,
+          "status_counts": {
+            "completed": 48
+          },
+          "throughput_runs_per_s": 11.887,
+          "nodes_per_s": null,
+          "e2e_ms": {
+            "p50": 2112.5,
+            "p95": 3820.2,
+            "p99": 3979.2,
+            "mean": 2109.9
+          },
+          "queue_wait_ms": {
+            "p50": 1786.2,
+            "p95": 3496.3,
+            "p99": 3644.2
+          },
+          "wall_s": 4.038,
+          "busy_run_seconds": 15.156,
+          "recovered_runs": 0,
+          "node_reexecutions": 0,
+          "retry_events": 0,
+          "tickets_total": 0,
+          "duplicate_side_effects": 0,
+          "recovery_latency_ms": null,
+          "cpu_pct_mean": 7.0,
+          "cpu_pct_peak": 15.1,
+          "rss_mb_peak": 343.3,
+          "harness_wait_s": 4.08,
+          "timed_out": false,
+          "fault_exit_codes": [],
+          "worker_utilization": 0.938
+        },
+        {
+          "runs": 48,
+          "completed": 48,
+          "completion_rate": 1.0,
+          "status_counts": {
+            "completed": 48
+          },
+          "throughput_runs_per_s": 11.916,
+          "nodes_per_s": null,
+          "e2e_ms": {
+            "p50": 2129.1,
+            "p95": 3936.0,
+            "p99": 4008.7,
+            "mean": 2142.5
+          },
+          "queue_wait_ms": {
+            "p50": 1795.1,
+            "p95": 3590.7,
+            "p99": 3671.6
+          },
+          "wall_s": 4.028,
+          "busy_run_seconds": 15.402,
+          "recovered_runs": 0,
+          "node_reexecutions": 0,
+          "retry_events": 0,
+          "tickets_total": 0,
+          "duplicate_side_effects": 0,
+          "recovery_latency_ms": null,
+          "cpu_pct_mean": 7.3,
+          "cpu_pct_peak": 15.8,
+          "rss_mb_peak": 343.8,
+          "harness_wait_s": 4.08,
+          "timed_out": false,
+          "fault_exit_codes": [],
+          "worker_utilization": 0.956
+        }
+      ],
+      "summary": {
+        "throughput_runs_per_s": {
+          "mean": 11.926,
+          "stdev": 0.044,
+          "n": 3
+        },
+        "e2e_p50_ms": {
+          "mean": 2114.9,
+          "stdev": 13.165,
+          "n": 3
+        },
+        "e2e_p95_ms": {
+          "mean": 3872.633,
+          "stdev": 58.669,
+          "n": 3
+        },
+        "e2e_p99_ms": {
+          "mean": 3993.067,
+          "stdev": 14.829,
+          "n": 3
+        },
+        "queue_wait_p95_ms": {
+          "mean": 3540.233,
+          "stdev": 47.538,
+          "n": 3
+        },
+        "completion_rate": {
+          "mean": 1.0,
+          "stdev": 0.0,
+          "n": 3
+        },
+        "cpu_pct_mean": {
+          "mean": 7.033,
+          "stdev": 0.252,
+          "n": 3
+        },
+        "rss_mb_peak": {
+          "mean": 344.167,
+          "stdev": 1.097,
+          "n": 3
+        }
+      }
+    },
+    {
+      "scenario": {
+        "name": "current-4w",
+        "group": "baseline",
+        "engine": "current",
+        "workers": 4,
+        "worker_runs": 1,
+        "run_concurrency": 1,
+        "runs": 48,
+        "graph": "linear3",
+        "latency_ms": 100,
+        "jitter_ms": 30,
+        "failure_rate": 0.0,
+        "rate_limit_rate": 0.0,
+        "max_retries": 2,
+        "duplicate_jobs": 1,
+        "kill_at_s": null,
+        "worker_faults": "",
+        "pause_container": null,
+        "pause_at_s": 1.0,
+        "pause_for_s": 3.0,
+        "clickhouse": false,
+        "trace_pg": false,
+        "lease_ttl_s": 5.0,
+        "heartbeat_s": 1.5,
+        "visibility_ms": 6000,
+        "timeout_s": 180.0,
+        "reps": 3,
+        "notes": ""
+      },
+      "repetitions": [
+        {
+          "runs": 48,
+          "completed": 48,
+          "completion_rate": 1.0,
+          "status_counts": {
+            "completed": 48
+          },
+          "throughput_runs_per_s": 9.712,
+          "nodes_per_s": 29.14,
+          "e2e_ms": {
+            "p50": 2494.2,
+            "p95": 4707.0,
+            "p99": 4882.9,
+            "mean": 2505.0
+          },
+          "queue_wait_ms": {
+            "p50": 2159.8,
+            "p95": 4360.9,
+            "p99": 4499.6
+          },
+          "wall_s": 4.942,
+          "busy_run_seconds": 16.493,
+          "recovered_runs": 0,
+          "node_reexecutions": 0,
+          "retry_events": 0,
+          "tickets_total": 0,
+          "duplicate_side_effects": 0,
+          "recovery_latency_ms": null,
+          "cpu_pct_mean": 15.0,
+          "cpu_pct_peak": 23.4,
+          "rss_mb_peak": 362.5,
+          "harness_wait_s": 5.2,
+          "timed_out": false,
+          "fault_exit_codes": [],
+          "worker_utilization": 0.834
+        },
+        {
+          "runs": 48,
+          "completed": 48,
+          "completion_rate": 1.0,
+          "status_counts": {
+            "completed": 48
+          },
+          "throughput_runs_per_s": 10.59,
+          "nodes_per_s": 31.77,
+          "e2e_ms": {
+            "p50": 2428.8,
+            "p95": 4369.2,
+            "p99": 4497.8,
+            "mean": 2450.7
+          },
+          "queue_wait_ms": {
+            "p50": 2139.1,
+            "p95": 4078.8,
+            "p99": 4188.6
+          },
+          "wall_s": 4.532,
+          "busy_run_seconds": 15.176,
+          "recovered_runs": 0,
+          "node_reexecutions": 0,
+          "retry_events": 0,
+          "tickets_total": 0,
+          "duplicate_side_effects": 0,
+          "recovery_latency_ms": null,
+          "cpu_pct_mean": 13.4,
+          "cpu_pct_peak": 19.8,
+          "rss_mb_peak": 363.8,
+          "harness_wait_s": 4.59,
+          "timed_out": false,
+          "fault_exit_codes": [],
+          "worker_utilization": 0.837
+        },
+        {
+          "runs": 48,
+          "completed": 48,
+          "completion_rate": 1.0,
+          "status_counts": {
+            "completed": 48
+          },
+          "throughput_runs_per_s": 10.425,
+          "nodes_per_s": 31.28,
+          "e2e_ms": {
+            "p50": 2516.9,
+            "p95": 4473.3,
+            "p99": 4595.5,
+            "mean": 2484.6
+          },
+          "queue_wait_ms": {
+            "p50": 2172.7,
+            "p95": 4120.5,
+            "p99": 4248.1
+          },
+          "wall_s": 4.604,
+          "busy_run_seconds": 15.71,
+          "recovered_runs": 0,
+          "node_reexecutions": 0,
+          "retry_events": 0,
+          "tickets_total": 0,
+          "duplicate_side_effects": 0,
+          "recovery_latency_ms": null,
+          "cpu_pct_mean": 12.8,
+          "cpu_pct_peak": 20.3,
+          "rss_mb_peak": 362.8,
+          "harness_wait_s": 4.85,
+          "timed_out": false,
+          "fault_exit_codes": [],
+          "worker_utilization": 0.853
+        }
+      ],
+      "summary": {
+        "throughput_runs_per_s": {
+          "mean": 10.242,
+          "stdev": 0.467,
+          "n": 3
+        },
+        "e2e_p50_ms": {
+          "mean": 2479.967,
+          "stdev": 45.742,
+          "n": 3
+        },
+        "e2e_p95_ms": {
+          "mean": 4516.5,
+          "stdev": 172.994,
+          "n": 3
+        },
+        "e2e_p99_ms": {
+          "mean": 4658.733,
+          "stdev": 200.186,
+          "n": 3
+        },
+        "queue_wait_p95_ms": {
+          "mean": 4186.733,
+          "stdev": 152.267,
+          "n": 3
+        },
+        "completion_rate": {
+          "mean": 1.0,
+          "stdev": 0.0,
+          "n": 3
+        },
+        "cpu_pct_mean": {
+          "mean": 13.733,
+          "stdev": 1.137,
+          "n": 3
+        },
+        "rss_mb_peak": {
+          "mean": 363.033,
+          "stdev": 0.681,
+          "n": 3
+        }
+      }
+    }
+  ]
+}

@@ -325,9 +325,13 @@ class RunStore:
         latency_ms: int | None = None,
         usage: dict[str, Any] | None = None,
         checkpoint: dict[str, Any] | None = None,
+        run: WorkflowRun | None = None,
+        budget_json: dict[str, Any] | None = None,
     ) -> None:
         with self.lock:
             self._fence(lease)
+            if run is not None and budget_json is not None:
+                run.budget_json = budget_json  # same transaction as the checkpoint
             usage = usage or {}
             attempts = [dict(a) for a in (row.attempts_json or [])]
             if attempts:

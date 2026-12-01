@@ -135,7 +135,8 @@ export function BuilderPage() {
 
   const handleTraceEvent = useCallback(
     (event: TraceEvent) => {
-      setTraceEvents((prev) => [...prev, event]);
+      // Keep the live panel bounded on very long runs (full trace: run page).
+      setTraceEvents((prev) => (prev.length >= 500 ? [...prev.slice(-499), event] : [...prev, event]));
       const t = event.event_type;
       if (event.node_id) {
         if (t === "node_started") setNodeRunStatus(event.node_id, "running");

@@ -120,6 +120,9 @@ class Scenario:
     pause_at_s: float = 1.0
     pause_for_s: float = 3.0
     clickhouse: bool = False
+    # Postgres trace sink when ClickHouse is off (Phase 9). Off by default so
+    # results stay comparable with the Phase 5 baseline; measured separately.
+    trace_pg: bool = False
     lease_ttl_s: float = 5.0
     heartbeat_s: float = 1.5
     visibility_ms: int = 6000
@@ -207,6 +210,7 @@ def worker_env(env: Env, sc: Scenario, stream: str, index: int) -> dict[str, str
         "RUN_CONSUMER_GROUP": f"{stream}:group",
         "WORKER_MAX_CONCURRENT_RUNS": str(sc.worker_runs),
         "CLICKHOUSE_ENABLED": "true" if sc.clickhouse else "false",
+        "TRACE_PG_FALLBACK": "true" if sc.trace_pg else "false",
         "MOCK_LATENCY_MS": str(sc.latency_ms),
         "MOCK_LATENCY_JITTER_MS": str(sc.jitter_ms),
         "MOCK_FAILURE_RATE": str(sc.failure_rate),
@@ -512,6 +516,8 @@ def scenarios(profile: str) -> list[Scenario]:
                         latency_ms=100, jitter_ms=30, reps=2))
     out.append(Scenario("clickhouse-on", "tracing", workers=2, clickhouse=True, **base))
     out.append(Scenario("clickhouse-off", "tracing", workers=2, clickhouse=False, **base))
+    out.append(Scenario("postgres-traces", "tracing", workers=2, trace_pg=True, **base,
+                        notes="ClickHouse off, batched Postgres trace sink on"))
     fault = dict(runs=40, latency_ms=150, jitter_ms=30, reps=3, timeout_s=120)
     out.append(Scenario("kill-current", "faults", workers=4, graph="ticket", kill_at_s=2.0, **fault))
     out.append(Scenario("kill-legacy", "faults", engine="legacy", workers=4, graph="linear3",

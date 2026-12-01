@@ -152,3 +152,25 @@ def test_invalid_node_type_returns_422(client: TestClient) -> None:
     graph["nodes"][0]["type"] = "banana"
     resp = client.post("/workflows", json={"name": "x", "graph": graph})
     assert resp.status_code == 422
+
+
+def test_list_workflows_is_paginated_without_n_plus_one(client, db_session) -> None:
+    """Listing loads current versions in one batch query, not one per workflow."""
+    from sqlalchemy import event
+
+    for i in range(5):
+        client.post("/workflows", json={"name": f"wf{i}", "graph": {
+            "nodes": [{"id": "in", "type": "input", "position": {"x": 0, "y": 0}, "config": {}},
+                      {"id": "out", "type": "output", "position": {"x": 1, "y": 0}, "config": {}}],
+            "edges": [{"id": "e", "source": "in", "target": "out"}]}})
+    statements: list[str] = []
+    engine = db_session.get_bind()
+    listener = lambda *a: statements.append(a[2])  # noqa: E731
+    event.listen(engine, "before_cursor_execute", listener)
+    try:
+        page = client.get("/workflows", params={"limit": 3, "offset": 1}).json()
+    finally:
+        event.remove(engine, "before_cursor_execute", listener)
+    assert len(page) == 3
+    version_queries = [s for s in statements if "FROM workflow_versions" in s]
+    assert len(version_queries) == 1
