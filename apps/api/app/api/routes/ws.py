@@ -30,7 +30,23 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 _POLL_INTERVAL_SECONDS = 0.3
-_TERMINAL_EVENTS = {"run_completed", "run_failed", "run_needs_reconciliation"}
+_TERMINAL_EVENTS = {"run_completed", "run_failed", "run_cancelled", "run_needs_reconciliation"}
+_TERMINAL_STATUSES = {"completed", "failed", "cancelled", "dead_lettered", "needs_reconciliation"}
+# With no new live events for this many polls, consult Postgres: the live list
+# may be gone (expired, Redis restarted) or the run may have ended without a
+# terminal event (dead-lettered). Without this the socket polls forever.
+_STATUS_CHECK_EVERY = 10
+
+
+def _run_status(db: Session, run_id: uuid.UUID) -> str | None:
+    try:
+        status = db.execute(select(WorkflowRun.status).where(WorkflowRun.id == run_id)).scalar()
+        db.commit()  # end the read transaction: never hold a pooled connection idle
+        return status
+    except Exception:  # noqa: BLE001 - status checks are advisory
+        logger.debug("run status check failed", exc_info=True)
+        db.rollback()
+        return None
 
 
 @router.websocket("/ws/runs/{run_id}")
@@ -62,6 +78,10 @@ async def ws_run_trace(
     if owner is None or owner != user.id:
         await websocket.close(code=4404)  # missing or not yours: indistinguishable
         return
+    # Release the pooled connection for the (possibly long) stream: the session
+    # would otherwise sit idle-in-transaction, and ~pool_size open sockets would
+    # starve every REST request. Audit finding A-API-1.
+    db.commit()
 
     await websocket.accept(subprotocol="bearer")
     # Reconnect catch-up: the client passes how many events it already has.
@@ -72,6 +92,8 @@ async def ws_run_trace(
     await websocket.send_json({"type": "connected", "run_id": str(run_id), "after": sent})
 
     key = run_events_key(str(run_id))
+    idle_polls = 0
+    terminal_seen = 0
     try:
         while True:
             try:
@@ -82,6 +104,7 @@ async def ws_run_trace(
                 continue
 
             if length > sent:
+                idle_polls = terminal_seen = 0
                 items = await redis_client.lrange(key, sent, length - 1)
                 for raw in items:
                     sent += 1
@@ -91,6 +114,22 @@ async def ws_run_trace(
                         continue
                     await websocket.send_json(event)
                     if event.get("event_type") in _TERMINAL_EVENTS:
+                        await websocket.close()
+                        return
+            else:
+                idle_polls += 1
+                if idle_polls >= _STATUS_CHECK_EVERY:
+                    idle_polls = 0
+                    status = _run_status(db, run_id)
+                    # Two consecutive terminal observations with no new events:
+                    # the worker commits the terminal state before emitting the
+                    # terminal event, so one observation can race it.
+                    terminal_seen = terminal_seen + 1 if status in _TERMINAL_STATUSES else 0
+                    if terminal_seen >= 2:
+                        await websocket.send_json(
+                            {"type": "end", "run_id": str(run_id), "status": status,
+                             "reason": "run finished; no further live events"}
+                        )
                         await websocket.close()
                         return
 

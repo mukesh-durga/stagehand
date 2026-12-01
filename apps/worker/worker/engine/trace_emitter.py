@@ -18,7 +18,7 @@ from worker.security.redaction import redact, scrub_text
 
 logger = logging.getLogger(__name__)
 
-_TERMINAL = {"run_completed", "run_failed", "run_needs_reconciliation"}
+_TERMINAL = {"run_completed", "run_failed", "run_cancelled", "run_needs_reconciliation"}
 _LIVE_TTL_SECONDS = 24 * 3600
 
 
@@ -198,6 +198,9 @@ class TraceEmitter:
         return self.emit(
             "run_failed", "failed", error_message=error_message, latency_ms=latency_ms
         )
+
+    def emit_run_cancelled(self, reason: str, latency_ms: int = 0) -> TraceEvent:
+        return self.emit("run_cancelled", "cancelled", error_message=reason, latency_ms=latency_ms)
 
     # --- model events (Milestone 9) ---
 

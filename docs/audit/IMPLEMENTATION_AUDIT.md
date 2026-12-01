@@ -1,0 +1,170 @@
+# Implementation Audit (Phase 14)
+
+Independent audit of the 13-phase runtime upgrade (`runtime-hardening` @
+7c02f14), carried out on branch `enhancement-ii` on 2026-12-01.
+
+The previous final report was treated as a set of claims to verify. Nothing in
+this document is taken from that report without checking the code.
+
+## Method
+
+- **Four reviews over separate areas.** Three independent reviewers read the
+  code cold: each was given file locations and questions, never the expected
+  answers. The areas were:
+  1. distributed execution;
+  2. side effects, routing and evaluation;
+  3. API security and deployment.
+
+  I reviewed the fourth area myself: traces, usage, WebSocket and live delivery.
+- **Evidence levels.** Each finding below carries one of these:
+  - **reproduced**: a regression test fails on the old code and passes after the fix;
+  - **confirmed (reading)**: the code path was traced, and in some cases a scratch probe was run;
+  - **reported**: an auditor's code-reading finding that a test has not yet reproduced. These are scheduled for the phase that owns them, which must reproduce them before fixing.
+- **Test baseline before this audit:** API 226, worker 233 and web 7, all passing.
+- **How the existing tests exercise infrastructure:**
+  - Worker durability tests (`test_durable`, `test_idempotency`, `test_parallel_durable`) use **real Postgres and real Redis Streams**.
+  - API tests use real Postgres, but an **in-memory FakeRedis** for dispatch, rate limits and admission. XADD/consumer interplay is therefore covered only on the worker side.
+  - WebSocket tests use a fake async Redis.
+  - `InjectedCrash` unwinds only the scheduler thread. Sibling node threads keep running inside the test process, so the parallel crash tests do not model a real process death. The process-level SIGKILL benchmarks do.
+
+## Summary
+
+| Area | Verified claims | Defects found | Fixed in Phase 14 | Scheduled |
+|---|---|---|---|---|
+| Distributed execution | 11 | 8 + 3 suspected | 0 | Phase 15 / 17 |
+| Side effects & routing | 9 | 7 + 1 latent | 3 | Phase 15 / 17 |
+| Evaluation validity | 8 numbers reproduced exactly | 7 | 2 (doc corrections) | Phase 18 / 19 |
+| API security & deployment | 9 | 10 + 3 suspected | 4 | Phase 20 / 21 / 26 |
+| Traces, usage & WebSocket | 4 | 6 | 3 | Phase 15 / 22 |
+
+**No stale worker can commit after a takeover, and no path overwrites a
+terminal run.** Those two core claims hold. The most serious defects found
+were:
+
+- an authentication rate limit that any random `Authorization` header bypassed (High, fixed);
+- open WebSockets pinning database connections, so about 30 viewers starve the API (Medium-High, fixed);
+- a mid-run database error that crashes the worker process instead of failing the run (Medium-High, Phase 15);
+- a budget under-count after a crash with parallel branches (Medium, Phase 15).
+
+## Verified claims
+
+| Claim | Evidence | Infra |
+|---|---|---|
+| Lease acquire is one conditional UPDATE that increments the fencing token and attempt count | `run_store.py` acquire; `test_concurrent_acquire_admits_exactly_one` | real PG |
+| A stale worker cannot commit after a takeover (`SELECT … FOR UPDATE` on owner and token) | `_fence`; `test_stale_worker_cannot_write_after_takeover`, `test_stale_worker_cannot_perform_transactional_effect` | real PG |
+| Terminal state is written at most once; dead-letter, cancel and resume writes are conditional | `finish()` fences on `status='running'`; `_DEAD_LETTER_SQL` | real PG |
+| XACK happens only after the terminal commit; redelivery of a finished run is acked as a duplicate | `consumer._execute`; `test_crash_after_completion_before_ack_is_deduplicated` | real PG + Redis |
+| Recovery uses the pinned version and reuses completed checkpoints | `execute_run_under_lease`; `test_durable` recovery tests | real PG + Redis |
+| A transactional side effect is exactly-once within Postgres | `receipts._transactional`; `test_concurrent_invocations_execute_once`, `test_crash_inside_transaction_leaves_no_effect` | real PG |
+| A non-idempotent external side effect is never blindly retried | `receipts._external`; `test_crash_mid_call_is_not_blindly_retried` | real PG + Redis |
+| The idempotency key is stable across attempts (`call_index` is always 0) | `receipts.idempotency_key` | code |
+| The API and worker condition DSLs are equivalent | identical apart from docstrings; shared `infra/condition_vectors.json` | unit |
+| Router skip propagation is correct for router→router, diamonds and mixed fan-in | auditor scratch tests plus `test_router` | real PG |
+| Every routing table number in `experiments.md` reproduces exactly from the committed outcome files | rerun of `run_policy`/`oracle` over `evals/results/*` | offline |
+| Admission control is atomic: advisory lock before the counts | `run_service._admit`; `test_admission_is_atomic_under_concurrency` | real PG |
+| WebSocket authorization happens before accept, and the token is never echoed | `ws.py`; `test_websocket_rejects_other_users_run` | real PG |
+| Every object-id REST route resolves ownership, returning 404 for foreign ids (enumerated route by route) | `authz.require_*`; `test_other_users_resources_are_not_found` (16 probes) | real PG |
+| Docker images run as non-root; `.env` is excluded from images | Dockerfiles, `.dockerignore` | files |
+
+## Defects
+
+Severity runs Critical, High, Medium, Low. **Status** is either the Phase 14
+fix (with the test that reproduces the defect) or the phase that owns it.
+
+### Distributed execution (DX)
+
+| ID | Sev | Finding | Evidence | Status |
+|---|---|---|---|---|
+| A-DX-1 | Med-High | **A mid-run DB error crashes the worker.** `RunStore` writes outside `run_fenced` never roll back. The `_fail` → `finish()` path then raises `InvalidRequestError`/`InternalError`, which neither `_fail`, `_handle` (catches only `OperationalError`) nor `Worker.run` catches. Consequences: the process exits, a lost commit response is never acked cleanly, and if `finish` had committed, usage rows are never written. A JSONB-rejected output (`\u0000`) would re-execute the node and kill a worker on every redelivery. | reported; auditor probe confirmed the session states | Phase 15 |
+| A-DX-2 | Medium | **The persisted budget can under-state in-flight spend.** The checkpoint write's budget snapshot is taken outside `store.lock`, so it can overwrite a newer reservation written by a parallel branch. A crash then loses that reservation, which contradicts the "never under-states" comment. | reported | Phase 15 |
+| A-DX-3 | Medium | **Duplicate messages can dead-letter a recoverable run.** `max_deliveries` is per message, not per run. A stale duplicate reclaimed while another worker holds the lease accumulates deliveries until `_DEAD_LETTER_SQL` runs. That marks the run `dead_lettered` if the lease has just expired, and records a misleading DLQ entry otherwise. | reported | Phase 15 |
+| A-DX-4 | Medium | **Cancellation and lease loss are not seen during a node.** The scheduler checks only between waits. A long node keeps retrying and calling the provider (reserving budget each time), and is checkpointed COMPLETED before the run is cancelled. | reported | Phase 15 / 17 |
+| A-DX-5 | Low | **A heartbeat can undo a graceful handoff.** The renewal SQL does not check expiry, and `release_for_handoff` runs before `heartbeat.stop()`. Liveness only. | reported | Phase 15 |
+| A-DX-6 | Low | **Trace emission is not fenced.** After a takeover, a stale worker can still emit `model_completed`/`node_failed` for a run the new owner is executing. | confirmed (reading) | Phase 15 / 17 |
+| A-DX-7 | Low | **Resume does not clear `cancel_requested_at`**, so a resumed run cancels immediately. | reported | Phase 15 |
+| A-DX-8 | Low | **Test fidelity: `InjectedCrash` does not stop sibling node threads.** The parallel crash test does not assert the sibling's call count. | confirmed (reading) | Phase 15 |
+| S-DX-1..3 | Low (suspected) | 1. The final `session_scope` commit/close does not take `store.lock`.<br>2. There is no `lock_timeout`: the sweeper holds row locks during Redis XADDs, and a transactional tool that timed out keeps the row lock, so a waiting acquire can take over a healthy run.<br>3. `fail()` races `cancel_event` and can start an unrecorded provider call after the run is terminal. | reported | Phase 15 / 17 |
+
+### Side effects and routing (TL)
+
+| ID | Sev | Finding | Evidence | Status |
+|---|---|---|---|---|
+| A-TL-1 | Medium | **An effect that happened was recorded as "no effect".** An external call that returned output failing its schema was settled `failed`, meaning "definitely no effect", so recovery could send it again. | **reproduced**: `test_effect_with_invalid_response_is_never_resent` | **Fixed**: the receipt records `succeeded` before validation; reuse re-validates |
+| A-TL-2 | Medium | **Replay repeats side effects.** A new `run_id` means new idempotency keys. This was undocumented. | confirmed (reading) | **Documented** (`tool-idempotency.md`); replay is a re-execution by design |
+| A-TL-3 | Medium | **A handle-less edge from a branched router passed validation, but its target was always skipped**, and the run still reported `completed`. | **reproduced**: `test_invalid_routers_are_rejected[without a branch]`, `test_branched_router_edge_without_handle_is_rejected` | **Fixed**: rejected at save time (API) and at run time (worker). One existing test fixture that relied on an edge from an undeclared branch, which the API already rejected, was corrected. |
+| A-TL-4 | Medium | **A side-effect timeout abandons a thread that is still running.** For transactional tools it keeps `store.lock` and the row lock, so the node fails on timeout while the abandoned transaction later commits the ticket. | reported | Phase 17 |
+| A-TL-5 | Low | **A receipt could be resolved while the run was not paused**, that is, while an attempt might still be in flight. | **reproduced**: `test_resolve_requires_paused_run` | **Fixed**: returns 409 unless the run is `needs_reconciliation` |
+| A-TL-6 | Low | **A reused `succeeded` receipt ignores a changed input fingerprint.** The old result is returned silently. | reported | Phase 15 (trace the mismatch) |
+| A-TL-7 | Latent | **A `lookup`-class reconcile races an in-flight attempt.** No lookup tool is registered today; this becomes High once one is added. | reported | Phase 25 (connector contracts) |
+| A-TL-8 | Low | **Condition quirks.** `eq` coerces numeric strings and `in` does not; the depth check allows six levels. | reported | Documented |
+
+### Evaluation validity (EV)
+
+| ID | Sev | Finding | Status |
+|---|---|---|---|
+| A-EV-1 | Medium | **The headline "96.3% quality at −20.5% latency" measures a frozen greedy policy (`exploit()`), not production `select_model`**, which keeps exploring. The auditor's production-style replay gave about 94% quality at about −31% latency. | **Docs corrected**; Phase 18 measures the production policy online |
+| A-EV-2 | Low | **Wrong split sizes.** The split is 82/120, not 80/122. | **Fixed** in README and `experiments.md` |
+| A-EV-3 | Medium | **"±" values are spreads across task orderings, not confidence intervals.** Each task was run once per model. Judge Pearson 0.14 at n=24 cannot be told apart from 0. | **Docs corrected**; Phase 18/19 add bootstrap intervals and repeated runs |
+| A-EV-4 | Low | **Held-out tasks are not out-of-distribution.** They come from the same templates, and the rule table cannot be shown to predate the results. | Docs corrected; Phase 19 |
+| A-EV-5 | Medium | **The offline reward is not the production reward.** Offline uses per-call latency and tokens. Production uses whole-run latency, cost divided by budget when cost > 0, and the API lacks the summary, tool and json scorers. | Phase 18 |
+| A-EV-6 | Medium | **Reward goes to the wrong model or node.** The whole run's reward is credited to every routing decision's *selected* model, even when the fallback produced the answer, and it is not split per node. | Phase 18 |
+| A-EV-7 | Low-Med | **Concurrent evals can double-count or lose routing updates.** The upsert reads before writing without a lock, and a first-insert race raises `IntegrityError`. | Phase 18 |
+
+### API security and deployment (SEC)
+
+| ID | Sev | Finding | Evidence | Status |
+|---|---|---|---|---|
+| A-SEC-1 | **High** | **The rate-limit identity was the unverified `Authorization` header suffix.** A random header per request meant unlimited sign-in, signup and eval calls. | **reproduced**: `test_auth_rate_limit_ignores_unverified_authorization_header`, `test_rate_limit_identity_uses_verified_subject` | **Fixed**: auth endpoints count per IP; others per *verified* `sub`, falling back to IP |
+| A-API-1 | Med-High | **An open WebSocket held its DB session idle in a transaction for the socket's lifetime.** pool_size plus overflow (30) sockets starve every REST request. | **reproduced**: `test_ws_does_not_hold_db_transaction_while_streaming` | **Fixed**: the transaction ends right after authorization |
+| A-API-2 | Medium | **A WebSocket for a run without a terminal live event polled forever.** This covered runs cancelled while queued, dead-lettered runs, and runs whose live list had expired. | **reproduced**: `test_ws_ends_for_finished_run_without_live_events` | **Fixed**: periodic status check; after two terminal observations the server sends `{"type": "end"}` and closes |
+| A-SEC-3 | Medium (conditional) | **The left-most `X-Forwarded-For` entry is trusted** when `TRUST_PROXY_HEADERS=true`, which appending proxies make spoofable. Without the setting, all users share the proxy IP's bucket. | reported | Phase 20 |
+| A-SEC-4 | Low | **Chunked over-limit bodies get 400, not 413.** They are still cut off, so there is no bypass. | auditor probe | Docs corrected; Phase 20 |
+| A-SEC-5 | Low-Med | **Public `/health/*` endpoints returned driver errors** (host, port, DB user). | **reproduced**: `test_public_health_checks_do_not_leak_driver_errors` | **Fixed** |
+| A-SEC-6 | Low | **`/ops/workers` and `/ops/overview` show global queue and worker data to any user.** | confirmed (reading) | Docs corrected; Phase 20 (admin role) |
+| A-SEC-7 | Low | **Resume skipped admission control.** | **reproduced**: `test_resume_is_subject_to_admission` | **Fixed** |
+| A-SEC-8 | Low | **Redaction masked `*_tokens` counts** (`consumed_tokens` and similar), wiping budget figures from traces. | **reproduced**: `test_token_counts_are_not_redacted` | **Fixed** |
+| A-SEC-9 | Low | **24 h JWT in `localStorage` with no revocation.** This was already documented. | — | Phase 20 |
+| A-SEC-10 | Low | **Weak development defaults.** The example `JWT_SECRET_KEY` is weak; Redis, ClickHouse and Postgres are published on all interfaces without passwords, so a LAN peer could inject fake live events. | confirmed (files) | Phase 20 / 26 |
+| S-SEC-1 | suspected | **CI may fail at setup.** `setup-python` with `cache: pip` and no `cache-dependency-path` finds no `requirements.txt`; `push` also does not trigger for `enhancement-ii`. | reported | Phase 26 |
+| S-SEC-2 | suspected | **Migration operational risks:**<br>- 0012/0016 create indexes without `CONCURRENTLY`;<br>- downgrading 0013 drops unresolved receipts;<br>- downgrading 0015 drops ownership;<br>- runs that were `running` at upgrade time (`attempt_count=0`) are never recovered;<br>- the round-trip test checks schema only. | reported | Phase 21 / 26 (documented migration guide) |
+
+### Traces, usage and live delivery (TR)
+
+| ID | Sev | Finding | Evidence | Status |
+|---|---|---|---|---|
+| A-TR-1 | Low | **Cancellation was emitted as `run_failed("cancelled: …")`.** The UI parsed the message text to tell them apart. | **reproduced**: `test_user_cancellation_stops_the_run` (now also asserts the terminal event) | **Fixed**: new terminal event `run_cancelled`; the UI handles both |
+| A-TR-2 | Low | **Per-model usage rows are missing for recovered runs.** Usage is built from the final attempt's in-memory events, so model calls from earlier attempts are absent; run totals stay correct. | confirmed (reading) | Phase 15 |
+| A-TR-3 | Low | **Usage is recorded in a separate transaction after the terminal commit.** A crash in between loses usage for good, because redelivery acks the run as a duplicate. | confirmed (reading) | Phase 15 |
+| A-TR-4 | Low | **The WebSocket closes on `run_needs_reconciliation`.** After a resume, a viewer must reconnect to see the rest. | confirmed (reading) | Phase 22 |
+| A-TR-5 | Low | **Dead-lettered runs emit no terminal trace event**, so the live list gets no TTL. | confirmed (reading) | Phase 15 |
+
+## Scenario verdicts
+
+These are the scenarios the program asked about specifically.
+
+| Scenario | Can a completed step, provider call or external operation repeat? |
+|---|---|
+| Worker loses its lease | **Completed steps: no.** They are fenced and checkpointed. **The in-flight provider call: yes.** The new owner repeats it (at-least-once). Stale writes are rejected. |
+| Worker killed during a model call | **The call repeats.** Its reservation is charged to the recovered ledger, except under the A-DX-2 race. |
+| DB commit succeeds but its response is lost | **Mid-run, the worker process dies (A-DX-1).** If the checkpoint committed, the step is not repeated; otherwise it is. If the `finish` commit landed, usage is lost. |
+| Tool succeeds before its receipt is committed | **Transactional: impossible**, because effect and receipt share one transaction. **External `none`-class: the run pauses for reconciliation.** Before the A-TL-1 fix, a malformed response made a re-send possible. |
+| Redis delivers a duplicate | **Only one worker acquires.** The duplicate stays pending, and can wrongly dead-letter the run (A-DX-3). |
+| Acknowledgement lost | **Deduplicated.** The redelivery finds a terminal run and acks it. |
+| Worker resumes with stale context | **None found.** The run and checkpoints are reloaded after acquire, the version is pinned, and only the lease holder writes. |
+
+## Untested assumptions
+
+These assumptions are noted for later phases:
+
+- Postgres and the workers share one clock: all lease times use `clock_timestamp()`. This is correct by construction.
+- Ollama does not stop server-side generation when the client disconnects. This is unverified and is examined in Phase 17.
+- Redis persistence (AOF/RDB) is a deployment choice. A Redis restart without persistence loses the stream, and only the outbox sweeper re-publishes.
+- Pricing tables are list prices, not invoices.
+
+## Test changes made in Phase 14
+
+- **New tests:** 11 (API 226 → 234, worker 233 → 236), all failing on the old code and passing after the fixes.
+- **Strengthened tests:**
+  - `test_user_cancellation_stops_the_run` now also asserts the terminal event type.
+  - The `test_router.py` `_triage(default=None)` fixture dropped an edge from an undeclared branch. The API already rejected that graph, and the new run-time check rejects it too.
+- **Weakened tests:** none.

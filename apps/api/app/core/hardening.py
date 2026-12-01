@@ -40,6 +40,28 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def _identity(scope: str, request: Request) -> str:
+    """Who a request counts against.
+
+    Audit A-SEC-1: the identity used to be the raw Authorization header suffix,
+    so any random header (unverified) opened a fresh bucket — unlimited sign-in
+    attempts. Now: auth endpoints always count per client IP; other endpoints
+    count per *verified* token subject, falling back to the IP.
+    """
+    if scope != "auth":
+        auth = request.headers.get("authorization", "")
+        if auth.lower().startswith("bearer "):
+            try:
+                from app.core.security import decode_access_token
+
+                sub = decode_access_token(auth[7:].strip()).get("sub")
+                if sub:
+                    return f"user:{sub}"
+            except Exception:  # noqa: BLE001 - invalid token: count by IP
+                pass
+    return f"ip:{client_ip(request)}"
+
+
 def rate_limit(scope: str, per_minute: Callable[[], int]) -> Callable[..., None]:
     """Dependency factory: limit requests per identity per minute."""
 
@@ -48,9 +70,7 @@ def rate_limit(scope: str, per_minute: Callable[[], int]) -> Callable[..., None]
         if not settings.rate_limit_enabled:
             return
         limit = per_minute()
-        auth = request.headers.get("authorization", "")
-        # Token prefix is enough to distinguish callers without decoding here.
-        identity = f"tok:{auth[-24:]}" if auth else f"ip:{client_ip(request)}"
+        identity = _identity(scope, request)
         now = _now()
         window = int(now // 60)
         key = f"rl:{scope}:{identity}:{window}"

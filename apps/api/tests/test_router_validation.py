@@ -49,6 +49,8 @@ def test_valid_router_is_saved_with_handles(client: TestClient) -> None:
     [
         (_graph([{"id": "b", "condition": {"field": "x", "op": "regex", "value": "."}}], handle="b"), "unknown op"),
         (_graph(OK, handle="nope"), "unknown branch"),
+        # Audit A-TL-3: a handle-less edge from a branched router never ran.
+        (_graph(OK, handle=None), "without a branch"),
         (_graph(OK, default="missing"), "default"),
         (_graph([*OK, *OK]), "unique"),
         (_graph(OK, mode="random"), "mode"),

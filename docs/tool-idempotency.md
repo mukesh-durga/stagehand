@@ -130,5 +130,15 @@ API: `apps/api/tests/test_reconciliation.py` (5 tests).
   third-party API is called.
 - **`call_index` is always 0.** Each tool node makes one call today. Agents that
   call tools in a loop (Phase 6) assign increasing call indices.
-- **Operator identity.** `resolved_by` is `"operator"` until Phase 7 adds
-  per-user ownership.
+- **Operator identity.** `resolved_by` is the resolving user's email.
+- **Replay repeats side effects.** A replay is a new run with a new `run_id`,
+  so its idempotency keys differ and side-effecting tools execute again (a
+  second ticket, a second notification). Replay is a re-execution, not a
+  re-read. (Audit A-TL-2.)
+- **Resolve only while paused.** Receipts can be resolved only while the run
+  is `needs_reconciliation`, never while a worker may still have an attempt in
+  flight (audit A-TL-5).
+- **Effect recorded before output validation.** If an external call returns
+  but its response fails the output schema, the receipt is still `succeeded`
+  (the effect happened) and the node fails; recovery never re-sends it
+  (audit A-TL-1).

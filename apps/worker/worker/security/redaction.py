@@ -18,8 +18,11 @@ from typing import Any
 
 MASK = "[REDACTED]"
 
+# "token" but not token *counts* (input_tokens, max_tokens) or "tokenizer":
+# audit A-SEC-8 found budget snapshots losing their token figures.
 _SENSITIVE_KEY = re.compile(
-    r"(pass(word)?|secret|token|api[_-]?key|authorization|credential|private[_-]?key)", re.I
+    r"(pass(word)?|secret|token(?!s|izer)|api[_-]?key|authorization|credential|private[_-]?key)",
+    re.I,
 )
 _PATTERNS = [
     re.compile(r"\bsk-(?:ant-|proj-)?[A-Za-z0-9_\-]{20,}"),  # OpenAI / Anthropic style

@@ -12,8 +12,10 @@ from app.db.redis import get_redis
 from app.schemas.run import WorkflowRunResponse
 from app.schemas.tools import ResolveReceiptRequest, ToolCatalogEntry, ToolReceiptResponse
 from app.services import reconciliation_service as svc
+from app.api.routes.runs import _queue_full
 from app.services.exceptions import (
     InvalidRunStateError,
+    QueueFullError,
     ReceiptNotFoundError,
     ReceiptNotReconcilableError,
     RunNotFoundError,
@@ -64,6 +66,8 @@ def resolve_receipt(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Receipt does not require reconciliation (state: {exc})",
         )
+    except InvalidRunStateError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
 
 
 @router.post("/runs/{run_id}/resume", response_model=WorkflowRunResponse)
@@ -80,3 +84,6 @@ def resume_run(
         raise _404()
     except InvalidRunStateError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    except QueueFullError as exc:
+        db.rollback()
+        raise _queue_full(exc)

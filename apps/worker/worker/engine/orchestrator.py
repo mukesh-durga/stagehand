@@ -552,7 +552,7 @@ def execute_run_under_lease(
             )
         except LeaseLostError:
             return RunOutcome(run, "lease_lost")
-        emitter.emit_run_failed(f"cancelled: {exc}", latency_ms)
+        emitter.emit_run_cancelled(f"cancelled: {exc}", latency_ms)
         logger.info("run %s cancelled", run.id)
     except ReconciliationRequiredError as exc:
         # Pause, don't fail: a human resolves the receipt, then resumes the run.

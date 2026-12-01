@@ -31,7 +31,7 @@ from worker.engine.trace import TraceEvent
 
 logger = logging.getLogger(__name__)
 
-TERMINAL_EVENTS = {"run_completed", "run_failed", "run_needs_reconciliation"}
+TERMINAL_EVENTS = {"run_completed", "run_failed", "run_cancelled", "run_needs_reconciliation"}
 
 
 class TraceSink(Protocol):

@@ -197,6 +197,8 @@ def _external(
 
     action, payload = store.run_fenced(lease, claim)
     if action == "reuse":
+        # A recorded result may predate output validation (see Phase B below).
+        tool.validate_output(payload.result)
         return payload
     if action == "blocked":
         rid, reason = payload
@@ -214,7 +216,7 @@ def _external(
 
     # Phase B: perform the external call outside any DB transaction.
     try:
-        result = tool.validate_output(tool.execute_effect(tool_input, ctx))
+        raw = tool.execute_effect(tool_input, ctx)
     except (ToolTransientError, ToolExecutionError) as exc:
         # Definitely no effect: record and let the retry policy decide.
         _settle(store, lease, ctx.idempotency_key, "failed", error=str(exc))
@@ -231,7 +233,12 @@ def _external(
             tool_name=tool.name,
         ) from exc
 
-    _settle(store, lease, ctx.idempotency_key, "succeeded", result=result)
+    # The call returned, so the effect happened. Record that BEFORE validating
+    # the response: a malformed response used to be recorded as "failed" (= no
+    # effect), which made the effect safe to re-send on recovery (audit A-TL-1).
+    stored = raw if isinstance(raw, dict) else {"_unvalidated": str(raw)[:2000]}
+    _settle(store, lease, ctx.idempotency_key, "succeeded", result=stored)
+    result = tool.validate_output(raw)  # may raise: the node fails, the effect is not repeated
     return GuardResult(result, reused=False, receipt_id=rid)
 
 

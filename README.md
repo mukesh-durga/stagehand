@@ -42,9 +42,12 @@ production or customer data; full methodology and caveats are in
   - the pre-upgrade worker completed 117/120, leaving one run stuck per kill.
 - **Branch parallelism:** **3.3× throughput** for 4 independent branches
   (mock latency).
-- **Adaptive routing on real local models** (qwen2.5 0.5B vs 3B, 80 held-out
-  tasks): UCB1 kept **96.3% of the 3B model's quality at 20.5% lower mean
-  latency**. A rule table fixed in advance did worse: 0.731 vs 0.753 quality.
+- **Adaptive routing on real local models** (qwen2.5 0.5B vs 3B, 82 held-out
+  tasks, offline replay of logged outputs): a UCB1-trained policy, frozen to
+  greedy for the held-out set, kept **96.3% of the 3B model's quality at 20.5%
+  lower mean latency**. A rule table did worse: 0.731 vs 0.753 quality. This
+  is not the production policy (which keeps exploring); see the
+  [audit](docs/audit/IMPLEMENTATION_AUDIT.md) and the Phase 18 online results.
 - **Admission control:** 80 concurrent requests at capacity 20 → **20
   admitted, 60 × 429, 0 over-admitted**.
 - **The cost of durability:** **9.5% (1 worker) to 14% (4 workers) lower

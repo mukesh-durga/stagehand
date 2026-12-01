@@ -48,3 +48,14 @@ def test_secrets_are_scrubbed_before_reaching_the_provider():
     )
     assert SECRET not in seen["messages"][0]["content"]
     assert MASK in seen["messages"][0]["content"]
+
+
+def test_token_counts_are_not_redacted() -> None:
+    """Audit A-SEC-8: budget snapshots lost their token figures to the "token" key rule."""
+    from worker.security.redaction import MASK, redact
+
+    out = redact({"consumed_tokens": 5, "limit_tokens": 100, "max_tokens": 64, "tokenizer": "bpe",
+                  "access_token": "abc", "refresh_token": "def", "api_token": "x", "token": "y"})
+    assert out["consumed_tokens"] == 5 and out["limit_tokens"] == 100 and out["max_tokens"] == 64
+    assert out["tokenizer"] == "bpe"
+    assert out["access_token"] == out["refresh_token"] == out["api_token"] == out["token"] == MASK

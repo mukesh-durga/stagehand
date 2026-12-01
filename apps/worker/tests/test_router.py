@@ -55,6 +55,11 @@ def _triage(mode: str = "first_match", default: str | None = "other") -> dict[st
         _e("route", "t1", "technical"), _e("t1", "join"),
         _e("route", "o1", "other"), _e("o1", "join"),
     ]
+    if not default:
+        # Without the "other" branch its edge would name an undeclared branch,
+        # which save-time and run-time validation both reject.
+        nodes = [n for n in nodes if n["id"] != "o1"]
+        edges = [e for e in edges if "o1" not in (e["source"], e["target"])]
     return {"nodes": nodes, "edges": edges}
 
 

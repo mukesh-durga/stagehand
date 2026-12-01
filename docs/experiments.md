@@ -221,7 +221,19 @@ The two models are genuinely different:
 - It **matches or beats** the 3B model on extraction, JSON generation and
   summarization, at about a third of the latency.
 
-### Routing policies (held-out tasks, n = 80, policies trained on 122 explore tasks; mean of 30 task orderings)
+### Routing policies (held-out tasks, n = 82, policies trained on 120 explore tasks; mean of 30 task orderings)
+
+> **Audit corrections (Phase 14, [IMPLEMENTATION_AUDIT.md](audit/IMPLEMENTATION_AUDIT.md)).**
+> (1) The split is 82 held-out / 120 explore (earlier text said 80/122; the
+> results file always said 82). (2) On held-out tasks the UCB1 row is a
+> **frozen greedy** policy (`exploit()`), not the production `select_model`,
+> which keeps its exploration bonus and keeps learning. (3) "±" values are the
+> standard deviation across 30 task *orderings*, not confidence intervals; each
+> task was run once per model at temperature 0 on one machine, so model and
+> latency noise are not sampled. (4) The "rule table fixed before results" was
+> committed together with the results and cannot be independently verified.
+> Phase 18 adds online experiments with the production policy and task-level
+> bootstrap intervals.
 
 | Policy | Quality | Success (≥ 0.75) | Mean latency | Tokens | Strong share |
 |---|---|---|---|---|---|
@@ -240,7 +252,7 @@ The two models are genuinely different:
   756 ms). The p95 latency fell only slightly (2,719 vs 2,938 ms), because it
   is dominated by reasoning tasks, which correctly go to the strong model.
   Token use is about the same.
-- **Exploration cost.** On the 122 explore tasks, UCB1's cumulative reward
+- **Exploration cost.** On the 120 explore tasks, UCB1's cumulative reward
   regret against the oracle was 10.8 ± 1.8, with the strong model chosen 58%
   of the time.
 - **UCB1 vs the rule table.** UCB1 beat the rule table because the rules were

@@ -200,9 +200,15 @@ def test_user_cancellation_stops_the_run(db_session: Session, make_run, monkeypa
             )
 
     monkeypatch.setattr(orchestrator.RunStore, "node_finished", finished_then_cancel)
-    orchestrator.execute_run(db_session, run, {"max_cost_usd": 1.0, "max_concurrency": 1})
+    from worker.engine.trace_emitter import TraceEmitter
+
+    emitter = TraceEmitter.from_run(run)
+    orchestrator.execute_run(db_session, run, {"max_cost_usd": 1.0, "max_concurrency": 1}, emitter)
     assert run.status == "cancelled"
     assert run.termination_reason == "cancelled"
+    # Cancellation is reported as its own terminal event, not as run_failed.
+    terminal = [e.event_type for e in emitter.events if e.event_type.startswith("run_")]
+    assert terminal[-1] == "run_cancelled" and "run_failed" not in terminal
     assert tracker.calls == ["b0"]
 
 

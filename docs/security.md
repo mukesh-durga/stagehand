@@ -26,8 +26,10 @@ independently audited**, and nothing here claims enterprise-grade security.
   `scripts/claim_orphans.py --email <user>`. Nothing is deleted.
 - **Public routes:** `/health*`, `/auth/signup`, `/auth/signin`.
 - **Authenticated but not owner-scoped:** `/templates` (a shared catalog;
-  cloning creates a workflow owned by the caller), `/tools`, and `/ops/queue`
-  (aggregate counts only).
+  cloning creates a workflow owned by the caller), `/tools`, `/ops/queue`,
+  `/ops/workers` and the queue/worker sections of `/ops/overview` (global
+  counts, stream state and worker ids — audit A-SEC-6; restricted to platform
+  admins in Phase 20).
 
 **Regression tests** in `apps/api/tests/test_security.py` cover:
 
@@ -56,14 +58,14 @@ independently audited**, and nothing here claims enterprise-grade security.
 
 | Control | Setting | Behavior |
 |---|---|---|
-| Auth rate limit | `AUTH_RATE_LIMIT_PER_MINUTE` 10 | per client IP; 429 + `Retry-After` |
+| Auth rate limit | `AUTH_RATE_LIMIT_PER_MINUTE` 10 | per client IP (before Phase 14 any `Authorization` header — even a random one — switched to a per-header bucket, so the limit was bypassable; audit A-SEC-1); 429 + `Retry-After` |
 | Run / replay rate limit | `RUN_RATE_LIMIT_PER_MINUTE` 60 | per token |
 | Eval rate limit (judge calls are expensive) | `EVAL_RATE_LIMIT_PER_MINUTE` 30 | per token |
 | Queue admission | `MAX_INFLIGHT_RUNS`, `..._PER_WORKFLOW`, `..._PER_USER` 100 | atomic; 429 with scope |
-| Body size | `MAX_REQUEST_BYTES` 1 MB | 413, also for streamed bodies |
+| Body size | `MAX_REQUEST_BYTES` 1 MB | 413 when `Content-Length` is over the limit; chunked bodies are cut off at the limit but answered 400 (audit A-SEC-4) |
 | Graph size | ≤ 100 nodes, ≤ 400 edges; acyclic; known tools only | 422 / 400 |
 | Run input | ≤ 64 KB JSON | 422 |
-| Errors | — | unhandled → `500 {"detail": "Internal server error", "request_id"}`; details only in server logs |
+| Errors | — | unhandled → `500 {"detail": "Internal server error", "request_id"}`; details only in server logs (the public `/health/*` checks also stopped returning driver errors in Phase 14, audit A-SEC-5) |
 | Correlation | `X-Request-ID` | echoed (or generated) on every response, including 500s |
 | CORS | `FRONTEND_URL`, `BACKEND_CORS_ORIGINS` | explicit origins, methods and headers |
 

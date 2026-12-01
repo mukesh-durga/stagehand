@@ -1,0 +1,87 @@
+# Enhancement Program II — Progress Tracker
+
+Persistent tracker for Phases 14–26 (approved 2026-12-01). After any context
+compaction, resume from **Next task**. Program I tracker: [PROGRESS.md](PROGRESS.md).
+
+Branch: `enhancement-ii`, created from `runtime-hardening` @ 7c02f14 (14 commits
+ahead of `main`, clean tree verified). Do not push or merge.
+
+## Ground rules
+
+- No paid services, no commercial API keys, no public deploy. Local Ollama only.
+- No fabricated results; don't weaken tests; regressions reported like gains.
+- One scoped commit per phase; proceed without approval between phases.
+- Stop only for destructive ops, credentials, paid resources, irreversible actions.
+- **Host safety (after the Program I Colima incident):** never restart Colima,
+  Docker, shared databases or non-Stagehand containers. No `docker pause` / stop
+  of anything not listed below. Interruption tests use Stagehand-only resources
+  or in-process fault injection, and are opt-in.
+
+## Resource inventory (2026-12-01, before Phase 14)
+
+Stagehand-owned (may be used / restarted by Stagehand tests if necessary):
+
+| Kind | Name | Host port |
+|---|---|---|
+| container | `stagehand-postgres` | 5435 |
+| container | `stagehand-redis` | 6379 |
+| container | `stagehand-clickhouse` | 8123, 9000 |
+| volumes | `stagehand_pgdata`, `stagehand_redis-data`, `stagehand_clickhouse-data` | |
+| network | `stagehand_default` | |
+| process | `ollama serve` (session background task) | 11434 |
+
+NOT Stagehand — never touch: all `veylattice*` and `onboard*` containers,
+volumes and networks. `onboard-api-1` holds host port **8000**, so Stagehand
+API processes in benchmarks/E2E must use another port (default here: 8010+).
+
+Models present (no new downloads planned): qwen2.5:0.5b, qwen2.5:3b, llama3.2:3b.
+Disk free at start: 108 GiB.
+
+## Phase status
+
+| # | Phase | Status | Commit |
+|---|---|---|---|
+| 14 | Independent implementation audit | done (API 234, worker 236, web 7) | see git log |
+| 15 | Distributed correctness & advanced fault injection | pending | |
+| 16 | Dynamic agent execution & tool calling | pending | |
+| 17 | Cancellation-aware provider execution | pending | |
+| 18 | Live adaptive routing & nonstationary learning | pending | |
+| 19 | Evaluation framework expansion | pending | |
+| 20 | Auth, sessions, tenant isolation | pending | |
+| 21 | Durability overhead & DB performance | pending | |
+| 22 | Reliable event delivery & frontend UX | pending | |
+| 23 | Browser E2E tests | pending | |
+| 24 | Scalability & sustained reliability | pending | |
+| 25 | Integration boundaries (connectors) | pending | |
+| 26 | Release candidate validation | pending | |
+
+## Decisions (append as made)
+
+- E1. Claude Code auto-compaction override set to 50% via
+  `.claude/settings.local.json` (excluded through `.git/info/exclude`, not committed).
+
+- E2. Phase 14 audit: three independent cold reviewers (DX, tools/evals, security)
+  + own review of traces/WS. Findings in docs/audit/IMPLEMENTATION_AUDIT.md with
+  IDs (A-DX-*, A-TL-*, A-EV-*, A-SEC-*, A-API-*, A-TR-*) and owning phase.
+  Fixed now (each with a fail-before test): A-SEC-1 rate-limit bypass, A-API-1 WS
+  pins DB conn, A-API-2 WS never ends, A-SEC-5 health leak, A-SEC-7 resume
+  admission, A-SEC-8 over-redaction, A-TL-1 effect recorded as no-effect, A-TL-3
+  handle-less router edge, A-TL-5 resolve while running, A-TR-1 run_cancelled.
+  Rule: "reported" findings must be reproduced by a failing test before fixing.
+
+## Phase backlog from the audit
+
+- P15: A-DX-1..8, S-DX-1..3, A-TL-6, A-TR-2/3/5.
+- P17: A-TL-4, A-DX-4 (in-node cancellation), S-DX-2/3, Ollama server-side cancel.
+- P18: A-EV-1, -3, -5, -6, -7.
+- P19: A-EV-3 (judge), -4.
+- P20: A-SEC-3, -4, -6, -9, -10.
+- P21/26: S-SEC-1 (CI cache), S-SEC-2 (migration guide).
+- P22: A-TR-4.
+- P25: A-TL-7 (lookup race in connector contracts).
+
+## Next task
+
+Phase 15: reproduce A-DX-1 (mid-run DB error), A-DX-2 (budget snapshot race),
+A-DX-3 (duplicate dead-letters a live run) with failing tests, then fix; write
+docs/runtime-guarantees.md (invariants + boundaries); property/state-machine tests.

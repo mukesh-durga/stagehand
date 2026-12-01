@@ -86,3 +86,32 @@ def test_resume_requires_needs_reconciliation(client: TestClient, fake_redis: Fa
     run_id = client.post(f"/workflows/{wf['id']}/run", json={"input": {}}).json()["id"]
     assert client.post(f"/runs/{run_id}/resume").status_code == 409
     assert client.post(f"/runs/{uuid.uuid4()}/resume").status_code == 404
+
+
+def test_resume_is_subject_to_admission(client: TestClient, fake_redis: FakeRedis, db_session: Session, monkeypatch) -> None:
+    """Audit A-SEC-7: resuming re-enters the queue and must respect the caps."""
+    from app.config import Settings
+    from app.services import run_service
+
+    run_id, rid = _paused_run(client, db_session)
+    client.post(
+        f"/runs/{run_id}/tool-receipts/{rid}/resolve",
+        json={"outcome": "failed", "note": "provider log shows nothing"},
+    )
+    # Fill the global queue: one other run is active, capacity is 1.
+    _create_and_run = client.post(f"/workflows/{_create_workflow(client)['id']}/run", json={"input": {}})
+    assert _create_and_run.status_code == 201
+    monkeypatch.setattr(run_service, "get_settings", lambda: Settings(max_inflight_runs=1))
+    resp = client.post(f"/runs/{run_id}/resume")
+    assert resp.status_code == 429
+    assert resp.json()["detail"]["error"] == "queue_full"
+    assert db_session.get(WorkflowRun, uuid.UUID(run_id)).status == "needs_reconciliation"
+
+
+def test_resolve_requires_paused_run(client: TestClient, fake_redis: FakeRedis, db_session: Session) -> None:
+    """Audit A-TL-5: while a worker owns the run an attempt may be in flight."""
+    run_id, rid = _paused_run(client, db_session)
+    db_session.get(WorkflowRun, uuid.UUID(run_id)).status = "running"
+    db_session.commit()
+    resp = client.post(f"/runs/{run_id}/tool-receipts/{rid}/resolve", json={"outcome": "failed"})
+    assert resp.status_code == 409 and "paused" in resp.json()["detail"]

@@ -13,6 +13,9 @@ EVENT_TYPES = {
     "node_failed",
     "run_completed",
     "run_failed",
+    # Enhancement II (audit A-TR-1): cancellation is its own terminal event,
+    # not a run_failed whose message happens to start with "cancelled".
+    "run_cancelled",
     # Milestone 9: model and tool calls.
     "model_called",
     "model_completed",

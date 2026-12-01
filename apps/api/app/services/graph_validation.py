@@ -114,7 +114,15 @@ def _check_routers(nodes: list, edges: list) -> None:
             except ConditionError as exc:
                 raise GraphValidationError(f"Router '{n.id}' branch '{b.get('id')}': {exc}") from exc
         for e in edges:
-            if e.source == n.id and e.sourceHandle is not None and e.sourceHandle not in ids:
+            if e.source != n.id:
+                continue
+            if e.sourceHandle is None:
+                # Audit A-TL-3: a handle-less edge from a branched router was
+                # accepted but its target was always skipped at run time.
+                raise GraphValidationError(
+                    f"Edge '{e.id}' leaves router '{n.id}' without a branch; connect it to a branch handle."
+                )
+            if e.sourceHandle not in ids:
                 raise GraphValidationError(
                     f"Edge '{e.id}' leaves router '{n.id}' from unknown branch '{e.sourceHandle}'."
                 )

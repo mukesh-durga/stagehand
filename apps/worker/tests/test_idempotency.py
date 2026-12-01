@@ -336,3 +336,29 @@ def test_invalid_tool_input_creates_no_receipt(r, stream, settings, created):
     assert _run(run_id).status == "failed"
     assert _receipts(run_id) == {}
     assert _count(MockTicket, run_id) == 0
+
+
+def test_effect_with_invalid_response_is_never_resent(created, monkeypatch):
+    """Audit A-TL-1: the external call returned (effect happened) but its response
+    failed the output schema. That used to be recorded as state=failed ("definitely
+    no effect"), so recovery re-sent the notification."""
+    from worker.tools.base import ToolExecutionError
+
+    run_id = _make_run(created)
+    tool = get_tool("mock_send_notification")
+    original = type(tool).execute_effect
+
+    def malformed(self, tool_input, ctx):
+        original(self, tool_input, ctx)  # the notification IS sent
+        return {"unexpected": "shape"}
+
+    monkeypatch.setattr(type(tool), "execute_effect", malformed)
+    args = {"recipient": "a@b.co", "message": "hi", "simulate": "none"}
+    with SessionLocal() as db:
+        store = RunStore(db)
+        lease = store.acquire(run_id, "A", 30)
+        for _ in range(2):  # first attempt, then a retry / recovery of the same invocation
+            with pytest.raises(ToolExecutionError, match="invalid output"):
+                invoke_side_effect(tool, args, store=store, lease=lease, run_id=str(run_id), node_id="n")
+    assert _count(MockNotification, run_id) == 1
+    assert _receipts(run_id)["n"].state == "succeeded"

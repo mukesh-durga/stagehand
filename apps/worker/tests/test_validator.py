@@ -93,3 +93,25 @@ def test_rejects_cycle():
                 ],
             )
         )
+
+
+def test_branched_router_edge_without_handle_is_rejected() -> None:
+    """Audit A-TL-3: such an edge's target was silently skipped on every run."""
+    import pytest
+
+    from worker.engine.errors import GraphValidationError
+    from worker.engine.workflow_validator import validate_graph
+
+    branches = [{"id": "a", "condition": {"field": "x", "op": "eq", "value": 1}}]
+    graph = {
+        "nodes": [
+            {"id": "in", "type": "input", "config": {}},
+            {"id": "r", "type": "router", "config": {"branches": branches}},
+            {"id": "out", "type": "output", "config": {}},
+        ],
+        "edges": [{"id": "1", "source": "in", "target": "r"}, {"id": "2", "source": "r", "target": "out"}],
+    }
+    with pytest.raises(GraphValidationError, match="without a declared branch"):
+        validate_graph(graph)
+    graph["edges"][1]["sourceHandle"] = "a"
+    validate_graph(graph)

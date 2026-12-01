@@ -135,3 +135,51 @@ def test_ws_reconnect_resumes_after_offset(client: TestClient, db_session) -> No
         assert hello["type"] == "connected" and hello["after"] == 2
         assert ws.receive_json()["event_type"] == "node_completed"
         assert ws.receive_json()["event_type"] == "run_completed"
+
+
+class _RecordingRedis(FakeAsyncRedis):
+    """Records whether the request's DB session holds a transaction while streaming."""
+
+    def __init__(self, items: list[str], db_session):
+        super().__init__(items)
+        self.db_session = db_session
+        self.in_tx: list[bool] = []
+
+    async def llen(self, key: str) -> int:
+        self.in_tx.append(self.db_session.in_transaction())
+        return await super().llen(key)
+
+
+def test_ws_does_not_hold_db_transaction_while_streaming(client: TestClient, db_session) -> None:
+    """Audit A-API-1: an open socket must not pin a pooled DB connection.
+
+    Before the fix the authorization query left the session idle-in-transaction
+    for the socket's lifetime; pool_size + max_overflow open sockets starved
+    every REST request.
+    """
+    run = _make_run(db_session)
+    fake = _RecordingRedis([_event(run.id, "run_started"), _event(run.id, "run_completed")], db_session)
+    app.dependency_overrides[get_async_redis] = lambda: fake
+    with client.websocket_connect(f"/ws/runs/{run.id}", subprotocols=_bearer(client)) as ws:
+        assert ws.receive_json()["type"] == "connected"
+        assert ws.receive_json()["event_type"] == "run_started"
+        assert ws.receive_json()["event_type"] == "run_completed"
+    assert fake.in_tx and not any(fake.in_tx)
+
+
+def test_ws_ends_for_finished_run_without_live_events(client: TestClient, db_session, monkeypatch) -> None:
+    """Audit A-API-2: expired/missing live list for a finished run used to poll forever."""
+    from app.api.routes import ws as ws_route
+
+    monkeypatch.setattr(ws_route, "_POLL_INTERVAL_SECONDS", 0.01)
+    monkeypatch.setattr(ws_route, "_STATUS_CHECK_EVERY", 1)
+    run = _make_run(db_session)
+    run.status = "completed"
+    db_session.flush()
+    _use_redis([])
+    with client.websocket_connect(f"/ws/runs/{run.id}", subprotocols=_bearer(client)) as ws:
+        assert ws.receive_json()["type"] == "connected"
+        end = ws.receive_json()
+        assert end["type"] == "end" and end["status"] == "completed"
+        with pytest.raises(WebSocketDisconnect):
+            ws.receive_json()

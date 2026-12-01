@@ -23,6 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models.run import WorkflowRun
+from app.db.models.workflow import Workflow
 from app.db.models.tool_receipt import ToolReceipt
 from app.schemas.run import WorkflowRunResponse
 from app.schemas.tools import ResolveReceiptRequest, ToolCatalogEntry, ToolReceiptResponse
@@ -98,7 +99,12 @@ def resolve_receipt(
     req: ResolveReceiptRequest,
     resolved_by: str = "operator",
 ) -> ToolReceiptResponse:
-    _get_run(db, run_id)
+    run = _get_run(db, run_id)
+    # Audit A-TL-5: only a paused run's receipts may be resolved. While a worker
+    # still owns the run, an attempt may be in flight; "it did not happen" could
+    # then be false and the resume would duplicate the effect.
+    if run.status != "needs_reconciliation":
+        raise InvalidRunStateError(f"run is {run.status}; receipts can be resolved only while it is paused")
     rec = db.scalar(
         select(ToolReceipt)
         .where(ToolReceipt.id == receipt_id, ToolReceipt.run_id == run_id)
@@ -143,6 +149,10 @@ def resume_run(
     )
     if pending is not None:
         raise InvalidRunStateError("resolve all receipts requiring reconciliation first")
+    # Audit A-SEC-7: a resume re-enters the queue, so it passes the same
+    # admission control as a new run (global / workflow / user caps).
+    owner = db.scalar(select(Workflow.owner_id).where(Workflow.id == run.workflow_id))
+    run_service._admit(db, run.workflow_id, owner)
     run.status = "queued"
     run.termination_reason = None
     run.error_message = None

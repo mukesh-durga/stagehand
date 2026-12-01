@@ -31,7 +31,7 @@ export interface TraceConnection {
   close: () => void;
 }
 
-const TERMINAL = new Set(["run_completed", "run_failed", "run_needs_reconciliation"]);
+const TERMINAL = new Set(["run_completed", "run_failed", "run_cancelled", "run_needs_reconciliation"]);
 const MAX_RECONNECTS = 6;
 
 /**

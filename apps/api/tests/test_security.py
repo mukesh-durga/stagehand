@@ -282,3 +282,59 @@ def test_graph_rejects_unknown_tools_and_cycles(client: TestClient) -> None:
            {"id": "3", "source": "b", "target": "a"}, {"id": "4", "source": "b", "target": "out"}]
     r = client.post("/workflows", json={"name": "x", "graph": {"nodes": [*base, a, b], "edges": cyc}})
     assert r.status_code == 400 and "cycle" in r.json()["detail"]
+
+
+def test_auth_rate_limit_ignores_unverified_authorization_header(anon_client: TestClient, monkeypatch) -> None:
+    """Audit A-SEC-1: a random Authorization header used to open a fresh bucket per
+    request, allowing unlimited sign-in attempts. Auth endpoints now count per IP."""
+    import secrets
+
+    monkeypatch.setattr(
+        hardening, "get_settings", lambda: Settings(rate_limit_enabled=True, auth_rate_limit_per_minute=3)
+    )
+    monkeypatch.setattr(hardening, "_now", lambda: 1_800_000_000.0)
+    shared = CountingRedis()
+    app.dependency_overrides[get_redis] = lambda: shared
+    try:
+        codes = [
+            anon_client.post(
+                "/auth/signin",
+                json={"email": "a@b.co", "password": "x"},
+                headers={"Authorization": f"Bearer {secrets.token_hex(16)}"},
+            ).status_code
+            for _ in range(5)
+        ]
+        assert codes == [401, 401, 401, 429, 429]
+    finally:
+        app.dependency_overrides.pop(get_redis, None)
+
+
+def test_rate_limit_identity_uses_verified_subject() -> None:
+    """Non-auth scopes count per verified user; forged tokens fall back to the IP."""
+    from starlette.requests import Request
+
+    from app.core.security import create_access_token
+
+    def req(auth: str | None) -> Request:
+        headers = [(b"authorization", auth.encode())] if auth else []
+        return Request({"type": "http", "headers": headers, "client": ("10.0.0.9", 1234)})
+
+    good = create_access_token(subject="user-123", email="u@example.com")
+    assert hardening._identity("runs", req(f"Bearer {good}")) == "user:user-123"
+    assert hardening._identity("runs", req("Bearer forged.token.value")) == "ip:10.0.0.9"
+    assert hardening._identity("runs", req(None)) == "ip:10.0.0.9"
+    assert hardening._identity("auth", req(f"Bearer {good}")) == "ip:10.0.0.9"
+
+
+def test_public_health_checks_do_not_leak_driver_errors(anon_client: TestClient, monkeypatch) -> None:
+    """Audit A-SEC-5: /health/* is public; connection errors name hosts and users."""
+    from app.api.routes import health
+
+    class Broken:
+        def ping(self):
+            raise ConnectionError("Error connecting to secret-host.internal:6379 as admin")
+
+    monkeypatch.setattr(health, "get_redis", lambda: Broken())
+    body = anon_client.get("/health/redis").json()
+    assert body == {"status": "error", "redis": "unavailable"}
+    assert "secret-host" not in str(body)

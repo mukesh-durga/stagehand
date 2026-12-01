@@ -157,7 +157,12 @@ export function BuilderPage() {
         setRunStatus("needs reconciliation");
         markUnstarted();
       }
+      if (t === "run_cancelled") {
+        setRunStatus("cancelled");
+        markUnstarted();
+      }
       if (t === "run_failed") {
+        // Older runs recorded cancellation as run_failed("cancelled: ...").
         setRunStatus(event.error_message.startsWith("cancelled") ? "cancelled" : "failed");
         markUnstarted();
       }

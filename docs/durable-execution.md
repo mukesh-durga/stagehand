@@ -92,8 +92,11 @@ closed as `interrupted`, and the step runs again.
 
 ### Budget across crashes
 
-Each budget reservation or settlement is written to `workflow_runs.budget_json`
-(fenced) before the provider call starts. A recovering worker rebuilds the
+Each budget reservation is written to `workflow_runs.budget_json` (fenced)
+before the provider call starts; settlements are not written separately but
+ride on the next checkpoint write. (Audit A-DX-2 found that a checkpoint
+write carrying an older snapshot could overwrite a newer reservation under
+parallel branches; fixed in Phase 15.) A recovering worker rebuilds the
 ledger from `consumed + reserved`, so spend that was in flight when the
 previous owner died is charged conservatively.
 

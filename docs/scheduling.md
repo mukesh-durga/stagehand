@@ -26,8 +26,9 @@
     the scheduler thread; node threads only execute;
   - any database access from a node thread (UCB statistics, side-effect
     receipts, budget persistence) goes through `context.db_call` or
-    `RunStore.run_fenced`, which hold the run store's lock, so the SQLAlchemy
-    session is never used concurrently;
+    `RunStore.run_fenced`, which hold the run store's lock (audit S1: the
+    final `session_scope` commit/close does not take that lock, and a node
+    thread abandoned at the deadline can still be running then — see Phase 15);
   - the trace emitter serializes emission with a lock and stamps a per-run
     `seq` (in `metadata_json`), which records the true emission order across
     branches.
