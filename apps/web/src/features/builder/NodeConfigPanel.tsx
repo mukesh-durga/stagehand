@@ -171,24 +171,90 @@ export function NodeConfigPanel({ node, onChange, onDelete }: NodeConfigPanelPro
               onChange={(e) => onChange({ toolName: e.target.value })}
             >
               <option value="">— select —</option>
-              <option value="calculator">calculator</option>
-              <option value="mock_search">mock_search</option>
+              <option value="calculator">calculator (read-only)</option>
+              <option value="mock_search">mock_search (read-only)</option>
+              <option value="mock_create_ticket">mock_create_ticket (side effect, idempotent)</option>
+              <option value="mock_send_notification">
+                mock_send_notification (side effect, needs reconciliation)
+              </option>
             </Select>
           </Field>
-          <Field label="Expression (calculator)">
-            <Input
-              value={config.expression ?? ""}
-              onChange={(e) => onChange({ expression: e.target.value })}
-              placeholder="2 + 3 * 4"
-            />
-          </Field>
-          <Field label="Query (mock_search)">
-            <Input
-              value={config.query ?? ""}
-              onChange={(e) => onChange({ query: e.target.value })}
-              placeholder="compare langsmith and phoenix"
-            />
-          </Field>
+          {config.toolName === "calculator" && (
+            <Field label="Expression">
+              <Input
+                value={config.expression ?? ""}
+                onChange={(e) => onChange({ expression: e.target.value })}
+                placeholder="2 + 3 * 4"
+              />
+            </Field>
+          )}
+          {config.toolName === "mock_search" && (
+            <Field label="Query">
+              <Input
+                value={config.query ?? ""}
+                onChange={(e) => onChange({ query: e.target.value })}
+                placeholder="compare langsmith and phoenix"
+              />
+            </Field>
+          )}
+          {config.toolName === "mock_create_ticket" && (
+            <>
+              <Field label="Title ({{field}} references upstream output)">
+                <Input
+                  value={String(config.title ?? "")}
+                  onChange={(e) => onChange({ title: e.target.value })}
+                  placeholder="Incident: {{incident}}"
+                />
+              </Field>
+              <Field label="Severity">
+                <Select
+                  value={String(config.severity ?? "medium")}
+                  onChange={(e) => onChange({ severity: e.target.value })}
+                >
+                  {["low", "medium", "high", "critical"].map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Description">
+                <Input
+                  value={String(config.description ?? "")}
+                  onChange={(e) => onChange({ description: e.target.value })}
+                  placeholder="{{text}}"
+                />
+              </Field>
+            </>
+          )}
+          {config.toolName === "mock_send_notification" && (
+            <>
+              <Field label="Recipient">
+                <Input
+                  value={String(config.recipient ?? "")}
+                  onChange={(e) => onChange({ recipient: e.target.value })}
+                  placeholder="oncall@example.com"
+                />
+              </Field>
+              <Field label="Message">
+                <Input
+                  value={String(config.message ?? "")}
+                  onChange={(e) => onChange({ message: e.target.value })}
+                  placeholder="Ticket {{result.ticket_id}} opened"
+                />
+              </Field>
+              <Field label="Simulate (demo)">
+                <Select
+                  value={String(config.simulate ?? "none")}
+                  onChange={(e) => onChange({ simulate: e.target.value })}
+                >
+                  <option value="none">none</option>
+                  <option value="lost_response">lost response (outcome unknown)</option>
+                  <option value="transient_failure">transient failure (nothing sent)</option>
+                </Select>
+              </Field>
+            </>
+          )}
           <Field label="Timeout (ms)">
             <Input
               type="number"

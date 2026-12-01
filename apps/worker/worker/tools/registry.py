@@ -1,8 +1,9 @@
-"""Tool registry and lookup."""
+"""Tool registry and lookup. Only registered tools can run; no shell/network tools."""
 
 from worker.tools.base import Tool
 from worker.tools.calculator import CalculatorTool
 from worker.tools.mock_search import MockSearchTool
+from worker.tools.side_effects import MockCreateTicketTool, MockSendNotificationTool
 
 
 class ToolNotFoundError(Exception):
@@ -10,7 +11,13 @@ class ToolNotFoundError(Exception):
 
 
 _TOOLS: dict[str, Tool] = {
-    tool.name: tool for tool in (CalculatorTool(), MockSearchTool())
+    tool.name: tool
+    for tool in (
+        CalculatorTool(),
+        MockSearchTool(),
+        MockCreateTicketTool(),
+        MockSendNotificationTool(),
+    )
 }
 
 
@@ -23,3 +30,7 @@ def get_tool(name: str) -> Tool:
 
 def list_tools() -> list[str]:
     return list(_TOOLS)
+
+
+def describe_tools() -> list[dict]:
+    return [t.describe() for t in _TOOLS.values()]

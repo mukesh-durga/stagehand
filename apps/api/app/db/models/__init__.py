@@ -4,6 +4,7 @@ from app.db.models.eval import EvalResult
 from app.db.models.routing import ModelRoutingStats
 from app.db.models.run import NodeExecution, WorkflowRun
 from app.db.models.template import Template
+from app.db.models.tool_receipt import ToolReceipt
 from app.db.models.trace import TraceEventPg
 from app.db.models.usage import BillingCustomer, UsageEvent
 from app.db.models.user import User
@@ -17,6 +18,7 @@ __all__ = [
     "EvalResult",
     "ModelRoutingStats",
     "Template",
+    "ToolReceipt",
     "TraceEventPg",
     "UsageEvent",
     "BillingCustomer",

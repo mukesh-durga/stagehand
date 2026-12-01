@@ -11,13 +11,15 @@ import {
   getRun,
   getRunNodes,
   getRunReplays,
+  getRunToolReceipts,
   getRunTrace,
   replayRun,
 } from "@/lib/api";
-import type { NodeExecution, TraceEvent, WorkflowRun } from "@/types";
+import type { NodeExecution, ToolReceipt, TraceEvent, WorkflowRun } from "@/types";
 
 import { BudgetPanel } from "./BudgetPanel";
 import { CheckpointsPanel } from "./CheckpointsPanel";
+import { ReceiptsPanel } from "./ReceiptsPanel";
 import { EvalSection } from "./EvalSection";
 import { RunStatusBadge } from "./RunStatusBadge";
 import { TraceEventDetail } from "./TraceEventDetail";
@@ -25,7 +27,13 @@ import { TraceEventDetail } from "./TraceEventDetail";
 function eventBadgeVariant(eventType: string) {
   if (eventType.endsWith("_failed") || eventType.endsWith("_exceeded"))
     return "destructive" as const;
-  if (eventType === "budget_warning" || eventType === "checkpoint_reused")
+  if (eventType === "run_needs_reconciliation" || eventType === "tool_reconciliation_required")
+    return "destructive" as const;
+  if (
+    eventType === "budget_warning" ||
+    eventType === "checkpoint_reused" ||
+    eventType === "tool_receipt_reused"
+  )
     return "muted" as const;
   if (eventType.endsWith("_completed")) return "success" as const;
   if (eventType === "retry_scheduled" || eventType === "fallback_used")
@@ -62,6 +70,7 @@ export function RunDetailPage() {
   const [events, setEvents] = useState<TraceEvent[]>([]);
   const [replays, setReplays] = useState<WorkflowRun[]>([]);
   const [nodes, setNodes] = useState<NodeExecution[]>([]);
+  const [receipts, setReceipts] = useState<ToolReceipt[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -80,6 +89,7 @@ export function RunDetailPage() {
         getRunReplays(runId),
         getRunNodes(runId).catch(() => [] as NodeExecution[]),
       ]);
+      setReceipts(await getRunToolReceipts(runId).catch(() => [] as ToolReceipt[]));
       setRun(runData);
       setEvents(traceData);
       setReplays(replayData);
@@ -217,6 +227,8 @@ export function RunDetailPage() {
       </div>
 
       <BudgetPanel run={run} />
+
+      <ReceiptsPanel run={run} receipts={receipts} onChanged={() => void load()} />
 
       <CheckpointsPanel run={run} nodes={nodes} />
 

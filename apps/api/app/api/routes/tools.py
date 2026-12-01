@@ -1,0 +1,74 @@
+"""Tool catalog, tool receipts, and reconciliation endpoints."""
+
+import uuid
+
+import redis
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.db.postgres import get_db
+from app.db.redis import get_redis
+from app.schemas.run import WorkflowRunResponse
+from app.schemas.tools import ResolveReceiptRequest, ToolCatalogEntry, ToolReceiptResponse
+from app.services import reconciliation_service as svc
+from app.services.exceptions import (
+    InvalidRunStateError,
+    ReceiptNotFoundError,
+    ReceiptNotReconcilableError,
+    RunNotFoundError,
+)
+
+router = APIRouter(tags=["tools"])
+
+
+def _404() -> HTTPException:
+    return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found")
+
+
+@router.get("/tools", response_model=list[ToolCatalogEntry])
+def list_tools() -> list[ToolCatalogEntry]:
+    return svc.list_tools()
+
+
+@router.get("/runs/{run_id}/tool-receipts", response_model=list[ToolReceiptResponse])
+def list_receipts(run_id: uuid.UUID, db: Session = Depends(get_db)) -> list[ToolReceiptResponse]:
+    try:
+        return svc.list_receipts(db, run_id)
+    except RunNotFoundError:
+        raise _404()
+
+
+@router.post(
+    "/runs/{run_id}/tool-receipts/{receipt_id}/resolve", response_model=ToolReceiptResponse
+)
+def resolve_receipt(
+    run_id: uuid.UUID,
+    receipt_id: uuid.UUID,
+    payload: ResolveReceiptRequest,
+    db: Session = Depends(get_db),
+) -> ToolReceiptResponse:
+    try:
+        return svc.resolve_receipt(db, run_id, receipt_id, payload)
+    except RunNotFoundError:
+        raise _404()
+    except ReceiptNotFoundError:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Receipt not found")
+    except ReceiptNotReconcilableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Receipt does not require reconciliation (state: {exc})",
+        )
+
+
+@router.post("/runs/{run_id}/resume", response_model=WorkflowRunResponse)
+def resume_run(
+    run_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    redis_client: redis.Redis = Depends(get_redis),
+) -> WorkflowRunResponse:
+    try:
+        return svc.resume_run(db, redis_client, run_id)
+    except RunNotFoundError:
+        raise _404()
+    except InvalidRunStateError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))

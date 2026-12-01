@@ -2,12 +2,26 @@
 
 from typing import Any
 
-from worker.tools.base import Tool
+from pydantic import BaseModel, Field
+
+from worker.tools.base import LenientModel, Tool
+
+
+class MockSearchInput(LenientModel):
+    query: str = Field(default="", max_length=500)
+
+
+class MockSearchOutput(BaseModel):
+    query: str
+    results: list[dict[str, Any]]
 
 
 class MockSearchTool(Tool):
     name = "mock_search"
     description = "Return deterministic fake search results for a query."
+    input_model = MockSearchInput
+    output_model = MockSearchOutput
+    timeout_ms = 2000
     input_schema = {"query": "string"}
     output_schema = {"query": "string", "results": "list"}
 

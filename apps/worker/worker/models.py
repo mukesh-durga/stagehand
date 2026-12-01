@@ -225,3 +225,73 @@ class NodeExecution(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
+
+
+class ToolReceipt(Base):
+    """Durable record of a side-effecting tool invocation (migration 0013).
+
+    ``idempotency_key`` is derived from (run_id, node_id, logical invocation id)
+    and never from attempt numbers; attempts are appended to ``attempts_json``.
+    """
+
+    __tablename__ = "tool_receipts"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    idempotency_key: Mapped[str] = mapped_column(String(512), nullable=False, unique=True)
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("workflow_runs.id", ondelete="CASCADE"), nullable=False
+    )
+    node_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    invocation_id: Mapped[str] = mapped_column(String(512), nullable=False)
+    tool_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    input_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    input_json: Mapped[Any | None] = mapped_column(JSONB, nullable=True)
+    # started | succeeded | failed | unknown
+    state: Mapped[str] = mapped_column(String(32), nullable=False)
+    result_json: Mapped[Any | None] = mapped_column(JSONB, nullable=True)
+    external_receipt_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    attempts_json: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, default=list)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # not_required | required | resolved
+    reconciliation_state: Mapped[str] = mapped_column(String(32), nullable=False, default="not_required")
+    resolution: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    resolution_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    resolved_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    fencing_token: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class MockTicket(Base):
+    """Demo 'ticketing system' that honors idempotency keys (unique column)."""
+
+    __tablename__ = "mock_tickets"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    idempotency_key: Mapped[str] = mapped_column(String(512), nullable=False, unique=True)
+    run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    severity: Mapped[str] = mapped_column(String(16), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class MockNotification(Base):
+    """Demo 'notification service' WITHOUT idempotency support (no unique key)."""
+
+    __tablename__ = "mock_notifications"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    recipient: Mapped[str] = mapped_column(String(255), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

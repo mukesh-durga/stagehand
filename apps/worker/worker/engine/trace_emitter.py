@@ -348,3 +348,31 @@ class TraceEmitter:
             node_id=node_id,
             metadata={"checkpoint_attempts": attempt, "completed_by": worker_id},
         )
+
+    # --- tool safety events (runtime upgrade phase 3) ---
+
+    def emit_tool_receipt_reused(self, node_id: str, tool_name: str, *, receipt_id: str) -> TraceEvent:
+        return self.emit(
+            "tool_receipt_reused",
+            "success",
+            node_id=node_id,
+            tool_name=tool_name,
+            metadata={"receipt_id": receipt_id},
+        )
+
+    def emit_tool_reconciliation_required(
+        self, node_id: str, tool_name: str, *, receipt_id: str, reason: str
+    ) -> TraceEvent:
+        return self.emit(
+            "tool_reconciliation_required",
+            "failed",
+            node_id=node_id,
+            tool_name=tool_name,
+            error_message=reason[:300],
+            metadata={"receipt_id": receipt_id},
+        )
+
+    def emit_run_needs_reconciliation(self, reason: str, latency_ms: int = 0) -> TraceEvent:
+        return self.emit(
+            "run_needs_reconciliation", "paused", error_message=reason[:300], latency_ms=latency_ms
+        )

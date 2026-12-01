@@ -1,0 +1,88 @@
+"""Tool catalog and reconciliation endpoints (runtime upgrade phase 3)."""
+
+import uuid
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.db.models.run import WorkflowRun
+from app.db.models.tool_receipt import ToolReceipt
+
+from .conftest import FakeRedis
+from .test_runs import _create_workflow
+
+
+def _paused_run(client: TestClient, db: Session, *, required: bool = True) -> tuple[str, str]:
+    wf = _create_workflow(client)
+    run_id = client.post(f"/workflows/{wf['id']}/run", json={"input": {}}).json()["id"]
+    run = db.get(WorkflowRun, uuid.UUID(run_id))
+    run.status = "needs_reconciliation"
+    run.termination_reason = "needs_reconciliation"
+    rec = ToolReceipt(
+        idempotency_key=f"stagehand:{run_id}:notify:0",
+        run_id=run.id,
+        node_id="notify",
+        invocation_id=f"{run_id}:notify:0",
+        tool_name="mock_send_notification",
+        input_fingerprint="f" * 64,
+        state="unknown" if required else "succeeded",
+        attempts_json=[{"status": "started"}, {"status": "unknown"}],
+        reconciliation_state="required" if required else "not_required",
+        fencing_token=1,
+    )
+    db.add(rec)
+    db.commit()
+    return run_id, str(rec.id)
+
+
+def test_tool_catalog_lists_safety_metadata(client: TestClient) -> None:
+    tools = {t["name"]: t for t in client.get("/tools").json()}
+    assert {"calculator", "mock_search", "mock_create_ticket", "mock_send_notification"} <= set(tools)
+    assert tools["mock_create_ticket"]["idempotency"] == "transactional"
+    assert tools["mock_send_notification"]["reconciliation"] == "manual"
+    assert tools["calculator"]["side_effect"] is False
+    assert "properties" in tools["mock_create_ticket"]["input_schema"]
+
+
+def test_list_and_resolve_then_resume(client: TestClient, fake_redis: FakeRedis, db_session: Session) -> None:
+    run_id, rid = _paused_run(client, db_session)
+    receipts = client.get(f"/runs/{run_id}/tool-receipts").json()
+    assert receipts[0]["reconciliation_state"] == "required"
+
+    # Resume is refused while a receipt is unresolved.
+    assert client.post(f"/runs/{run_id}/resume").status_code == 409
+
+    body = client.post(
+        f"/runs/{run_id}/tool-receipts/{rid}/resolve",
+        json={"outcome": "succeeded", "result": {"notification_id": "n-1", "recipient": "a@b.co"}, "note": "seen in provider log"},
+    ).json()
+    assert body["reconciliation_state"] == "resolved"
+    assert body["state"] == "succeeded"
+    assert body["result"]["notification_id"] == "n-1"
+    assert body["attempts"][-1]["status"] == "resolved_succeeded"
+
+    fake_redis.streams.clear()
+    resumed = client.post(f"/runs/{run_id}/resume").json()
+    assert resumed["status"] == "queued"
+    assert resumed["dispatched_at"] is not None
+    assert fake_redis.jobs()[0]["run_id"] == run_id
+
+
+def test_resolve_failed_marks_receipt_failed(client: TestClient, fake_redis: FakeRedis, db_session: Session) -> None:
+    run_id, rid = _paused_run(client, db_session)
+    body = client.post(f"/runs/{run_id}/tool-receipts/{rid}/resolve", json={"outcome": "failed"}).json()
+    assert body["state"] == "failed" and body["resolution"] == "failed"
+
+
+def test_resolve_rejects_non_required_and_bad_outcome(client: TestClient, fake_redis: FakeRedis, db_session: Session) -> None:
+    run_id, rid = _paused_run(client, db_session, required=False)
+    assert client.post(f"/runs/{run_id}/tool-receipts/{rid}/resolve", json={"outcome": "failed"}).status_code == 409
+    assert client.post(f"/runs/{run_id}/tool-receipts/{rid}/resolve", json={"outcome": "maybe"}).status_code == 422
+    assert client.post(f"/runs/{run_id}/tool-receipts/{uuid.uuid4()}/resolve", json={"outcome": "failed"}).status_code == 404
+
+
+def test_resume_requires_needs_reconciliation(client: TestClient, fake_redis: FakeRedis) -> None:
+    wf = _create_workflow(client)
+    run_id = client.post(f"/workflows/{wf['id']}/run", json={"input": {}}).json()["id"]
+    assert client.post(f"/runs/{run_id}/resume").status_code == 409
+    assert client.post(f"/runs/{uuid.uuid4()}/resume").status_code == 404

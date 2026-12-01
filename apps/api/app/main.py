@@ -13,6 +13,7 @@ from app.api.routes import (
     routing,
     runs,
     templates,
+    tools,
     usage,
     workflows,
     ws,
@@ -60,6 +61,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(workflows.router)
     app.include_router(runs.router)
+    app.include_router(tools.router)
     app.include_router(routing.router)
     app.include_router(templates.router)
     app.include_router(usage.router)

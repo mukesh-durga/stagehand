@@ -44,3 +44,23 @@ def test_mock_search_returns_deterministic_results():
     assert out["results"][0]["title"].endswith("langsmith")
     # deterministic
     assert MockSearchTool().execute({"query": "langsmith"}) == out
+
+
+def test_tool_catalog_file_matches_registry():
+    """The API reads infra/tool_catalog.json; it must match the worker registry."""
+    from worker.tools.export_catalog import CATALOG_PATH, render
+
+    assert CATALOG_PATH.read_text() == render(), "run: python -m worker.tools.export_catalog"
+
+
+def test_side_effect_tools_declare_recovery_metadata():
+    from worker.tools.registry import describe_tools
+
+    for t in describe_tools():
+        if t["side_effect"]:
+            assert t["idempotency"] in {"transactional", "key", "none"}
+            assert t["reconciliation"] in {"not_needed", "lookup", "manual"}
+            if t["idempotency"] == "none":
+                assert t["reconciliation"] != "not_needed"
+        else:
+            assert t["idempotency"] == "natural"

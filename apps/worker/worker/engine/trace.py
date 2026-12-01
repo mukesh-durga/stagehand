@@ -30,6 +30,10 @@ EVENT_TYPES = {
     # Runtime upgrade phase 2: durable execution.
     "run_recovered",
     "checkpoint_reused",
+    # Runtime upgrade phase 3: idempotent tools.
+    "tool_receipt_reused",
+    "tool_reconciliation_required",
+    "run_needs_reconciliation",
 }
 
 

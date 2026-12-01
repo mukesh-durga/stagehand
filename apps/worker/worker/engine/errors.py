@@ -49,6 +49,19 @@ class BudgetExceededError(EngineError):
         )
 
 
+class ReconciliationRequiredError(EngineError):
+    """A side effect's outcome is unknown; a human must reconcile before resuming."""
+
+    def __init__(self, message: str, *, receipt_id: str = "", tool_name: str = "") -> None:
+        self.receipt_id = receipt_id
+        self.tool_name = tool_name
+        super().__init__(message)
+
+
+class IdempotencyConflictError(EngineError):
+    """The same logical tool invocation was attempted with different inputs."""
+
+
 class RunCancelledError(EngineError):
     """The run was cancelled (e.g. a sibling branch failed or ownership was lost)."""
 
@@ -62,6 +75,7 @@ TERMINATION_REASONS = {
     "node_failed",
     "validation_failed",
     "cancelled",
+    "needs_reconciliation",
     "error",
 }
 
@@ -77,6 +91,8 @@ def termination_reason_for(exc: BaseException) -> str:
         return "validation_failed"
     if isinstance(exc, RunCancelledError):
         return "cancelled"
+    if isinstance(exc, ReconciliationRequiredError):
+        return "needs_reconciliation"
     if isinstance(exc, EngineError):
         return "node_failed"
     return "error"

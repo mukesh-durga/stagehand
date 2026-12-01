@@ -8,6 +8,8 @@ import type {
   EvalResult,
   HealthResponse,
   NodeExecution,
+  ToolCatalogEntry,
+  ToolReceipt,
   RoutingStat,
   RunDiffResponse,
   SigninPayload,
@@ -174,6 +176,30 @@ export function replayRun(runId: string): Promise<WorkflowRun> {
 
 export function getRunReplays(runId: string): Promise<WorkflowRun[]> {
   return request<WorkflowRun[]>(`/runs/${runId}/replays`);
+}
+
+/** Tool registry with safety metadata (side effects, idempotency, reconciliation). */
+export function listTools(): Promise<ToolCatalogEntry[]> {
+  return request<ToolCatalogEntry[]>("/tools");
+}
+
+export function getRunToolReceipts(runId: string): Promise<ToolReceipt[]> {
+  return request<ToolReceipt[]>(`/runs/${runId}/tool-receipts`);
+}
+
+export function resolveToolReceipt(
+  runId: string,
+  receiptId: string,
+  body: { outcome: "succeeded" | "failed"; result?: Record<string, unknown>; note?: string },
+): Promise<ToolReceipt> {
+  return request<ToolReceipt>(`/runs/${runId}/tool-receipts/${receiptId}/resolve`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export function resumeRun(runId: string): Promise<WorkflowRun> {
+  return request<WorkflowRun>(`/runs/${runId}/resume`, { method: "POST" });
 }
 
 /** Durable step checkpoints (attempt history, worker, fencing token, usage). */

@@ -128,3 +128,7 @@ def make_run(db_session: Session):
         return run
 
     return _make
+
+
+# Durable-execution integration fixtures (real Redis + committed rows).
+from .durable_support import calls, created, r, settings, stream  # noqa: E402,F401

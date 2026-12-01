@@ -6,6 +6,7 @@ from worker.engine.context import ExecutionContext
 from worker.engine.nodes.agent_node import AgentNode
 from worker.engine.nodes.tool_node import ToolNode
 from worker.engine.trace_emitter import TraceEmitter
+from worker.tools.base import ToolExecutionError
 from worker.tools.registry import ToolNotFoundError
 
 
@@ -132,16 +133,51 @@ def test_agent_final_failure_raises_without_fallback():
     assert "model_completed" not in _types(ctx)
 
 
-def test_tool_node_retries_then_fails():
+def test_tool_node_permanent_error_is_not_retried():
+    """A deterministic failure (division by zero) is permanent: one attempt only."""
     ctx = _context()
     node = {
         "id": "t1",
         "type": "tool",
         "config": {"toolName": "calculator", "expression": "1/0", "maxRetries": 2},
     }
-    with pytest.raises(Exception):
+    with pytest.raises(ToolExecutionError):
+        ToolNode().execute(node, ctx, ctx.input)
+    types = _types(ctx)
+    assert types.count("tool_called") == 1
+    assert "retry_scheduled" not in types
+    assert "tool_failed" in types
+
+
+def test_tool_node_transient_error_retries_then_fails(monkeypatch):
+    """Transient errors are retried with backoff up to maxRetries."""
+    from worker.tools.base import ToolTransientError
+    from worker.tools.calculator import CalculatorTool
+
+    def flaky(self, data):
+        raise ToolTransientError("upstream unavailable")
+
+    monkeypatch.setattr(CalculatorTool, "execute", flaky)
+    ctx = _context()
+    node = {"id": "t1", "type": "tool", "config": {"toolName": "calculator", "maxRetries": 2}}
+    with pytest.raises(ToolTransientError):
         ToolNode().execute(node, ctx, ctx.input)
     types = _types(ctx)
     assert types.count("tool_called") == 3  # initial + 2 retries
-    assert "retry_scheduled" in types
+    assert types.count("retry_scheduled") == 2
     assert "tool_failed" in types
+
+
+def test_tool_node_rejects_invalid_input_without_calling_tool():
+    ctx = _context()
+    node = {"id": "t1", "type": "tool", "config": {"toolName": "calculator", "expression": "x" * 600}}
+    with pytest.raises(ToolExecutionError):
+        ToolNode().execute(node, ctx, ctx.input)
+    assert "tool_called" not in _types(ctx)
+
+
+def test_side_effect_tool_requires_durable_context():
+    ctx = _context()
+    node = {"id": "t1", "type": "tool", "config": {"toolName": "mock_create_ticket", "title": "x"}}
+    with pytest.raises(ToolExecutionError, match="requires durable execution"):
+        ToolNode().execute(node, ctx, ctx.input)

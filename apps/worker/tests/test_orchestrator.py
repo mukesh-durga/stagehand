@@ -134,7 +134,7 @@ def test_agent_graph_succeeds_with_fallback(db_session: Session, make_run):
     assert "run_completed" in types
 
 
-def test_tool_graph_fails_after_retries(db_session: Session, make_run):
+def test_tool_graph_fails_on_permanent_tool_error(db_session: Session, make_run):
     graph = {
         "nodes": [
             {"id": "in1", "type": "input", "position": {"x": 0, "y": 0}, "config": {}},
@@ -155,7 +155,10 @@ def test_tool_graph_fails_after_retries(db_session: Session, make_run):
     emitter = TraceEmitter.from_run(run)
     execute_run(db_session, run, emitter=emitter)
     assert run.status == "failed"
+    assert run.termination_reason == "node_failed"
     types = [e.event_type for e in emitter.events]
-    assert "retry_scheduled" in types
+    # Division by zero is permanent: failed once, never retried.
+    assert "tool_failed" in types
+    assert "retry_scheduled" not in types
     assert "tool_failed" in types
     assert "run_failed" in types

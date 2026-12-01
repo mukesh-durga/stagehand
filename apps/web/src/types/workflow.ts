@@ -140,6 +140,41 @@ export interface NodeExecution {
   completed_at: string | null;
 }
 
+export interface ToolCatalogEntry {
+  name: string;
+  description: string;
+  side_effect: boolean;
+  idempotency: "natural" | "transactional" | "key" | "none" | string;
+  reconciliation: "not_needed" | "lookup" | "manual" | string;
+  timeout_ms: number;
+  max_retries: number;
+  input_schema: Record<string, unknown>;
+  output_schema: Record<string, unknown>;
+}
+
+/** Durable record of a side-effecting tool invocation. */
+export interface ToolReceipt {
+  id: string;
+  run_id: string;
+  node_id: string;
+  tool_name: string;
+  idempotency_key: string;
+  input_fingerprint: string;
+  input: unknown;
+  state: "started" | "succeeded" | "failed" | "unknown" | string;
+  result: unknown;
+  external_receipt_id: string | null;
+  attempts: Record<string, unknown>[];
+  error_message: string | null;
+  reconciliation_state: "not_required" | "required" | "resolved" | string;
+  resolution: string | null;
+  resolution_note: string | null;
+  resolved_by: string | null;
+  resolved_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface RunConfig {
   max_steps?: number | null;
   max_runtime_seconds?: number | null;

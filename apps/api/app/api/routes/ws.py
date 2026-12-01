@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 _POLL_INTERVAL_SECONDS = 0.3
-_TERMINAL_EVENTS = {"run_completed", "run_failed"}
+_TERMINAL_EVENTS = {"run_completed", "run_failed", "run_needs_reconciliation"}
 
 
 @router.websocket("/ws/runs/{run_id}")

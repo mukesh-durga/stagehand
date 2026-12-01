@@ -33,6 +33,7 @@ from worker.engine.errors import (
     EngineError,
     MaxRuntimeExceededError,
     MaxStepsExceededError,
+    ReconciliationRequiredError,
     termination_reason_for,
 )
 from worker.engine.execution_planner import topological_order
@@ -42,7 +43,7 @@ from worker.engine.nodes.input_node import InputNode
 from worker.engine.nodes.output_node import OutputNode
 from worker.engine.nodes.router_node import RouterNode
 from worker.engine.nodes.tool_node import ToolNode
-from worker.engine.run_state import COMPLETED, FAILED
+from worker.engine.run_state import COMPLETED, FAILED, NEEDS_RECONCILIATION
 from worker.engine.run_store import Lease, LeaseLostError, RunStore
 from worker.engine.trace_emitter import TraceEmitter
 from worker.engine.workflow_loader import load_workflow_version
@@ -169,7 +170,15 @@ def execute_graph(
             emitter.emit_node_failed(node_id, str(exc), latency_ms)
             if row is not None and not isinstance(exc, LeaseLostError):
                 store.node_finished(
-                    lease, row, status=FAILED, error=str(exc), latency_ms=latency_ms,
+                    lease,
+                    row,
+                    status=(
+                        NEEDS_RECONCILIATION
+                        if isinstance(exc, ReconciliationRequiredError)
+                        else FAILED
+                    ),
+                    error=str(exc),
+                    latency_ms=latency_ms,
                     usage=context.node_usage.get(node_id),
                 )
             raise
@@ -369,6 +378,23 @@ def execute_run_under_lease(
         store.release_for_handoff(lease)
         logger.info("run %s: released for handoff (graceful shutdown)", run.id)
         return RunOutcome(run, "handoff")
+    except ReconciliationRequiredError as exc:
+        # Pause, don't fail: a human resolves the receipt, then resumes the run.
+        latency_ms = _elapsed_ms(started_at)
+        try:
+            store.finish(
+                lease,
+                run,
+                NEEDS_RECONCILIATION,
+                error_message=str(exc),
+                termination_reason="needs_reconciliation",
+                total_latency_ms=latency_ms,
+                **_totals(ledger, context, checkpoints),
+            )
+        except LeaseLostError:
+            return RunOutcome(run, "lease_lost")
+        emitter.emit_run_needs_reconciliation(str(exc), latency_ms)
+        logger.warning("run %s needs reconciliation: %s", run.id, exc)
     except EngineError as exc:
         if isinstance(exc, BudgetExceededError):
             emitter.emit_budget_exceeded(

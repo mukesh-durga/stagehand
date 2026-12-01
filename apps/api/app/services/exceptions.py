@@ -35,3 +35,15 @@ class InvalidCredentialsError(Exception):
 
 class InvalidTokenError(Exception):
     """Raised when a bearer token is missing or invalid (-> HTTP 401)."""
+
+
+class InvalidRunStateError(Exception):
+    """The run is not in a state that allows this operation (-> HTTP 409)."""
+
+
+class ReceiptNotFoundError(Exception):
+    """Raised when a tool receipt cannot be found for the run (-> HTTP 404)."""
+
+
+class ReceiptNotReconcilableError(Exception):
+    """The receipt does not require reconciliation (-> HTTP 409)."""

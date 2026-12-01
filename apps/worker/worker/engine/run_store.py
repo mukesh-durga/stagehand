@@ -192,6 +192,22 @@ class RunStore:
                 setattr(run, key, value)
             self.db.commit()
 
+    def run_fenced(self, lease: Lease, fn: Callable[[Session], Any]) -> Any:
+        """Run ``fn(session)`` in one transaction that holds the run's fence.
+
+        Used for atomic side effects: the effect, its receipt and the ownership
+        check commit (or roll back) together.
+        """
+        with self.lock:
+            self._fence(lease)
+            try:
+                result = fn(self.db)
+                self.db.commit()
+                return result
+            except BaseException:
+                self.db.rollback()
+                raise
+
     # --- checkpoints -----------------------------------------------------
 
     def load_checkpoints(self, run_id: uuid.UUID) -> dict[str, NodeExecution]:

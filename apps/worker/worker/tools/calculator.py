@@ -4,7 +4,9 @@ import ast
 import operator
 from typing import Any
 
-from worker.tools.base import Tool, ToolExecutionError
+from pydantic import BaseModel, Field
+
+from worker.tools.base import LenientModel, Tool, ToolExecutionError
 
 _OPS = {
     ast.Add: operator.add,
@@ -44,9 +46,21 @@ def safe_eval(expression: str) -> float:
     return _eval(parsed)
 
 
+class CalculatorInput(LenientModel):
+    expression: str = Field(default="", max_length=500)
+
+
+class CalculatorOutput(BaseModel):
+    expression: str
+    result: float
+
+
 class CalculatorTool(Tool):
     name = "calculator"
     description = "Evaluate a basic arithmetic expression (+, -, *, /, %, **)."
+    input_model = CalculatorInput
+    output_model = CalculatorOutput
+    timeout_ms = 2000
     input_schema = {"expression": "string"}
     output_schema = {"expression": "string", "result": "number"}
 

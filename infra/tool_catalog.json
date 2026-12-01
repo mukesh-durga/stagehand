@@ -1,0 +1,221 @@
+{
+  "_generated_by": "apps/worker: python -m worker.tools.export_catalog",
+  "tools": [
+    {
+      "description": "Evaluate a basic arithmetic expression (+, -, *, /, %, **).",
+      "idempotency": "natural",
+      "input_schema": {
+        "properties": {
+          "expression": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Expression",
+            "type": "string"
+          }
+        },
+        "title": "CalculatorInput",
+        "type": "object"
+      },
+      "max_retries": 1,
+      "name": "calculator",
+      "output_schema": {
+        "properties": {
+          "expression": {
+            "title": "Expression",
+            "type": "string"
+          },
+          "result": {
+            "title": "Result",
+            "type": "number"
+          }
+        },
+        "required": [
+          "expression",
+          "result"
+        ],
+        "title": "CalculatorOutput",
+        "type": "object"
+      },
+      "reconciliation": "not_needed",
+      "side_effect": false,
+      "timeout_ms": 2000
+    },
+    {
+      "description": "Return deterministic fake search results for a query.",
+      "idempotency": "natural",
+      "input_schema": {
+        "properties": {
+          "query": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "title": "MockSearchInput",
+        "type": "object"
+      },
+      "max_retries": 1,
+      "name": "mock_search",
+      "output_schema": {
+        "properties": {
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "query",
+          "results"
+        ],
+        "title": "MockSearchOutput",
+        "type": "object"
+      },
+      "reconciliation": "not_needed",
+      "side_effect": false,
+      "timeout_ms": 2000
+    },
+    {
+      "description": "Create a support ticket (local demo ticketing system; idempotent).",
+      "idempotency": "transactional",
+      "input_schema": {
+        "properties": {
+          "description": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Description",
+            "type": "string"
+          },
+          "severity": {
+            "default": "medium",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "TicketInput",
+        "type": "object"
+      },
+      "max_retries": 2,
+      "name": "mock_create_ticket",
+      "output_schema": {
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          },
+          "idempotency_key": {
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "ticket_id": {
+            "title": "Ticket Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket_id",
+          "idempotency_key",
+          "created",
+          "title",
+          "severity"
+        ],
+        "title": "TicketOutput",
+        "type": "object"
+      },
+      "reconciliation": "not_needed",
+      "side_effect": true,
+      "timeout_ms": 5000
+    },
+    {
+      "description": "Send a notification (local demo service; NOT idempotent).",
+      "idempotency": "none",
+      "input_schema": {
+        "properties": {
+          "message": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "recipient": {
+            "maxLength": 255,
+            "minLength": 3,
+            "pattern": "^[^\\s@]+@[^\\s@]+$",
+            "title": "Recipient",
+            "type": "string"
+          },
+          "simulate": {
+            "default": "none",
+            "enum": [
+              "none",
+              "lost_response",
+              "transient_failure"
+            ],
+            "title": "Simulate",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipient",
+          "message"
+        ],
+        "title": "NotificationInput",
+        "type": "object"
+      },
+      "max_retries": 2,
+      "name": "mock_send_notification",
+      "output_schema": {
+        "properties": {
+          "notification_id": {
+            "title": "Notification Id",
+            "type": "string"
+          },
+          "recipient": {
+            "title": "Recipient",
+            "type": "string"
+          }
+        },
+        "required": [
+          "notification_id",
+          "recipient"
+        ],
+        "title": "NotificationOutput",
+        "type": "object"
+      },
+      "reconciliation": "manual",
+      "side_effect": true,
+      "timeout_ms": 5000
+    }
+  ]
+}
