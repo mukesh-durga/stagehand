@@ -279,6 +279,41 @@ class RunStore:
             self.db.commit()
             return row
 
+    def node_skipped(
+        self,
+        lease: Lease,
+        *,
+        run: WorkflowRun,
+        node_id: str,
+        node_type: str,
+        depends_on: list[str],
+    ) -> None:
+        """Checkpoint a node that is not on any selected branch."""
+        with self.lock:
+            self._fence(lease)
+            row = self.db.scalar(
+                select(NodeExecution).where(
+                    NodeExecution.run_id == run.id, NodeExecution.node_id == node_id
+                )
+            )
+            if row is None:
+                row = NodeExecution(
+                    run_id=run.id,
+                    workflow_version_id=run.workflow_version_id,
+                    node_id=node_id,
+                    node_type=node_type,
+                    invocation_id=f"{run.id}:{node_id}",
+                    attempts_json=[],
+                    depends_on=depends_on,
+                    checkpoint_json={},
+                )
+                self.db.add(row)
+            row.status = "skipped"
+            row.worker_id = lease.worker_id
+            row.fencing_token = lease.fencing_token
+            row.checkpoint_json = {**(row.checkpoint_json or {}), "skip_reason": "branch_not_selected"}
+            self.db.commit()
+
     def node_finished(
         self,
         lease: Lease,

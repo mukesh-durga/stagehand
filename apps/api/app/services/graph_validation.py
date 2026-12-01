@@ -49,6 +49,7 @@ def validate_graph(graph: WorkflowGraph) -> None:
 
     _check_acyclic(node_ids, edges)
     _check_tools(nodes)
+    _check_routers(nodes, edges)
 
 
 def _check_acyclic(node_ids: list[str], edges: list) -> None:
@@ -86,3 +87,34 @@ def _check_tools(nodes: list) -> None:
         unknown = [t for t in allowed if t not in known]
         if unknown:
             raise GraphValidationError(f"Node '{n.id}' allows unknown tools: {unknown}")
+
+
+def _check_routers(nodes: list, edges: list) -> None:
+    """Router branches: unique ids, valid conditions, edges on real branches."""
+    from app.services.conditions import ConditionError, validate
+
+    for n in nodes:
+        if n.type != NodeType.router:
+            continue
+        cfg = n.config or {}
+        branches = cfg.get("branches") or []
+        if not branches:
+            continue  # legacy pass-through router
+        ids = [b.get("id") if isinstance(b, dict) else None for b in branches]
+        if any(not isinstance(i, str) or not i for i in ids) or len(set(ids)) != len(ids):
+            raise GraphValidationError(f"Router '{n.id}': branch ids must be unique, non-empty strings.")
+        if cfg.get("mode", "first_match") not in ("first_match", "all_matches"):
+            raise GraphValidationError(f"Router '{n.id}': unknown mode {cfg.get('mode')!r}.")
+        default = cfg.get("default")
+        if default is not None and default not in ids:
+            raise GraphValidationError(f"Router '{n.id}': default {default!r} is not a branch id.")
+        for b in branches:
+            try:
+                validate(b.get("condition"))
+            except ConditionError as exc:
+                raise GraphValidationError(f"Router '{n.id}' branch '{b.get('id')}': {exc}") from exc
+        for e in edges:
+            if e.source == n.id and e.sourceHandle is not None and e.sourceHandle not in ids:
+                raise GraphValidationError(
+                    f"Edge '{e.id}' leaves router '{n.id}' from unknown branch '{e.sourceHandle}'."
+                )

@@ -14,6 +14,7 @@ export function CustomNode({ type, data, selected }: NodeProps<BuilderNode>) {
 
   const showTarget = nodeType !== "input";
   const showSource = nodeType !== "output";
+  const branches = nodeType === "router" ? (data.config.branches ?? []) : [];
 
   return (
     <div
@@ -47,6 +48,7 @@ export function CustomNode({ type, data, selected }: NodeProps<BuilderNode>) {
               data.runStatus === "failed" && "bg-destructive/20 text-destructive",
               data.runStatus === "needs_reconciliation" && "bg-amber-500/20 text-amber-500",
               (data.runStatus === "waiting" ||
+                data.runStatus === "skipped" ||
                 data.runStatus === "cancelled" ||
                 data.runStatus === "not_run") &&
                 "bg-secondary text-muted-foreground",
@@ -57,8 +59,25 @@ export function CustomNode({ type, data, selected }: NodeProps<BuilderNode>) {
         )}
       </div>
 
-      {showSource && (
+      {showSource && branches.length === 0 && (
         <Handle type="source" position={Position.Right} className="!h-2 !w-2 !bg-muted-foreground" />
+      )}
+      {branches.length > 0 && (
+        // One output handle per branch; edges remember which branch they leave from.
+        <div className="mt-2 flex flex-col items-end gap-1 border-t border-border pt-1">
+          {branches.map((b) => (
+            <div key={b.id} className="relative pr-2 text-[10px] text-muted-foreground">
+              {b.label || b.id}
+              {data.config.default === b.id && " (default)"}
+              <Handle
+                id={b.id}
+                type="source"
+                position={Position.Right}
+                className="!-right-[14px] !h-2 !w-2 !bg-amber-500"
+              />
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );

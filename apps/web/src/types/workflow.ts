@@ -4,6 +4,19 @@ export type WorkflowNodeType = "input" | "agent" | "tool" | "router" | "output";
 
 export type ModelPolicy = "cheap" | "strong" | "adaptive";
 
+/** A declarative branch condition (validated server-side; never evaluated as code). */
+export type RouterCondition =
+  | { all: RouterCondition[] }
+  | { any: RouterCondition[] }
+  | { not: RouterCondition }
+  | { field: string; op: string; value?: unknown; ci?: boolean };
+
+export interface RouterBranch {
+  id: string;
+  label?: string;
+  condition: RouterCondition;
+}
+
 export interface WorkflowNodeConfig {
   label: string;
   // agent
@@ -21,8 +34,11 @@ export interface WorkflowNodeConfig {
   toolName?: string;
   expression?: string;
   query?: string;
-  // router
-  condition?: string;
+  // router (conditional control flow; see docs/router.md)
+  condition?: string; // legacy free-text note (pass-through router)
+  branches?: RouterBranch[];
+  default?: string | null;
+  mode?: "first_match" | "all_matches";
   // input / output
   inputKey?: string;
   outputKey?: string;
@@ -42,6 +58,7 @@ export interface WorkflowEdge {
   source: string;
   target: string;
   condition?: string | null;
+  sourceHandle?: string | null;
 }
 
 export interface WorkflowGraph {
@@ -201,6 +218,7 @@ export interface RunBudget {
 export type WorkflowRunResponse = WorkflowRun;
 
 export type NodeRunStatus =
+  | "skipped" // not on a selected router branch
   | "waiting" // dependencies not yet complete
   | "running"
   | "completed"

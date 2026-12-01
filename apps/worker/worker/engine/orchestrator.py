@@ -84,35 +84,11 @@ def _predecessors(edges: list[dict[str, Any]]) -> dict[str, list[str]]:
     return preds
 
 
-def _node_input(
-    node: dict[str, Any],
-    preds: dict[str, list[str]],
-    outputs: dict[str, Any],
-    workflow_input: dict[str, Any],
-) -> Any:
-    if node["type"] == "input":
-        return workflow_input
-    sources = preds.get(node["id"], [])
-    available = [outputs[s] for s in sources if s in outputs]
-    if not available:
-        return workflow_input
-    if len(available) == 1:
-        return available[0]
-    return {s: outputs[s] for s in sources if s in outputs}
-
-
 def _check_ownership(context: ExecutionContext) -> None:
     if context.lease is not None and context.lease.lost.is_set():
         raise LeaseLostError(f"lease on run {context.run_id} lost")
     if context.stop_event is not None and context.stop_event.is_set():
         raise WorkerShutdown("worker shutting down")
-
-
-def _successors(edges: list[dict[str, Any]]) -> dict[str, list[str]]:
-    succs: dict[str, list[str]] = {}
-    for edge in edges:
-        succs.setdefault(edge["source"], []).append(edge["target"])
-    return succs
 
 
 # Process-wide cap on concurrently executing node threads (across all runs).
@@ -156,10 +132,20 @@ def execute_graph(
     topological_order(nodes, edges)  # raises on cycles
     index = {n["id"]: i for i, n in enumerate(nodes)}
     preds = _predecessors(edges)
-    succs = _successors(edges)
-    remaining = {nid: set(preds.get(nid, [])) for nid in nodes_by_id}
+    # Edges keyed with their sourceHandle: a router activates only the edges of
+    # its selected branches; everything reachable only through inactive edges
+    # is skipped (and checkpointed as skipped).
+    in_edges: dict[str, list[tuple[str, str | None]]] = {nid: [] for nid in nodes_by_id}
+    out_edges: dict[str, list[tuple[str, str | None]]] = {nid: [] for nid in nodes_by_id}
+    for e in edges:
+        handle = e.get("sourceHandle")
+        in_edges[e["target"]].append((e["source"], handle))
+        out_edges[e["source"]].append((e["target"], handle))
+    edge_active: dict[tuple[str, str, str | None], bool] = {}
+    remaining = {nid: {s for s, _ in in_edges[nid]} for nid in nodes_by_id}
     ready = sorted((nid for nid, deps in remaining.items() if not deps), key=index.__getitem__)
     started: set[str] = set()
+    skipped: set[str] = set()
 
     store: RunStore | None = context.store
     lease: Lease | None = context.lease
@@ -170,12 +156,51 @@ def execute_graph(
     running: dict[Future, tuple[str, Any, float]] = {}
     failure: BaseException | None = None
 
-    def mark_done(node_id: str) -> None:
-        for nxt in succs.get(node_id, []):
+    def active_input(node: dict[str, Any]) -> Any:
+        if node["type"] == "input":
+            return context.input
+        values = {}
+        for src, handle in in_edges[node["id"]]:
+            if edge_active.get((src, node["id"], handle)):
+                out = context.node_outputs.get(src)
+                # Routers are transparent: downstream nodes see the router's input.
+                if nodes_by_id[src]["type"] == "router" and isinstance(out, dict):
+                    out = out.get("input")
+                values.setdefault(src, out)
+        if not values:
+            return context.input
+        if len(values) == 1:
+            return next(iter(values.values()))
+        return values
+
+    def mark_done(node_id: str, output: Any = None, was_skipped: bool = False) -> None:
+        selected = None
+        if not was_skipped and nodes_by_id[node_id]["type"] == "router" and isinstance(output, dict):
+            selected = output.get("selected")  # None = pass-through router
+        for nxt, handle in out_edges[node_id]:
+            active = (not was_skipped) and (selected is None or handle in selected)
+            edge_active[(node_id, nxt, handle)] = active
+        for nxt in dict.fromkeys(t for t, _ in out_edges[node_id]):
             remaining[nxt].discard(node_id)
-            if not remaining[nxt] and nxt not in started and nxt not in ready:
+            if remaining[nxt] or nxt in started or nxt in ready:
+                continue
+            if any(edge_active.get((s, nxt, h)) for s, h in in_edges[nxt]):
                 ready.append(nxt)
                 ready.sort(key=index.__getitem__)
+            else:
+                skip(nxt)
+
+    def skip(node_id: str) -> None:
+        """No active incoming edge: the node is not on the selected path."""
+        started.add(node_id)
+        skipped.add(node_id)
+        emitter.emit_node_skipped(node_id, reason="not on a selected branch")
+        if store is not None and lease is not None:
+            store.node_skipped(
+                lease, run=context.run, node_id=node_id,
+                node_type=nodes_by_id[node_id]["type"], depends_on=preds.get(node_id, []),
+            )
+        mark_done(node_id, was_skipped=True)
 
     def fail(exc: BaseException) -> None:
         nonlocal failure
@@ -212,7 +237,8 @@ def execute_graph(
                         attempt=checkpoint.attempt_count,
                         worker_id=checkpoint.worker_id or "",
                     )
-                    mark_done(node_id)
+                    # A reused router checkpoint replays its recorded decision.
+                    mark_done(node_id, checkpoint.output_json)
                     continue
                 context.step_count += 1
                 try:
@@ -225,7 +251,7 @@ def execute_graph(
                 except EngineError as exc:
                     fail(exc)
                     break
-                node_input = _node_input(node, preds, context.node_outputs, context.input)
+                node_input = active_input(node)
                 row = None
                 if store is not None and lease is not None:
                     row = store.node_started(
@@ -288,7 +314,7 @@ def execute_graph(
                     )
                     if context.on_node_completed is not None:
                         context.on_node_completed(node_id)
-                    mark_done(node_id)
+                    mark_done(node_id, output)
                     continue
 
                 cancelled = isinstance(exc, RunCancelledError) and failure is not None
@@ -315,9 +341,11 @@ def execute_graph(
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
 
-    output_nodes = [n for n in nodes if n["type"] == "output"]
+    output_nodes = [n for n in nodes if n["type"] == "output" and n["id"] not in skipped]
     if len(output_nodes) == 1:
         return context.node_outputs[output_nodes[0]["id"]]
+    if not output_nodes:
+        return {"skipped_outputs": sorted(n["id"] for n in nodes if n["type"] == "output")}
     return {n["id"]: context.node_outputs[n["id"]] for n in output_nodes}
 
 

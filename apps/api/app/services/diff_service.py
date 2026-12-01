@@ -88,6 +88,13 @@ def _aggregate(events: list[dict[str, Any]]) -> dict[str, Any]:
                 node["status"] = "failed"
                 node["latency"] = int(e.get("latency_ms") or 0)
                 node["error"] = e.get("error_message", "")
+        elif et == "node_skipped":
+            if node is not None:
+                node["status"] = "skipped"  # not on the selected router branch
+        elif et == "branch_selected":
+            if node is not None:
+                selected = (e.get("metadata_json") or {}).get("selected") or []
+                node["output_summary"] = "branch: " + ",".join(selected)
         elif et == "retry_scheduled":
             retries += 1
             if node is not None:

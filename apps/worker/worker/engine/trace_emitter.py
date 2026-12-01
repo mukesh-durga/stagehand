@@ -412,3 +412,23 @@ class TraceEmitter:
         return self.emit(
             "run_needs_reconciliation", "paused", error_message=reason[:300], latency_ms=latency_ms
         )
+
+    # --- control flow (runtime upgrade phase 8) ---
+
+    def emit_branch_selected(
+        self,
+        node_id: str,
+        *,
+        selected: list[str],
+        evaluations: dict[str, bool],
+        default_used: bool,
+    ) -> TraceEvent:
+        return self.emit(
+            "branch_selected",
+            "success",
+            node_id=node_id,
+            metadata={"selected": selected, "evaluations": evaluations, "default_used": default_used},
+        )
+
+    def emit_node_skipped(self, node_id: str, *, reason: str) -> TraceEvent:
+        return self.emit("node_skipped", "skipped", node_id=node_id, metadata={"reason": reason})

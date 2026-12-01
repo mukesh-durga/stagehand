@@ -9,6 +9,7 @@ import type { ModelPolicy, WorkflowNodeConfig } from "@/types";
 
 import type { BuilderNode } from "./graph";
 import { NODE_META } from "./nodeMeta";
+import { RouterEditor } from "./RouterEditor";
 
 interface NodeConfigPanelProps {
   node: BuilderNode | null;
@@ -272,15 +273,7 @@ export function NodeConfigPanel({ node, onChange, onDelete }: NodeConfigPanelPro
         </>
       )}
 
-      {type === "router" && (
-        <Field label="Condition / routing prompt">
-          <Textarea
-            value={config.condition ?? ""}
-            onChange={(e) => onChange({ condition: e.target.value })}
-            placeholder="Route to the agent if the query needs research…"
-          />
-        </Field>
-      )}
+      {type === "router" && <RouterEditor config={config} onChange={onChange} />}
 
       <span className="mt-2 text-[10px] text-muted-foreground">
         Node id: <code>{node.id}</code>

@@ -210,3 +210,24 @@ def test_event_diffs_present(client: TestClient, db_session) -> None:
         if e["event_type"] == "retry_scheduled" and e["node_id"] == "ag1"
     )
     assert retry["count_a"] == 0 and retry["count_b"] == 1 and retry["changed"] is True
+
+
+def test_diff_shows_different_router_branches(client: TestClient, db_session) -> None:
+    """Two runs that took different branches: diff shows selected vs skipped."""
+    a, b = _make_run(db_session), _make_run(db_session)
+    _use_clickhouse({
+        str(a.id): [
+            _row(a.id, "branch_selected", "route", metadata='{"selected": ["billing"]}'),
+            _row(a.id, "node_completed", "billing_agent"),
+            _row(a.id, "node_skipped", "tech_agent"),
+        ],
+        str(b.id): [
+            _row(b.id, "branch_selected", "route", metadata='{"selected": ["technical"]}'),
+            _row(b.id, "node_skipped", "billing_agent"),
+            _row(b.id, "node_completed", "tech_agent"),
+        ],
+    })
+    nodes = {n["node_id"]: n for n in client.get(f"/runs/{a.id}/diff/{b.id}").json()["node_diffs"]}
+    assert (nodes["billing_agent"]["status_a"], nodes["billing_agent"]["status_b"]) == ("success", "skipped")
+    assert (nodes["tech_agent"]["status_a"], nodes["tech_agent"]["status_b"]) == ("skipped", "success")
+    assert nodes["billing_agent"]["status_changed"] is True

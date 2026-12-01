@@ -1,0 +1,50 @@
+{
+  "_purpose": "Shared test vectors: the API (save-time validation) and the worker (run-time validation + evaluation) must agree on these.",
+  "data": {
+    "text": "  Billing ",
+    "json": {"label": "billing", "score": 0.82, "tags": ["urgent", "vip"], "amount": "1200"},
+    "items": [{"id": "a"}, {"id": "b"}],
+    "flag": false,
+    "nothing": null
+  },
+  "evaluate": [
+    {"cond": {"field": "json.label", "op": "eq", "value": "billing"}, "expect": true},
+    {"cond": {"field": "text", "op": "eq", "value": "billing"}, "expect": false},
+    {"cond": {"field": "text", "op": "eq", "value": "billing", "ci": true}, "expect": true},
+    {"cond": {"field": "json.label", "op": "neq", "value": "technical"}, "expect": true},
+    {"cond": {"field": "json.score", "op": "gte", "value": 0.8}, "expect": true},
+    {"cond": {"field": "json.score", "op": "lt", "value": 0.8}, "expect": false},
+    {"cond": {"field": "json.amount", "op": "gt", "value": 1000}, "expect": true},
+    {"cond": {"field": "json.label", "op": "gt", "value": 1}, "expect": false},
+    {"cond": {"field": "json.label", "op": "in", "value": ["billing", "account"]}, "expect": true},
+    {"cond": {"field": "json.label", "op": "not_in", "value": ["billing"]}, "expect": false},
+    {"cond": {"field": "json.tags", "op": "contains", "value": "urgent"}, "expect": true},
+    {"cond": {"field": "text", "op": "contains", "value": "ill"}, "expect": true},
+    {"cond": {"field": "json.tags", "op": "not_contains", "value": "spam"}, "expect": true},
+    {"cond": {"field": "json.label", "op": "starts_with", "value": "bill"}, "expect": true},
+    {"cond": {"field": "json.label", "op": "ends_with", "value": "ing"}, "expect": true},
+    {"cond": {"field": "items.1.id", "op": "eq", "value": "b"}, "expect": true},
+    {"cond": {"field": "json.missing", "op": "eq", "value": "x"}, "expect": false},
+    {"cond": {"field": "json.missing", "op": "neq", "value": "x"}, "expect": false},
+    {"cond": {"field": "json.missing", "op": "not_exists"}, "expect": true},
+    {"cond": {"field": "nothing", "op": "exists"}, "expect": false},
+    {"cond": {"field": "flag", "op": "eq", "value": false}, "expect": true},
+    {"cond": {"all": [{"field": "json.label", "op": "eq", "value": "billing"}, {"field": "json.score", "op": "gt", "value": 0.5}]}, "expect": true},
+    {"cond": {"any": [{"field": "json.label", "op": "eq", "value": "x"}, {"field": "json.tags", "op": "contains", "value": "vip"}]}, "expect": true},
+    {"cond": {"not": {"field": "json.label", "op": "eq", "value": "billing"}}, "expect": false}
+  ],
+  "invalid": [
+    {"cond": {}, "why": "empty"},
+    {"cond": {"field": "a", "op": "regex", "value": ".*"}, "why": "unknown op"},
+    {"cond": {"field": "a b", "op": "eq", "value": 1}, "why": "bad path"},
+    {"cond": {"field": "__import__('os')", "op": "eq", "value": 1}, "why": "bad path"},
+    {"cond": {"field": "a", "op": "eq"}, "why": "missing value"},
+    {"cond": {"field": "a", "op": "exists", "value": 1}, "why": "exists takes no value"},
+    {"cond": {"field": "a", "op": "in", "value": "x"}, "why": "in needs list"},
+    {"cond": {"field": "a", "op": "eq", "value": 1, "extra": 2}, "why": "unknown key"},
+    {"cond": {"all": []}, "why": "empty list"},
+    {"cond": {"all": [{"field": "a", "op": "eq", "value": 1}], "any": []}, "why": "mixed combinators"},
+    {"cond": {"not": {"not": {"not": {"not": {"not": {"not": {"field": "a", "op": "exists"}}}}}}}, "why": "too deep"},
+    {"cond": {"field": "a", "op": "eq", "value": "1", "ci": "yes"}, "why": "ci not bool"}
+  ]
+}

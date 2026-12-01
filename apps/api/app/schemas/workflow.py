@@ -33,6 +33,8 @@ class WorkflowEdge(BaseModel):
     source: str
     target: str
     condition: str | None = None
+    # Router branch this edge leaves from (React Flow's source handle id).
+    sourceHandle: str | None = Field(default=None, max_length=100)  # noqa: N815
 
 
 class WorkflowGraph(BaseModel):

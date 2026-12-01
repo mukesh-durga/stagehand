@@ -34,6 +34,9 @@ EVENT_TYPES = {
     "tool_receipt_reused",
     "tool_reconciliation_required",
     "run_needs_reconciliation",
+    # Runtime upgrade phase 8: conditional control flow.
+    "branch_selected",
+    "node_skipped",
 }
 
 

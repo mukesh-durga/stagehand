@@ -141,6 +141,7 @@ export function BuilderPage() {
         if (t === "node_started") setNodeRunStatus(event.node_id, "running");
         else if (t === "node_completed") setNodeRunStatus(event.node_id, "completed");
         else if (t === "checkpoint_reused") setNodeRunStatus(event.node_id, "reused");
+        else if (t === "node_skipped") setNodeRunStatus(event.node_id, "skipped");
         else if (t === "tool_reconciliation_required")
           setNodeRunStatus(event.node_id, "needs_reconciliation");
         else if (t === "node_failed")

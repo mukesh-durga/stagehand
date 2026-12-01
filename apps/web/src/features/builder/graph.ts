@@ -35,6 +35,8 @@ export function toWorkflowGraph(
       source: e.source,
       target: e.target,
       condition: e.data?.condition ?? null,
+      // Router branch the edge leaves from (null for ordinary edges).
+      sourceHandle: e.sourceHandle ?? null,
     })),
   };
 }
@@ -55,6 +57,8 @@ export function fromWorkflowGraph(graph: WorkflowGraph): {
       id: e.id,
       source: e.source,
       target: e.target,
+      sourceHandle: e.sourceHandle ?? undefined,
+      label: e.sourceHandle ?? undefined,
       data: { condition: e.condition ?? undefined },
     })),
   };

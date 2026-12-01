@@ -55,7 +55,7 @@ DB tests errored with "password authentication failed" — environment, not code
 | 5 | Benchmarks & fault injection | done (results in docs/experiments.md) | see git log |
 | 6 | Real local LLM inference, routing, evals | done (API 144, worker 166) | see git log |
 | 7 | Security, multi-tenancy, API hardening | done (API 174, worker 170) | see git log |
-| 8 | Conditional router node | pending | |
+| 8 | Conditional router node | done (API 217, worker 217) | see git log |
 | 9 | Observability | pending | |
 | 10 | DB / API / frontend performance review | pending | |
 | 11 | Integration tests, CI, release readiness | pending | |
@@ -134,6 +134,13 @@ DB tests errored with "password authentication failed" — environment, not code
   JWT iss/exp/iat/sub required (old tokens invalid -> re-login). Worker:
   security/redaction.py for traces + provider scrubbing; tool input 16KB cap.
   Deps upgraded (PyJWT>=2.15 etc.; react-router-dom 7.18.7 build-verified only).
+- D18. Phase 8: router config {branches[{id,label,condition}], default, mode};
+  edges.sourceHandle (API schema field). Conditions = JSON DSL
+  (worker/engine/conditions.py, copied to api/app/services/conditions.py; both
+  tested vs infra/condition_vectors.json). Scheduler: edge_active per
+  (src,tgt,handle), skip propagation, active-only fan-in, routers transparent,
+  skipped checkpoints (RunStore.node_skipped), events branch_selected/node_skipped,
+  diff shows skipped. Routers without branches = pass-through (back-compat).
 - D13. PROCESS: python patch scripts must assert anchors are unique/non-empty
   (an empty slice once corrupted NodeConfigPanel.tsx; restored from git).
 - D11. Test infra: tests/test_durable.py uses real Redis + committed rows with
@@ -141,11 +148,10 @@ DB tests errored with "password authentication failed" — environment, not code
 
 ## Next task
 
-Phase 8: router node with validated condition DSL (no eval): branches
-[{id,label,condition}], default; edges from router carry sourceHandle=branch id;
-selected branch runs, others skipped; skip propagation (node runs iff >=1 active
-incoming edge after all preds resolved); "skipped" node status checkpointed;
-routing decision in checkpoint output + trace events branch_selected /
-node_skipped; API validation of conditions; builder UI (router config + handles);
-tests with parallel, budget, recovery, idempotency, replay, diff; example
-workflows (Phase 12 builds on them).
+Phase 9: observability. prometheus_client metrics (API /metrics middleware with
+route templates; worker metrics HTTP port, low cardinality labels), worker
+registry heartbeats in Redis (workers:<id> TTL) for active workers, worker PG
+trace sink (fix GAP), trace seq column/ordering + dedupe by event_id, WS
+reconnect with ?after=<seq> catch-up, /ops/overview endpoint (queue, workers,
+completion trends, latency percentiles, provider perf, recovery stats, routing),
+frontend Ops dashboard page, runbooks.md.
