@@ -1,0 +1,12 @@
+[
+  {"id": "kb-001", "title": "Refund policy: monthly plans", "text": "Monthly plans can be refunded within 14 days of the charge. After 14 days, cancel to stop the next renewal; no partial refunds are issued."},
+  {"id": "kb-002", "title": "Refund policy: annual plans", "text": "Annual plans can be refunded in full within 30 days of purchase. After 30 days, a prorated refund is available for the unused full months, minus a 10% processing fee."},
+  {"id": "kb-003", "title": "Password reset", "text": "Users reset their password from the sign-in page via 'Forgot password'. Reset links expire after 60 minutes. Administrators cannot see user passwords."},
+  {"id": "kb-004", "title": "Two-factor authentication lockout", "text": "If a user loses their 2FA device, an administrator can issue one backup code from the admin console. The user must re-enroll 2FA within 24 hours."},
+  {"id": "kb-005", "title": "API rate limits", "text": "The public API allows 600 requests per minute per API key. Exceeding the limit returns HTTP 429 with a Retry-After header."},
+  {"id": "kb-006", "title": "Data export", "text": "Workspace owners can export all data as JSON from Settings > Export. Exports are ready within 2 hours and the download link is valid for 7 days."},
+  {"id": "kb-007", "title": "Shipping times", "text": "Standard shipping takes 3-5 business days; express shipping takes 1-2 business days. Orders placed after 2pm ship the next business day."},
+  {"id": "kb-008", "title": "Damaged item claims", "text": "Damaged items must be reported within 7 days of delivery with a photo. A replacement ships within 2 business days of an approved claim."},
+  {"id": "kb-009", "title": "Invoice disputes", "text": "Invoice disputes must be filed within 60 days of the invoice date. Billing reviews disputes within 5 business days."},
+  {"id": "kb-010", "title": "Incident severity levels", "text": "SEV1: all customers blocked, page on-call immediately. SEV2: a major feature is degraded for many customers. SEV3: a single customer or minor feature is affected."}
+]

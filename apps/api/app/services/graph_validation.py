@@ -49,6 +49,7 @@ def validate_graph(graph: WorkflowGraph) -> None:
 
     _check_acyclic(node_ids, edges)
     _check_tools(nodes)
+    _check_agents(nodes)
     _check_routers(nodes, edges)
 
 
@@ -87,6 +88,39 @@ def _check_tools(nodes: list) -> None:
         unknown = [t for t in allowed if t not in known]
         if unknown:
             raise GraphValidationError(f"Node '{n.id}' allows unknown tools: {unknown}")
+
+
+_AGENT_BOUNDS = {"maxIterations": (1, 12), "maxToolCalls": (1, 20), "agentTimeoutMs": (1000, 600_000),
+                 "maxAgentTokens": (1, 1_000_000)}
+
+
+def _check_agents(nodes: list) -> None:
+    """Dynamic tool-using agents: explicit allowlist, known modes, bounded loops.
+
+    The allowlist is fixed at save time; nothing a model outputs can change it.
+    """
+    for n in nodes:
+        if n.type != NodeType.agent:
+            continue
+        cfg = n.config or {}
+        mode = cfg.get("executionMode") or "single"
+        if mode not in ("single", "tools"):
+            raise GraphValidationError(f"Agent '{n.id}': unknown executionMode {mode!r}.")
+        if mode != "tools":
+            continue
+        allowed = cfg.get("allowedTools")
+        if not isinstance(allowed, list) or not allowed or not all(isinstance(t, str) for t in allowed):
+            raise GraphValidationError(f"Agent '{n.id}': tool mode needs a non-empty allowedTools list.")
+        if cfg.get("toolCallMode", "auto") not in ("auto", "native", "structured"):
+            raise GraphValidationError(f"Agent '{n.id}': unknown toolCallMode {cfg.get('toolCallMode')!r}.")
+        if cfg.get("onLimit", "final_answer") not in ("final_answer", "fail"):
+            raise GraphValidationError(f"Agent '{n.id}': onLimit must be 'final_answer' or 'fail'.")
+        for key, (lo, hi) in _AGENT_BOUNDS.items():
+            value = cfg.get(key)
+            if value is None:
+                continue
+            if not isinstance(value, int) or isinstance(value, bool) or not lo <= value <= hi:
+                raise GraphValidationError(f"Agent '{n.id}': {key} must be an integer in [{lo}, {hi}].")
 
 
 def _check_routers(nodes: list, edges: list) -> None:

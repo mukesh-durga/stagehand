@@ -39,6 +39,8 @@ exactly-once execution. The table below says exactly what is deduplicated.
 | I19 | Once a worker knows it lost the lease, it publishes no further trace events. Every event carries its epoch's `fencing_token` | `TraceEmitter.lease` | `test_events_from_a_worker_that_lost_its_lease_are_suppressed` |
 | I20 | After a run's execution ends, threads that were abandoned at the deadline cannot touch its DB session | `RunStore.close()` | `test_closed_store_refuses_abandoned_threads` |
 | I21 | Row-lock waits on worker connections are bounded (`DB_LOCK_TIMEOUT_MS`, default 10 s) | engine `lock_timeout` | `test_worker_connections_bound_lock_waits` |
+| I22 | A dynamic agent executes only tools on its saved allowlist, with schema-valid arguments; repeated out-of-policy requests fail the step (`agent_policy_violation`) | allowlist + `validate_input` in `agent_loop._run_request`; the allowlist comes from the workflow version, never from model output | `test_unauthorized_tool_is_never_executed_and_repeated_requests_fail`, `test_invalid_arguments_become_an_observation` |
+| I23 | An agent tool call decided before a crash is executed under the same `call_index` and arguments on recovery; calls whose observation was saved are not re-run | decision checkpointed before execution (`save_node_progress`) | `test_recovery_resumes_agent_loop_without_repeating_tool_calls` |
 
 ## What recovery does with each kind of work
 
@@ -46,6 +48,7 @@ exactly-once execution. The table below says exactly what is deduplicated.
 |---|---|
 | **Checkpointed step** (any node, completed) | Reused, never re-executed (I11) |
 | **Repeatable computation** (agent step, read-only tool, router): started but not checkpointed | Re-executed; *at-least-once* |
+| **Dynamic agent step** (tool-calling loop) | Resumes from its last saved decision or observation (I23). Saved tool calls are not re-run; a decided call that had not finished runs again with the same `call_index`, so a side effect deduplicates through its receipt. Only a model call whose decision was not yet saved is repeated. |
 | **Uncertain provider (LLM) call**: request sent, response not recorded | Re-executed. The interrupted call's reservation is charged to the recovered ledger, so spend is counted conservatively (I15). Both calls may be billed by a paid provider. |
 | **Idempotent side effect, transactional class** (effect and receipt in one Postgres transaction) | Exactly once *within Postgres*. Either both committed (the receipt is reused) or neither did (it executes once). |
 | **Idempotent side effect, `key` class** (target deduplicates by our key) | Re-sent with the same key. Exactly once *if the target honours the key*. |

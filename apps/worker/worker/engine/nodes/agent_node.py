@@ -108,135 +108,160 @@ class AgentNode(NodeExecutor):
             provider.fail_times = int(config.get("failTimes") or 0)
             provider.force_failure = bool(config.get("forceFailure") or False)
 
-        messages = [
-            {"role": "system", "content": prompt},
-            {"role": "user", "content": _stringify(node_input)},
-        ]
+        if isinstance(provider, MockModelProvider):
+            provider.plan = list(config.get("mockPlan") or [])  # scripted tool use (tests/demos)
 
-        # The RetryManager reports the attempt number; model_called is emitted
-        # only after the budget reservation admits the call (see metering).
+        ledger = context.budget
         current_attempt = {"n": 0}
 
-        def make_on_attempt(model: str, fallback: bool):
-            def _on_attempt(attempt: int) -> None:
+        def invoke(
+            messages: list[dict[str, Any]],
+            *,
+            tools: list[dict[str, Any]] | None = None,
+            fmt: Any = None,
+            iteration: int | None = None,
+        ) -> tuple[ModelResponse, MeteredResult, str]:
+            """One logical model call: retries, optional fallback, metering,
+            usage and model trace events. Returns (response, metered, model)."""
+            fmt = fmt if fmt is not None else response_format
+
+            def on_attempt(attempt: int) -> None:
                 current_attempt["n"] = attempt
 
-            return _on_attempt
-
-        def make_on_start(model: str, fallback: bool):
-            def _on_start() -> None:
-                if emitter is not None:
-                    emitter.emit_model_called(
-                        node_id,
-                        model,
-                        metadata={
+            def make_on_start(model: str, fallback: bool):
+                def _on_start() -> None:
+                    if emitter is not None:
+                        meta = {
                             "model_policy": policy,
                             "attempt": current_attempt["n"],
                             "fallback": fallback,
                             "prompt_summary": _summary(prompt),
-                        },
+                        }
+                        if iteration is not None:
+                            meta.update(iteration=iteration + 1, tools_offered=len(tools or []))
+                        emitter.emit_model_called(node_id, model, metadata=meta)
+
+                return _on_start
+
+            def on_retry(attempt: int, exc: BaseException, delay_ms: int) -> None:
+                if emitter is not None:
+                    emitter.emit_retry_scheduled(
+                        node_id, attempt=attempt, max_retries=max_retries,
+                        reason=str(exc), next_delay_ms=delay_ms, model_name=model_name,
                     )
 
-            return _on_start
+            def call(prov: Any, model: str, label: str, fallback: bool):
+                # Every attempt (retry or fallback) reserves budget independently.
+                def attempt() -> MeteredResult:
+                    if context.cancel_event.is_set():
+                        raise RunCancelledError("run cancelled before model call")
+                    extra: dict[str, Any] = {}
+                    if fmt and getattr(prov, "kind", "") == "ollama":
+                        extra["format"] = fmt
+                    if tools:
+                        extra["tools"] = tools
+                    return metered_generate(
+                        ledger, prov, model=model, messages=messages, temperature=temperature,
+                        max_tokens=max_tokens, node_id=node_id, label=label,
+                        on_start=make_on_start(model, fallback), slot_timeout_s=timeout_ms / 1000,
+                        **extra,
+                    )
 
-        def on_retry(attempt: int, exc: BaseException, delay_ms: int) -> None:
-            if emitter is not None:
-                emitter.emit_retry_scheduled(
-                    node_id,
-                    attempt=attempt,
-                    max_retries=max_retries,
-                    reason=str(exc),
-                    next_delay_ms=delay_ms,
-                    model_name=model_name,
-                )
+                return attempt
 
-        ledger = context.budget
-
-        def call(prov: Any, model: str, label: str, fallback: bool):
-            # Every attempt (retry or fallback) reserves budget independently.
-            def attempt() -> MeteredResult:
-                if context.cancel_event.is_set():
-                    raise RunCancelledError("run cancelled before model call")
-                return metered_generate(
-                    ledger,
-                    prov,
-                    model=model,
-                    messages=messages,
-                    temperature=temperature,
-                    max_tokens=max_tokens,
-                    node_id=node_id,
-                    label=label,
-                    on_start=make_on_start(model, fallback),
-                    slot_timeout_s=timeout_ms / 1000,
-                    **(
-                        {"format": response_format}
-                        if response_format and getattr(prov, "kind", "") == "ollama"
-                        else {}
-                    ),
-                )
-
-            return attempt
-
-        policy_obj = RetryPolicy(max_retries=max_retries, timeout_ms=timeout_ms)
-        rm = RetryManager(
-            policy_obj,
-            on_attempt=make_on_attempt(model_name, False),
-            on_retry=on_retry,
-            # A budget refusal is final: retrying or falling back cannot fit.
-            # Losing the lease means another worker owns the run: stop.
-            non_retryable=(
-                BudgetExceededError, LeaseLostError, RunCancelledError, ModelNotAvailableError
-            ),
-            retry_budget=context.retry_budget,
-        )
-
-        try:
-            metered: MeteredResult = rm.run(call(provider, model_name, "primary", False))
-            used_model = model_name
-        except (BudgetExceededError, LeaseLostError, RunCancelledError):
-            raise
-        except Exception as primary_exc:
-            if not fallback_model:
-                raise
-            fb_provider, fb_model = _resolve_fallback(str(fallback_model), settings)
-            if emitter is not None:
-                emitter.emit_fallback_used(
-                    node_id, fallback_model=fb_model, reason=str(primary_exc)
-                )
-            # Single fallback attempt (with timeout, no further retries).
-            fb_rm = RetryManager(
-                RetryPolicy(max_retries=0, timeout_ms=timeout_ms),
-                on_attempt=make_on_attempt(fb_model, True),
-                non_retryable=(BudgetExceededError, LeaseLostError, RunCancelledError),
+            rm = RetryManager(
+                RetryPolicy(max_retries=max_retries, timeout_ms=timeout_ms),
+                on_attempt=on_attempt,
+                on_retry=on_retry,
+                # A budget refusal is final: retrying or falling back cannot fit.
+                # Losing the lease means another worker owns the run: stop.
+                non_retryable=(
+                    BudgetExceededError, LeaseLostError, RunCancelledError, ModelNotAvailableError
+                ),
+                retry_budget=context.retry_budget,
             )
-            metered = fb_rm.run(call(fb_provider, fb_model, "fallback", True))
-            used_model = metered.response.model_name or fb_model
+            try:
+                metered: MeteredResult = rm.run(call(provider, model_name, "primary", False))
+                used = model_name
+            except (BudgetExceededError, LeaseLostError, RunCancelledError):
+                raise
+            except Exception as primary_exc:
+                if not fallback_model:
+                    raise
+                fb_provider, fb_model = _resolve_fallback(str(fallback_model), settings)
+                if isinstance(fb_provider, MockModelProvider):
+                    fb_provider.plan = list(config.get("mockPlan") or [])
+                if emitter is not None:
+                    emitter.emit_fallback_used(node_id, fallback_model=fb_model, reason=str(primary_exc))
+                # Single fallback attempt (with timeout, no further retries).
+                fb_rm = RetryManager(
+                    RetryPolicy(max_retries=0, timeout_ms=timeout_ms),
+                    on_attempt=on_attempt,
+                    non_retryable=(BudgetExceededError, LeaseLostError, RunCancelledError),
+                )
+                metered = fb_rm.run(call(fb_provider, fb_model, "fallback", True))
+                used = metered.response.model_name or fb_model
 
-        response: ModelResponse = metered.response
-        context.record_usage(
-            node_id,
-            input_tokens=response.input_tokens,
-            output_tokens=response.output_tokens,
-            cost_usd=response.estimated_cost_usd,
-        )
-
-        if emitter is not None:
-            emitter.emit_model_completed(
-                node_id,
-                response.model_name,
-                input_tokens=response.input_tokens,
-                output_tokens=response.output_tokens,
-                estimated_cost_usd=response.estimated_cost_usd,
-                latency_ms=response.latency_ms,
-                metadata={
+            response: ModelResponse = metered.response
+            context.record_usage(
+                node_id, input_tokens=response.input_tokens,
+                output_tokens=response.output_tokens, cost_usd=response.estimated_cost_usd,
+            )
+            if emitter is not None:
+                meta = {
                     "output_summary": _summary(response.text),
                     "cost_source": response.cost_source,
                     "usage_source": metered.usage_source,
                     "reserved_cost_usd": round(metered.reserved_cost_usd, 8),
                     "reserved_tokens": metered.reserved_tokens,
                     "budget": ledger.snapshot().as_dict(),
-                },
+                }
+                if iteration is not None:
+                    meta.update(iteration=iteration + 1,
+                                tool_requests=[c.get("name") for c in (response.tool_calls or [])])
+                emitter.emit_model_completed(
+                    node_id, response.model_name, input_tokens=response.input_tokens,
+                    output_tokens=response.output_tokens,
+                    estimated_cost_usd=response.estimated_cost_usd,
+                    latency_ms=response.latency_ms, metadata=meta,
+                )
+            last_used["model"] = used
+            return response, metered, used
+
+        last_used: dict[str, str] = {"model": model_name}
+
+        if (config.get("executionMode") or "single") == "tools":
+            from worker.engine.agent_loop import AgentLimits, run_agent_loop
+
+            result = run_agent_loop(
+                node_id=node_id,
+                context=context,
+                node_input=node_input,
+                prompt=prompt,
+                allowed_tools=list(config.get("allowedTools") or []),
+                limits=AgentLimits.from_config(config),
+                mode=str(config.get("toolCallMode") or "auto"),
+                invoke=lambda msgs, **kw: invoke(msgs, **kw)[0],
+                native_supported=bool(getattr(provider, "supports_native_tools", False)),
             )
+            output = {
+                "type": "agent_output",
+                "node_id": node_id,
+                "model": last_used["model"],
+                "text": result["text"],
+                "input": node_input,
+                "agent": {k: result[k] for k in (
+                    "iterations", "tool_calls", "termination", "mode", "tokens", "resumed")},
+            }
+            if result["json"] is not None or response_format:
+                output["json"] = result["json"]
+            return output
+
+        messages = [
+            {"role": "system", "content": prompt},
+            {"role": "user", "content": _stringify(node_input)},
+        ]
+        response, metered, used_model = invoke(messages)
 
         output = {
             "type": "agent_output",

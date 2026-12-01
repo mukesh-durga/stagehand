@@ -2,7 +2,7 @@
 
 import pytest
 
-from worker.tools.base import ToolExecutionError
+from worker.tools.base import ToolExecutionError, ToolInputError
 from worker.tools.calculator import CalculatorTool, safe_eval
 from worker.tools.mock_search import MockSearchTool
 from worker.tools.registry import ToolNotFoundError, get_tool, list_tools
@@ -64,3 +64,28 @@ def test_side_effect_tools_declare_recovery_metadata():
                 assert t["reconciliation"] != "not_needed"
         else:
             assert t["idempotency"] == "natural"
+
+
+# --- local data tools (Phase 16) ------------------------------------------------------
+
+
+def test_kb_search_prefers_rare_terms_over_common_ones():
+    """Regression from the Phase 16 probe: "policy" appears in several articles;
+    "damaged" in one. Plain term overlap ranked the refund articles first."""
+    tool = get_tool("kb_search")
+    out = tool.execute(tool.validate_input({"query": "damaged order return policy"}))
+    assert out["results"][0]["id"] == "kb-008"
+    # Word forms match ("damage" ~ "damaged", "report" ~ "reported").
+    out = tool.execute(tool.validate_input({"query": "report damage policy"}))
+    assert out["results"][0]["id"] == "kb-008"
+
+
+def test_kb_search_and_order_lookup_basics():
+    kb = get_tool("kb_search")
+    assert kb.execute(kb.validate_input({"query": "annual plan refund"}))["results"][0]["id"] == "kb-002"
+    assert kb.execute(kb.validate_input({"query": "zzz qqq"}))["results"] == []
+    orders = get_tool("order_lookup")
+    out = orders.execute(orders.validate_input({"order_id": "A-1003"}))
+    assert out["found"] and out["order"]["status"] == "delivered"
+    with pytest.raises(ToolInputError):
+        orders.validate_input({"order_id": "1003"})

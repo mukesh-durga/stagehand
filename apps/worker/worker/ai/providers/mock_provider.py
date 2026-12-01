@@ -4,6 +4,7 @@ import os
 import random
 import threading
 import time
+from typing import Any
 
 from worker.ai.providers.base import (
     Message,
@@ -46,6 +47,7 @@ class MockModelProvider(ModelProvider):
     """
 
     kind = "mock"
+    supports_native_tools = True  # scripted via ``plan`` (deterministic tests/demos)
 
     def __init__(
         self,
@@ -70,6 +72,10 @@ class MockModelProvider(ModelProvider):
         self.failure_rate = failure_rate
         self.rate_limit_rate = rate_limit_rate
         self._calls = 0
+        # Scripted tool use, one entry per model call that sees tools:
+        #   {"tool": name, "args": {...}} | {"tools": [{"tool", "args"}, ...]}
+        #   | {"final": "text"}. Past the end of the plan -> a final answer.
+        self.plan: list[dict[str, Any]] = []
 
     def generate(
         self,
@@ -78,6 +84,8 @@ class MockModelProvider(ModelProvider):
         messages: list[Message],
         temperature: float = 0.2,
         max_tokens: int = 512,
+        tools: list[dict[str, Any]] | None = None,
+        **_ignored: Any,
     ) -> ModelResponse:
         self._calls += 1
         if self.force_failure:
@@ -107,6 +115,22 @@ class MockModelProvider(ModelProvider):
         )
         snippet = user[:80]
         text = f"Mock model response for: {snippet}" if snippet else "Mock model response"
+        tool_calls = None
+        if self.plan or tools:
+            # One plan entry per model call of an agent loop (= assistant turns so far).
+            step = sum(1 for m in messages if m.get("role") == "assistant")
+            entry = self.plan[step] if step < len(self.plan) else None
+            observed = sum(1 for m in messages if m.get("role") == "tool")
+            if entry and tools and ("tool" in entry or "tools" in entry):
+                reqs = entry.get("tools") or [{"tool": entry["tool"], "args": entry.get("args", {})}]
+                tool_calls = [{"name": r["tool"], "arguments": dict(r.get("args") or {})} for r in reqs]
+                text = ""
+            elif entry and "text" in entry:  # raw reply (structured-mode tests)
+                text = str(entry["text"])
+            elif entry and "final" in entry:
+                text = str(entry["final"])
+            elif tools or self.plan:
+                text = f"Mock final answer after {observed} tool result(s)."
         input_tokens = estimate_tokens(messages)
         output_tokens = min(len(text.split()), max_tokens)
         latency_ms = int((time.monotonic() - start) * 1000)
@@ -118,6 +142,7 @@ class MockModelProvider(ModelProvider):
                 raw_response={"mock": True},
                 usage_reported=False,
                 cost_source="unknown",
+                tool_calls=tool_calls,
             )
         price = price_for("mock", model)
         return ModelResponse(
@@ -129,4 +154,5 @@ class MockModelProvider(ModelProvider):
             latency_ms=latency_ms,
             raw_response={"mock": True},
             cost_source=price.source,
+            tool_calls=tool_calls,
         )

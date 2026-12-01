@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { agentSummary } from "@/lib/traceSummary";
 import { cn } from "@/lib/utils";
 import {
   ApiError,
@@ -28,7 +29,11 @@ import { TraceEventDetail } from "./TraceEventDetail";
 function eventBadgeVariant(eventType: string) {
   if (eventType.endsWith("_failed") || eventType.endsWith("_exceeded"))
     return "destructive" as const;
-  if (eventType === "run_needs_reconciliation" || eventType === "tool_reconciliation_required")
+  if (
+    eventType === "run_needs_reconciliation" ||
+    eventType === "tool_reconciliation_required" ||
+    eventType === "tool_request_rejected"
+  )
     return "destructive" as const;
   if (
     eventType === "budget_warning" ||
@@ -320,6 +325,9 @@ export function RunDetailPage() {
                       {e.node_id && <span className="text-muted-foreground">{e.node_id}</span>}
                       {e.model_name && <span className="text-violet-400">{e.model_name}</span>}
                       {e.tool_name && <span className="text-amber-400">{e.tool_name}</span>}
+                      {agentSummary(e) && (
+                        <span className="text-sky-400">{agentSummary(e)}</span>
+                      )}
                       {e.input_tokens + e.output_tokens > 0 && (
                         <span className="text-muted-foreground">
                           {e.input_tokens}/{e.output_tokens} tok

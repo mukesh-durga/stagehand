@@ -44,6 +44,8 @@ def estimate_input_tokens(messages: list[Message]) -> int:
     total = 0
     for m in messages:
         total += math.ceil(len(str(m.get("content", ""))) / _CHARS_PER_TOKEN)
+        if m.get("tool_calls"):
+            total += math.ceil(len(str(m["tool_calls"])) / _CHARS_PER_TOKEN)
         total += _PER_MESSAGE_OVERHEAD
     return total
 

@@ -9,6 +9,7 @@ import type { ModelPolicy, WorkflowNodeConfig } from "@/types";
 
 import type { BuilderNode } from "./graph";
 import { NODE_META } from "./nodeMeta";
+import { AgentToolsEditor } from "./AgentToolsEditor";
 import { RouterEditor } from "./RouterEditor";
 
 interface NodeConfigPanelProps {
@@ -99,20 +100,7 @@ export function NodeConfigPanel({ node, onChange, onDelete }: NodeConfigPanelPro
               <option value="adaptive">adaptive</option>
             </Select>
           </Field>
-          <Field label="Allowed tools (comma-separated)">
-            <Input
-              value={(config.allowedTools ?? []).join(", ")}
-              onChange={(e) =>
-                onChange({
-                  allowedTools: e.target.value
-                    .split(",")
-                    .map((t) => t.trim())
-                    .filter(Boolean),
-                })
-              }
-              placeholder="calculator, mock_search"
-            />
-          </Field>
+          <AgentToolsEditor config={config} onChange={onChange} />
           <Field label="Max retries">
             <Input
               type="number"

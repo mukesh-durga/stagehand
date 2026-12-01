@@ -40,6 +40,10 @@ EVENT_TYPES = {
     # Runtime upgrade phase 8: conditional control flow.
     "branch_selected",
     "node_skipped",
+    # Enhancement II phase 16: dynamic agent loops.
+    "agent_step",
+    "agent_resumed",
+    "tool_request_rejected",
 }
 
 

@@ -23,6 +23,12 @@ export interface WorkflowNodeConfig {
   prompt?: string;
   modelPolicy?: ModelPolicy;
   allowedTools?: string[];
+  // dynamic tool use (Phase 16; see docs/agents.md)
+  executionMode?: "single" | "tools";
+  maxIterations?: number;
+  maxToolCalls?: number;
+  onLimit?: "final_answer" | "fail";
+  toolCallMode?: "auto" | "native" | "structured";
   maxRetries?: number;
   timeoutMs?: number;
   maxCostUsd?: number;

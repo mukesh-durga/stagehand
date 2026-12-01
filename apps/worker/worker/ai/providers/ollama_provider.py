@@ -30,12 +30,33 @@ from worker.ai.providers.base import (
 )
 
 
+def _parse_tool_calls(raw: Any) -> list[dict[str, Any]] | None:
+    """Ollama returns [{"function": {"name", "arguments"}}]; arguments may be a
+    dict or a JSON string depending on the model template."""
+    if not raw:
+        return None
+    calls = []
+    for item in raw:
+        fn = (item or {}).get("function") or {}
+        args = fn.get("arguments")
+        if isinstance(args, str):
+            try:
+                args = json.loads(args)
+            except ValueError:
+                args = {"_unparsed": args}
+        calls.append({"name": str(fn.get("name") or ""), "arguments": args if isinstance(args, dict) else {}})
+    return calls or None
+
+
 class ModelNotAvailableError(Exception):
     """The requested model is not installed/served. Permanent: not retried."""
 
 
 class OllamaProvider(ModelProvider):
     kind = "ollama"
+    # Ollama's /api/chat accepts "tools" and returns message.tool_calls for
+    # models whose template supports it (qwen2.5, llama3.2: probed in Phase 16).
+    supports_native_tools = True
 
     def __init__(self, base_url: str = "http://localhost:11434", *, timeout_s: float = 120.0) -> None:
         self.base_url = base_url.rstrip("/")
@@ -69,6 +90,7 @@ class OllamaProvider(ModelProvider):
         stream: bool = False,
         on_token: Callable[[str], None] | None = None,
         seed: int | None = None,
+        tools: list[dict[str, Any]] | None = None,
     ) -> ModelResponse:
         payload: dict[str, Any] = {
             "model": model,
@@ -80,13 +102,18 @@ class OllamaProvider(ModelProvider):
             payload["options"]["seed"] = seed
         if format is not None:
             payload["format"] = format
+        if tools:
+            payload["tools"] = tools
 
         start = time.monotonic()
+        tool_calls = None
         if stream:
             text, final = self._stream(payload, on_token)
         else:
             final = self._post("/api/chat", payload)
-            text = (final.get("message") or {}).get("content", "")
+            message = final.get("message") or {}
+            text = message.get("content", "")
+            tool_calls = _parse_tool_calls(message.get("tool_calls"))
         latency_ms = int((time.monotonic() - start) * 1000)
 
         has_usage = "eval_count" in final or "prompt_eval_count" in final
@@ -105,6 +132,7 @@ class OllamaProvider(ModelProvider):
             },
             usage_reported=has_usage,
             cost_source="local_compute",
+            tool_calls=tool_calls,
         )
 
     # --- HTTP -------------------------------------------------------------

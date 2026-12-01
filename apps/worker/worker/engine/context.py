@@ -67,6 +67,18 @@ class ExecutionContext:
             return self.store.use(fn)
         return fn(self.db)
 
+    def node_progress(self, node_id: str, key: str) -> Any:
+        """Progress saved by an earlier attempt of this step (recovery), or None."""
+        cp = (self.checkpoints or {}).get(node_id)
+        if cp is None or getattr(cp, "status", None) == "completed":
+            return None
+        return (getattr(cp, "checkpoint_json", None) or {}).get(key)
+
+    def save_node_progress(self, node_id: str, key: str, value: Any) -> None:
+        """Durably record intra-step progress (no-op without a run lease)."""
+        if self.store is not None and self.lease is not None and self.run is not None:
+            self.store.save_node_progress(self.lease, self.run.id, node_id, key, value)
+
     def elapsed_seconds(self) -> float:
         return time.monotonic() - self._started_monotonic
 

@@ -43,7 +43,7 @@ Disk free at start: 108 GiB.
 |---|---|---|---|
 | 14 | Independent implementation audit | done (API 234, worker 236, web 7) | see git log |
 | 15 | Distributed correctness & advanced fault injection | done (API 236, worker 258) | see git log |
-| 16 | Dynamic agent execution & tool calling | pending | |
+| 16 | Dynamic agent execution & tool calling | done (API 243, worker 268, web 10) | see git log |
 | 17 | Cancellation-aware provider execution | pending | |
 | 18 | Live adaptive routing & nonstationary learning | pending | |
 | 19 | Evaluation framework expansion | pending | |
@@ -84,6 +84,21 @@ Disk free at start: 108 GiB.
   dep) for LedgerMachine + OwnershipMachine (real PG; mutation-checked).
   docs/runtime-guarantees.md = invariants I1-I21 + boundaries.
 
+- E4. Phase 16: agent `executionMode: tools` = bounded loop in
+  worker/engine/agent_loop.py. Native tool calling (Ollama `tools`, probed:
+  qwen2.5 0.5b/3b and llama3.2:3b all emit `tool_calls`) with a validated
+  structured-JSON fallback (`toolCallMode`). Allowlist fixed at save time,
+  schema-validated args, rejections traced (`tool_request_rejected`), repeated
+  out-of-policy requests -> `agent_policy_violation`; limits -> `onLimit`.
+  Durability: decision (with call_index) checkpointed before tools run,
+  observation after each call (fenced `save_node_progress`); recovery resumes,
+  side effects dedupe via receipt (run, node, call_index). Two read-only local
+  tools added (kb_search, order_lookup). Probe evals/agent_probe.py (8 tasks x
+  2 modes x 3 models, real Ollama) -> evals/results/agent_probe.json and
+  docs/agents.md. The probe's first run exposed weak kb_search ranking (plain
+  overlap); switched to IDF weighting with a regression test and re-ran.
+  Hypothesis example DB had been committed in Phase 15: untracked + ignored.
+
 ## Phase backlog from the audit
 
 - P15: A-DX-1..8, S-DX-1..3, A-TL-6, A-TR-2/3/5.
@@ -97,6 +112,6 @@ Disk free at start: 108 GiB.
 
 ## Next task
 
-Phase 16: dynamic agent execution (model-selected tool calls, bounded loop,
-durable per-call checkpoints/receipts with call_index, builder + trace UI).
-First check whether qwen2.5 / llama3.2 support Ollama native tool calling.
+Phase 17: cancellation-aware provider execution and resource management.
+Backlog: A-TL-4, A-DX-4 (in-call cancellation), S-DX-2/3, Ollama server-side
+cancel (closing the HTTP stream aborts generation?). Measure before claiming.

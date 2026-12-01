@@ -1,5 +1,6 @@
 """Tests for workflow CRUD, versioning, and graph validation."""
 
+import pytest
 import uuid
 from typing import Any
 
@@ -174,3 +175,36 @@ def test_list_workflows_is_paginated_without_n_plus_one(client, db_session) -> N
     assert len(page) == 3
     version_queries = [s for s in statements if "FROM workflow_versions" in s]
     assert len(version_queries) == 1
+
+
+def _agent_graph(**cfg):
+    return {
+        "nodes": [
+            {"id": "in", "type": "input", "position": {"x": 0, "y": 0}, "config": {}},
+            {"id": "ag", "type": "agent", "position": {"x": 1, "y": 0}, "config": cfg},
+            {"id": "out", "type": "output", "position": {"x": 2, "y": 0}, "config": {}},
+        ],
+        "edges": [{"id": "1", "source": "in", "target": "ag"}, {"id": "2", "source": "ag", "target": "out"}],
+    }
+
+
+@pytest.mark.parametrize(
+    "cfg,needle",
+    [
+        ({"executionMode": "tools"}, "allowedTools"),
+        ({"executionMode": "tools", "allowedTools": ["shell"]}, "unknown tools"),
+        ({"executionMode": "tools", "allowedTools": ["calculator"], "maxIterations": 50}, "maxIterations"),
+        ({"executionMode": "tools", "allowedTools": ["calculator"], "toolCallMode": "magic"}, "toolCallMode"),
+        ({"executionMode": "tools", "allowedTools": ["calculator"], "onLimit": "ignore"}, "onLimit"),
+        ({"executionMode": "loop"}, "executionMode"),
+    ],
+)
+def test_invalid_dynamic_agents_are_rejected(client, cfg, needle) -> None:
+    resp = client.post("/workflows", json={"name": "a", "graph": _agent_graph(**cfg)})
+    assert resp.status_code == 400 and needle in resp.json()["detail"]
+
+
+def test_valid_dynamic_agent_is_saved(client) -> None:
+    graph = _agent_graph(executionMode="tools", allowedTools=["kb_search", "order_lookup"],
+                         maxIterations=4, maxToolCalls=3, onLimit="fail", toolCallMode="auto")
+    assert client.post("/workflows", json={"name": "a", "graph": graph}).status_code == 201

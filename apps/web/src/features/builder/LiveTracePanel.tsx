@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { agentSummary } from "@/lib/traceSummary";
 import { cn } from "@/lib/utils";
 import type { TraceEvent } from "@/types";
 
@@ -14,7 +15,8 @@ interface LiveTracePanelProps {
 }
 
 function eventBadgeVariant(eventType: string) {
-  if (eventType.endsWith("_failed")) return "destructive" as const;
+  if (eventType.endsWith("_failed") || eventType === "tool_request_rejected")
+    return "destructive" as const;
   if (eventType.endsWith("_completed")) return "success" as const;
   if (eventType === "retry_scheduled" || eventType === "fallback_used")
     return "muted" as const;
@@ -80,6 +82,7 @@ export function LiveTracePanel({ runId, runStatus, events, onClose }: LiveTraceP
                 {e.node_id && <span className="text-muted-foreground">{e.node_id}</span>}
                 {e.model_name && <span className="text-violet-400">{e.model_name}</span>}
                 {e.tool_name && <span className="text-amber-400">{e.tool_name}</span>}
+                {agentSummary(e) && <span className="text-sky-400">{agentSummary(e)}</span>}
                 {typeof e.metadata_json?.attempt === "number" && (
                   <span className="text-muted-foreground">
                     attempt {e.metadata_json.attempt}

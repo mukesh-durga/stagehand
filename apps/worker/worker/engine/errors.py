@@ -66,6 +66,15 @@ class RunCancelledError(EngineError):
     """The run was cancelled (e.g. a sibling branch failed or ownership was lost)."""
 
 
+class AgentLimitError(EngineError):
+    """A dynamic agent hit an iteration / tool-call / token / time limit and its
+    termination behavior is "fail"."""
+
+
+class AgentPolicyError(EngineError):
+    """A dynamic agent repeatedly requested tools outside its allowlist."""
+
+
 # Stable, machine-readable termination reasons stored on workflow_runs.
 TERMINATION_REASONS = {
     "completed",
@@ -76,6 +85,8 @@ TERMINATION_REASONS = {
     "validation_failed",
     "cancelled",
     "needs_reconciliation",
+    "agent_limit",
+    "agent_policy_violation",
     "error",
 }
 
@@ -93,6 +104,10 @@ def termination_reason_for(exc: BaseException) -> str:
         return "cancelled"
     if isinstance(exc, ReconciliationRequiredError):
         return "needs_reconciliation"
+    if isinstance(exc, AgentLimitError):
+        return "agent_limit"
+    if isinstance(exc, AgentPolicyError):
+        return "agent_policy_violation"
     if isinstance(exc, EngineError):
         return "node_failed"
     return "error"

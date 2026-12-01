@@ -145,6 +145,113 @@
       "timeout_ms": 2000
     },
     {
+      "description": "Search the internal knowledge base (policies, procedures). Returns the best-matching articles.",
+      "idempotency": "natural",
+      "input_schema": {
+        "properties": {
+          "query": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
+          },
+          "top_k": {
+            "default": 2,
+            "maximum": 5,
+            "minimum": 1,
+            "title": "Top K",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "KbSearchInput",
+        "type": "object"
+      },
+      "max_retries": 1,
+      "name": "kb_search",
+      "output_schema": {
+        "properties": {
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "query",
+          "results"
+        ],
+        "title": "KbSearchOutput",
+        "type": "object"
+      },
+      "reconciliation": "not_needed",
+      "side_effect": false,
+      "timeout_ms": 2000
+    },
+    {
+      "description": "Look up an order's status, carrier and ETA by order id (format A-1234).",
+      "idempotency": "natural",
+      "input_schema": {
+        "properties": {
+          "order_id": {
+            "pattern": "^[A-Z]-\\d{4}$",
+            "title": "Order Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
+        ],
+        "title": "OrderLookupInput",
+        "type": "object"
+      },
+      "max_retries": 1,
+      "name": "order_lookup",
+      "output_schema": {
+        "properties": {
+          "found": {
+            "title": "Found",
+            "type": "boolean"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Order"
+          },
+          "order_id": {
+            "title": "Order Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "found"
+        ],
+        "title": "OrderLookupOutput",
+        "type": "object"
+      },
+      "reconciliation": "not_needed",
+      "side_effect": false,
+      "timeout_ms": 2000
+    },
+    {
       "description": "Create a support ticket (local demo ticketing system; idempotent).",
       "idempotency": "transactional",
       "input_schema": {

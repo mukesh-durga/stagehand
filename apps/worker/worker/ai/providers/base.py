@@ -4,8 +4,9 @@ from typing import Any
 
 from pydantic import BaseModel
 
-# A chat message: {"role": "system"|"user"|"assistant", "content": "..."}
-Message = dict[str, str]
+# A chat message: {"role": "system"|"user"|"assistant"|"tool", "content": "..."}.
+# Assistant messages may carry "tool_calls"; tool messages carry "tool_name".
+Message = dict[str, Any]
 
 
 class ModelProviderError(Exception):
@@ -37,6 +38,8 @@ class ModelResponse(BaseModel):
     usage_reported: bool = True
     # Provenance of estimated_cost_usd (see worker.ai.pricing).
     cost_source: str = ""
+    # Structured tool requests: [{"name": str, "arguments": dict}] (None = none).
+    tool_calls: list[dict[str, Any]] | None = None
 
 
 class ModelProvider:
@@ -47,6 +50,8 @@ class ModelProvider:
     """
 
     kind: str = "unknown"
+    # True when generate(tools=[...]) returns structured tool_calls natively.
+    supports_native_tools: bool = False
 
     def generate(
         self,

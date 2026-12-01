@@ -319,6 +319,27 @@ class RunStore:
 
     # --- checkpoints -----------------------------------------------------
 
+    def save_node_progress(self, lease: Lease, run_id: uuid.UUID, node_id: str,
+                           key: str, value: Any) -> None:
+        """Fenced, atomic update of one key in a step's ``checkpoint_json``.
+
+        Used for intra-step progress (a dynamic agent's decisions and completed
+        tool calls) so recovery resumes the step instead of replaying it.
+        """
+        import json as _json
+
+        with self._tx():
+            self._fence(lease)
+            self.db.execute(
+                text(
+                    "UPDATE node_executions SET checkpoint_json = "
+                    "coalesce(checkpoint_json, '{}'::jsonb) || jsonb_build_object(:k, CAST(:v AS jsonb)) "
+                    "WHERE run_id = :r AND node_id = :n"
+                ),
+                {"k": key, "v": _json.dumps(clean_for_db(value), default=str), "r": run_id, "n": node_id},
+            )
+            self.db.commit()
+
     def load_checkpoints(self, run_id: uuid.UUID) -> dict[str, NodeExecution]:
         with self._tx():
             rows = self.db.scalars(

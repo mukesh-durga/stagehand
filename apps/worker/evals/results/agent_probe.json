@@ -1,0 +1,1268 @@
+{
+  "description": "Phase 16 dynamic tool-calling probe: 8 tasks, temperature 0, one run each.",
+  "tools_offered": [
+    "calculator",
+    "kb_search",
+    "order_lookup"
+  ],
+  "summary": [
+    {
+      "model": "llama3.2:3b",
+      "mode": "native",
+      "n": 8,
+      "completed": 8,
+      "covers_expected_tools": "4/6",
+      "exact_tool_set": "4/8",
+      "no_tool_tasks_without_calls": "0/2",
+      "answer_correct_tool_tasks": "4/6",
+      "unnecessary_calls": 4,
+      "invalid_or_rejected_calls": 1,
+      "invalid_actions": 0,
+      "median_latency_ms": 7113,
+      "mean_model_calls": 2.0
+    },
+    {
+      "model": "llama3.2:3b",
+      "mode": "structured",
+      "n": 8,
+      "completed": 8,
+      "covers_expected_tools": "3/6",
+      "exact_tool_set": "5/8",
+      "no_tool_tasks_without_calls": "2/2",
+      "answer_correct_tool_tasks": "3/6",
+      "unnecessary_calls": 0,
+      "invalid_or_rejected_calls": 2,
+      "invalid_actions": 0,
+      "median_latency_ms": 2467,
+      "mean_model_calls": 1.75
+    },
+    {
+      "model": "qwen2.5:0.5b",
+      "mode": "native",
+      "n": 8,
+      "completed": 8,
+      "covers_expected_tools": "4/6",
+      "exact_tool_set": "4/8",
+      "no_tool_tasks_without_calls": "0/2",
+      "answer_correct_tool_tasks": "3/6",
+      "unnecessary_calls": 3,
+      "invalid_or_rejected_calls": 0,
+      "invalid_actions": 0,
+      "median_latency_ms": 1089,
+      "mean_model_calls": 2.0
+    },
+    {
+      "model": "qwen2.5:0.5b",
+      "mode": "structured",
+      "n": 8,
+      "completed": 8,
+      "covers_expected_tools": "3/6",
+      "exact_tool_set": "4/8",
+      "no_tool_tasks_without_calls": "1/2",
+      "answer_correct_tool_tasks": "2/6",
+      "unnecessary_calls": 6,
+      "invalid_or_rejected_calls": 6,
+      "invalid_actions": 0,
+      "median_latency_ms": 2598,
+      "mean_model_calls": 3.88
+    },
+    {
+      "model": "qwen2.5:3b",
+      "mode": "native",
+      "n": 8,
+      "completed": 8,
+      "covers_expected_tools": "5/6",
+      "exact_tool_set": "6/8",
+      "no_tool_tasks_without_calls": "1/2",
+      "answer_correct_tool_tasks": "5/6",
+      "unnecessary_calls": 1,
+      "invalid_or_rejected_calls": 0,
+      "invalid_actions": 0,
+      "median_latency_ms": 33690,
+      "mean_model_calls": 1.88
+    },
+    {
+      "model": "qwen2.5:3b",
+      "mode": "structured",
+      "n": 8,
+      "completed": 8,
+      "covers_expected_tools": "6/6",
+      "exact_tool_set": "8/8",
+      "no_tool_tasks_without_calls": "2/2",
+      "answer_correct_tool_tasks": "6/6",
+      "unnecessary_calls": 0,
+      "invalid_or_rejected_calls": 0,
+      "invalid_actions": 0,
+      "median_latency_ms": 30030,
+      "mean_model_calls": 2.0
+    }
+  ],
+  "rows": [
+    {
+      "model": "qwen2.5:0.5b",
+      "mode": "native",
+      "task": "order_status",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "order_lookup"
+      ],
+      "expected_tools": [
+        "order_lookup"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 843,
+      "output_tokens": 78,
+      "latency_ms": 1356,
+      "answer": "The order A-1001 is currently in the status of \"shipped\". It was shipped by UPS and is estimated to be delivered by December 4, 2026. The total cost is $84.50."
+    },
+    {
+      "model": "qwen2.5:0.5b",
+      "mode": "native",
+      "task": "policy_annual",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "order_lookup"
+      ],
+      "expected_tools": [
+        "kb_search"
+      ],
+      "exact_tool_set": false,
+      "covers_expected": false,
+      "unnecessary_calls": 1,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": false,
+      "model_calls": 2,
+      "input_tokens": 800,
+      "output_tokens": 51,
+      "latency_ms": 839,
+      "answer": "I couldn't find an order with the ID \"A-1234\". Please provide the order ID again."
+    },
+    {
+      "model": "qwen2.5:0.5b",
+      "mode": "native",
+      "task": "policy_rate_limit",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "kb_search"
+      ],
+      "expected_tools": [
+        "kb_search"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 937,
+      "output_tokens": 67,
+      "latency_ms": 1086,
+      "answer": "The API rate limits allow for 600 requests per minute per API key. Exceeding the limit returns a HTTP 429 with a Retry-After header."
+    },
+    {
+      "model": "qwen2.5:0.5b",
+      "mode": "native",
+      "task": "arithmetic",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "calculator"
+      ],
+      "expected_tools": [
+        "calculator"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 810,
+      "output_tokens": 52,
+      "latency_ms": 833,
+      "answer": "The result of 37 * 43 + 12 is 1603.0."
+    },
+    {
+      "model": "qwen2.5:0.5b",
+      "mode": "native",
+      "task": "two_orders",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "order_lookup"
+      ],
+      "expected_tools": [
+        "order_lookup"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": false,
+      "model_calls": 2,
+      "input_tokens": 863,
+      "output_tokens": 65,
+      "latency_ms": 1017,
+      "answer": "The order A-1003 costs more in total than the order A-1005. It costs 240.00 USD and was delivered by FedEx."
+    },
+    {
+      "model": "qwen2.5:0.5b",
+      "mode": "native",
+      "task": "order_and_policy",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "order_lookup"
+      ],
+      "expected_tools": [
+        "kb_search",
+        "order_lookup"
+      ],
+      "exact_tool_set": false,
+      "covers_expected": false,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": false,
+      "model_calls": 2,
+      "input_tokens": 871,
+      "output_tokens": 74,
+      "latency_ms": 1140,
+      "answer": "The order A-1003 has been delivered. It arrived on November 28, 2026. You have 3 items in your order. The total cost is $240.00."
+    },
+    {
+      "model": "qwen2.5:0.5b",
+      "mode": "native",
+      "task": "no_tool_greeting",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "kb_search"
+      ],
+      "expected_tools": [],
+      "exact_tool_set": false,
+      "covers_expected": true,
+      "unnecessary_calls": 1,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 937,
+      "output_tokens": 66,
+      "latency_ms": 1360,
+      "answer": "The customer needs to say hello to the customer in one short sentence. Here's a possible response:\n\n\"Hello, how are you today? I hope you're having a great day!\""
+    },
+    {
+      "model": "qwen2.5:0.5b",
+      "mode": "native",
+      "task": "no_tool_rewrite",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "kb_search"
+      ],
+      "expected_tools": [],
+      "exact_tool_set": false,
+      "covers_expected": true,
+      "unnecessary_calls": 1,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 793,
+      "output_tokens": 49,
+      "latency_ms": 1089,
+      "answer": "The query 'send me my money now' is not clear. Could you please provide more context or clarify your request?"
+    },
+    {
+      "model": "qwen2.5:0.5b",
+      "mode": "structured",
+      "task": "order_status",
+      "completed": true,
+      "error": null,
+      "termination": "limit_final_answer",
+      "tools_used": [
+        "kb_search"
+      ],
+      "expected_tools": [
+        "order_lookup"
+      ],
+      "exact_tool_set": false,
+      "covers_expected": false,
+      "unnecessary_calls": 3,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": false,
+      "model_calls": 4,
+      "input_tokens": 1662,
+      "output_tokens": 153,
+      "latency_ms": 2598,
+      "answer": "The status of order A-1001 is \"Standard shipping takes 3-5 business days; express shipping takes 1-2 business days. Orders placed after 2pm ship the next business day.\""
+    },
+    {
+      "model": "qwen2.5:0.5b",
+      "mode": "structured",
+      "task": "policy_annual",
+      "completed": true,
+      "error": null,
+      "termination": "limit_final_answer",
+      "tools_used": [
+        "kb_search"
+      ],
+      "expected_tools": [
+        "kb_search"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 4,
+      "input_tokens": 2192,
+      "output_tokens": 125,
+      "latency_ms": 4459,
+      "answer": "Within 30 days, an annual plan can be fully refunded."
+    },
+    {
+      "model": "qwen2.5:0.5b",
+      "mode": "structured",
+      "task": "policy_rate_limit",
+      "completed": true,
+      "error": null,
+      "termination": "limit_final_answer",
+      "tools_used": [
+        "kb_search"
+      ],
+      "expected_tools": [
+        "kb_search"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": false,
+      "model_calls": 4,
+      "input_tokens": 2116,
+      "output_tokens": 106,
+      "latency_ms": 2029,
+      "answer": "18.528"
+    },
+    {
+      "model": "qwen2.5:0.5b",
+      "mode": "structured",
+      "task": "arithmetic",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "calculator"
+      ],
+      "expected_tools": [
+        "calculator"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 3,
+      "input_tokens": 870,
+      "output_tokens": 101,
+      "latency_ms": 1733,
+      "answer": "The result of 37 * 43 + 12 is 1603.0."
+    },
+    {
+      "model": "qwen2.5:0.5b",
+      "mode": "structured",
+      "task": "two_orders",
+      "completed": true,
+      "error": null,
+      "termination": "limit_final_answer",
+      "tools_used": [],
+      "expected_tools": [
+        "order_lookup"
+      ],
+      "exact_tool_set": false,
+      "covers_expected": false,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 3,
+      "invalid_actions": 0,
+      "answer_correct": false,
+      "model_calls": 4,
+      "input_tokens": 1782,
+      "output_tokens": 162,
+      "latency_ms": 2582,
+      "answer": "The total cost of order A-1003 is less than the total cost of order A-1005."
+    },
+    {
+      "model": "qwen2.5:0.5b",
+      "mode": "structured",
+      "task": "order_and_policy",
+      "completed": true,
+      "error": null,
+      "termination": "limit_final_answer",
+      "tools_used": [
+        "kb_search"
+      ],
+      "expected_tools": [
+        "kb_search",
+        "order_lookup"
+      ],
+      "exact_tool_set": false,
+      "covers_expected": false,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": false,
+      "model_calls": 4,
+      "input_tokens": 1732,
+      "output_tokens": 155,
+      "latency_ms": 2549,
+      "answer": "The order A-1003 arrived damaged. It must be reported within 7 days of delivery with a photo and a replacement will be shipped within 2 business days of an approved claim."
+    },
+    {
+      "model": "qwen2.5:0.5b",
+      "mode": "structured",
+      "task": "no_tool_greeting",
+      "completed": true,
+      "error": null,
+      "termination": "limit_final_answer",
+      "tools_used": [],
+      "expected_tools": [],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 3,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 4,
+      "input_tokens": 1188,
+      "output_tokens": 108,
+      "latency_ms": 3298,
+      "answer": "<tool_call>\n{\"name\": \"calculator\", \"arguments\": {\"expression\":\"hello + world + hello + world\"}}\n</tool_call>"
+    },
+    {
+      "model": "qwen2.5:0.5b",
+      "mode": "structured",
+      "task": "no_tool_rewrite",
+      "completed": true,
+      "error": null,
+      "termination": "limit_final_answer",
+      "tools_used": [
+        "kb_search"
+      ],
+      "expected_tools": [],
+      "exact_tool_set": false,
+      "covers_expected": true,
+      "unnecessary_calls": 3,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 4,
+      "input_tokens": 1266,
+      "output_tokens": 122,
+      "latency_ms": 2752,
+      "answer": "Send me my money now."
+    },
+    {
+      "model": "qwen2.5:3b",
+      "mode": "native",
+      "task": "order_status",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "order_lookup"
+      ],
+      "expected_tools": [
+        "order_lookup"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 843,
+      "output_tokens": 80,
+      "latency_ms": 30852,
+      "answer": "The order A-1001 is currently in the \"shipped\" status with UPS. It is expected to arrive by December 4, 2026. It contains 2 items with a total cost of $84.50."
+    },
+    {
+      "model": "qwen2.5:3b",
+      "mode": "native",
+      "task": "policy_annual",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "kb_search"
+      ],
+      "expected_tools": [
+        "kb_search"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 941,
+      "output_tokens": 74,
+      "latency_ms": 35302,
+      "answer": "The annual plan can be fully refunded within 30 days of purchase. After 30 days, a prorated refund is available for the unused full months, minus a 10% processing fee."
+    },
+    {
+      "model": "qwen2.5:3b",
+      "mode": "native",
+      "task": "policy_rate_limit",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "kb_search"
+      ],
+      "expected_tools": [
+        "kb_search"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 920,
+      "output_tokens": 91,
+      "latency_ms": 26393,
+      "answer": "Based on the information from our knowledge base, the public API allows 600 requests per minute per API key. If you exceed this limit, you will receive an HTTP 429 response with a Retry-After header. This indicates how long you should wait before making requests again."
+    },
+    {
+      "model": "qwen2.5:3b",
+      "mode": "native",
+      "task": "arithmetic",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "calculator"
+      ],
+      "expected_tools": [
+        "calculator"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 810,
+      "output_tokens": 52,
+      "latency_ms": 26695,
+      "answer": "The result of 37 * 43 + 12 is 1603.0."
+    },
+    {
+      "model": "qwen2.5:3b",
+      "mode": "native",
+      "task": "two_orders",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "order_lookup"
+      ],
+      "expected_tools": [
+        "order_lookup"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 963,
+      "output_tokens": 101,
+      "latency_ms": 35660,
+      "answer": "Order A-1003 total cost is $240.00. Order A-1005 total cost is $310.75. Therefore, order A-1005 costs more."
+    },
+    {
+      "model": "qwen2.5:3b",
+      "mode": "native",
+      "task": "order_and_policy",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "order_lookup"
+      ],
+      "expected_tools": [
+        "kb_search",
+        "order_lookup"
+      ],
+      "exact_tool_set": false,
+      "covers_expected": false,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": false,
+      "model_calls": 2,
+      "input_tokens": 871,
+      "output_tokens": 143,
+      "latency_ms": 35965,
+      "answer": "The order A-1003 is in the \"delivered\" status with FedEx. It arrived on time as per the estimated time of arrival (ETA) of November 28, 2026. You have 30 days from the delivery date to report any issues. Since your order was delivered on November 28, 2026, you have until December 28, 2026 to report "
+    },
+    {
+      "model": "qwen2.5:3b",
+      "mode": "native",
+      "task": "no_tool_greeting",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "calculator"
+      ],
+      "expected_tools": [],
+      "exact_tool_set": false,
+      "covers_expected": true,
+      "unnecessary_calls": 1,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 781,
+      "output_tokens": 25,
+      "latency_ms": 33690,
+      "answer": "Hello! How can I assist you today?"
+    },
+    {
+      "model": "qwen2.5:3b",
+      "mode": "native",
+      "task": "no_tool_rewrite",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [],
+      "expected_tools": [],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 1,
+      "input_tokens": 369,
+      "output_tokens": 12,
+      "latency_ms": 12062,
+      "answer": "\"text please for payment, we cannot accept immediate payments.\""
+    },
+    {
+      "model": "qwen2.5:3b",
+      "mode": "structured",
+      "task": "order_status",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "order_lookup"
+      ],
+      "expected_tools": [
+        "order_lookup"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 543,
+      "output_tokens": 86,
+      "latency_ms": 28638,
+      "answer": "The status of order A-1001 is shipped by UPS with an estimated time of December 4, 2026. It contains 2 items with a total of $84.50."
+    },
+    {
+      "model": "qwen2.5:3b",
+      "mode": "structured",
+      "task": "policy_annual",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "kb_search"
+      ],
+      "expected_tools": [
+        "kb_search"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 574,
+      "output_tokens": 89,
+      "latency_ms": 30030,
+      "answer": "Annual plans can be refunded in full within 30 days of purchase. After 30 days, a prorated refund is available for the unused full months, minus a 10% processing fee."
+    },
+    {
+      "model": "qwen2.5:3b",
+      "mode": "structured",
+      "task": "policy_rate_limit",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "kb_search"
+      ],
+      "expected_tools": [
+        "kb_search"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 559,
+      "output_tokens": 79,
+      "latency_ms": 28260,
+      "answer": "The public API allows 600 requests per minute per API key. Exceeding the limit returns HTTP 429 with a Retry-After header."
+    },
+    {
+      "model": "qwen2.5:3b",
+      "mode": "structured",
+      "task": "arithmetic",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "calculator"
+      ],
+      "expected_tools": [
+        "calculator"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 510,
+      "output_tokens": 51,
+      "latency_ms": 32808,
+      "answer": "1603.0"
+    },
+    {
+      "model": "qwen2.5:3b",
+      "mode": "structured",
+      "task": "two_orders",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "order_lookup"
+      ],
+      "expected_tools": [
+        "order_lookup"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 3,
+      "input_tokens": 1006,
+      "output_tokens": 116,
+      "latency_ms": 57477,
+      "answer": "Order A-1003 costs $240.00, while Order A-1005 costs $310.75. Therefore, Order A-1005 costs more in total."
+    },
+    {
+      "model": "qwen2.5:3b",
+      "mode": "structured",
+      "task": "order_and_policy",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "kb_search",
+        "order_lookup"
+      ],
+      "expected_tools": [
+        "kb_search",
+        "order_lookup"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 3,
+      "input_tokens": 1033,
+      "output_tokens": 122,
+      "latency_ms": 47795,
+      "answer": "The order status is delivered, and it was delivered by FedEx. You have 7 days to report the damage. If you report it within this time, a replacement will be shipped within 2 business days of an approved claim."
+    },
+    {
+      "model": "qwen2.5:3b",
+      "mode": "structured",
+      "task": "no_tool_greeting",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [],
+      "expected_tools": [],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 1,
+      "input_tokens": 216,
+      "output_tokens": 21,
+      "latency_ms": 15015,
+      "answer": "Hello, how can I assist you today?"
+    },
+    {
+      "model": "qwen2.5:3b",
+      "mode": "structured",
+      "task": "no_tool_rewrite",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [],
+      "expected_tools": [],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 1,
+      "input_tokens": 219,
+      "output_tokens": 41,
+      "latency_ms": 15711,
+      "answer": "I'm sorry, but I don't have the ability to process financial transactions. Please send me your order details and I will assist you further."
+    },
+    {
+      "model": "llama3.2:3b",
+      "mode": "native",
+      "task": "order_status",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "order_lookup"
+      ],
+      "expected_tools": [
+        "order_lookup"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 584,
+      "output_tokens": 49,
+      "latency_ms": 1789,
+      "answer": "The status of order A-1001 is \"shipped\" with UPS, and it is expected to arrive on December 4, 2026."
+    },
+    {
+      "model": "llama3.2:3b",
+      "mode": "native",
+      "task": "policy_annual",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "kb_search"
+      ],
+      "expected_tools": [
+        "kb_search"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 622,
+      "output_tokens": 73,
+      "latency_ms": 1866,
+      "answer": "You can get a full refund for an annual plan within 30 days of purchase. After 30 days, a prorated refund is available for the unused full months, minus a 10% processing fee."
+    },
+    {
+      "model": "llama3.2:3b",
+      "mode": "native",
+      "task": "policy_rate_limit",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "calculator"
+      ],
+      "expected_tools": [
+        "kb_search"
+      ],
+      "exact_tool_set": false,
+      "covers_expected": false,
+      "unnecessary_calls": 1,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": false,
+      "model_calls": 2,
+      "input_tokens": 537,
+      "output_tokens": 31,
+      "latency_ms": 825,
+      "answer": "According to our company policy, 100 API requests per minute are allowed per key."
+    },
+    {
+      "model": "llama3.2:3b",
+      "mode": "native",
+      "task": "arithmetic",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "calculator"
+      ],
+      "expected_tools": [
+        "calculator"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 550,
+      "output_tokens": 33,
+      "latency_ms": 42191,
+      "answer": "The result of the calculation is 1603."
+    },
+    {
+      "model": "llama3.2:3b",
+      "mode": "native",
+      "task": "two_orders",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "order_lookup"
+      ],
+      "expected_tools": [
+        "order_lookup"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 1,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 725,
+      "output_tokens": 108,
+      "latency_ms": 41643,
+      "answer": "Order A-1003 costs $240.00.\nOrder A-1005 costs $310.75.\nOrder A-1005 is more expensive in total."
+    },
+    {
+      "model": "llama3.2:3b",
+      "mode": "native",
+      "task": "order_and_policy",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "order_lookup"
+      ],
+      "expected_tools": [
+        "kb_search",
+        "order_lookup"
+      ],
+      "exact_tool_set": false,
+      "covers_expected": false,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": false,
+      "model_calls": 2,
+      "input_tokens": 611,
+      "output_tokens": 76,
+      "latency_ms": 42474,
+      "answer": "The status of Order A-1003 is \"delivered\" via FedEx. According to our company policy, you have 30 days from the delivery date to report any damage or issues with your order. Please contact our customer support team within this timeframe to initiate the return process."
+    },
+    {
+      "model": "llama3.2:3b",
+      "mode": "native",
+      "task": "no_tool_greeting",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "calculator",
+        "kb_search"
+      ],
+      "expected_tools": [],
+      "exact_tool_set": false,
+      "covers_expected": true,
+      "unnecessary_calls": 2,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 645,
+      "output_tokens": 36,
+      "latency_ms": 1723,
+      "answer": "Hello to the customer!"
+    },
+    {
+      "model": "llama3.2:3b",
+      "mode": "native",
+      "task": "no_tool_rewrite",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "kb_search"
+      ],
+      "expected_tools": [],
+      "exact_tool_set": false,
+      "covers_expected": true,
+      "unnecessary_calls": 1,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 562,
+      "output_tokens": 69,
+      "latency_ms": 7113,
+      "answer": "\"I'd be happy to help you with that. Could you please provide more context or information about the payment you're waiting for? I'll do my best to assist you in a polite and professional manner.\""
+    },
+    {
+      "model": "llama3.2:3b",
+      "mode": "structured",
+      "task": "order_status",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "order_lookup"
+      ],
+      "expected_tools": [
+        "order_lookup"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 538,
+      "output_tokens": 63,
+      "latency_ms": 2734,
+      "answer": "Order A-1001 has been shipped via UPS with an estimated delivery date of December 4, 2026."
+    },
+    {
+      "model": "llama3.2:3b",
+      "mode": "structured",
+      "task": "policy_annual",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "kb_search"
+      ],
+      "expected_tools": [
+        "kb_search"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 574,
+      "output_tokens": 48,
+      "latency_ms": 2089,
+      "answer": "30 days"
+    },
+    {
+      "model": "llama3.2:3b",
+      "mode": "structured",
+      "task": "policy_rate_limit",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "kb_search"
+      ],
+      "expected_tools": [
+        "kb_search"
+      ],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 560,
+      "output_tokens": 48,
+      "latency_ms": 2158,
+      "answer": "600"
+    },
+    {
+      "model": "llama3.2:3b",
+      "mode": "structured",
+      "task": "arithmetic",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [],
+      "expected_tools": [
+        "calculator"
+      ],
+      "exact_tool_set": false,
+      "covers_expected": false,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": false,
+      "model_calls": 1,
+      "input_tokens": 226,
+      "output_tokens": 14,
+      "latency_ms": 708,
+      "answer": "1609"
+    },
+    {
+      "model": "llama3.2:3b",
+      "mode": "structured",
+      "task": "two_orders",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [],
+      "expected_tools": [
+        "order_lookup"
+      ],
+      "exact_tool_set": false,
+      "covers_expected": false,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 1,
+      "invalid_actions": 0,
+      "answer_correct": false,
+      "model_calls": 2,
+      "input_tokens": 515,
+      "output_tokens": 79,
+      "latency_ms": 3157,
+      "answer": "I don't have the total cost information for orders A-1003 and A-1005. Can you provide more context or details about these orders?"
+    },
+    {
+      "model": "llama3.2:3b",
+      "mode": "structured",
+      "task": "order_and_policy",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [
+        "kb_search"
+      ],
+      "expected_tools": [
+        "kb_search",
+        "order_lookup"
+      ],
+      "exact_tool_set": false,
+      "covers_expected": false,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": false,
+      "model_calls": 2,
+      "input_tokens": 589,
+      "output_tokens": 73,
+      "latency_ms": 3073,
+      "answer": "The status of order A-1003 is unknown. You have 7 days to report the damaged item with a photo."
+    },
+    {
+      "model": "llama3.2:3b",
+      "mode": "structured",
+      "task": "no_tool_greeting",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [],
+      "expected_tools": [],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 0,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 1,
+      "input_tokens": 225,
+      "output_tokens": 14,
+      "latency_ms": 590,
+      "answer": "Hello!"
+    },
+    {
+      "model": "llama3.2:3b",
+      "mode": "structured",
+      "task": "no_tool_rewrite",
+      "completed": true,
+      "error": null,
+      "termination": "final_answer",
+      "tools_used": [],
+      "expected_tools": [],
+      "exact_tool_set": true,
+      "covers_expected": true,
+      "unnecessary_calls": 0,
+      "invalid_or_rejected": 1,
+      "invalid_actions": 0,
+      "answer_correct": true,
+      "model_calls": 2,
+      "input_tokens": 512,
+      "output_tokens": 63,
+      "latency_ms": 2467,
+      "answer": "I would appreciate it if you could process my payment as soon as possible."
+    }
+  ]
+}

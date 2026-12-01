@@ -1,0 +1,7 @@
+{
+  "A-1001": {"status": "shipped", "carrier": "UPS", "eta": "2026-12-04", "items": 2, "total": 84.50},
+  "A-1002": {"status": "processing", "carrier": null, "eta": "2026-12-06", "items": 1, "total": 19.99},
+  "A-1003": {"status": "delivered", "carrier": "FedEx", "eta": "2026-11-28", "items": 3, "total": 240.00},
+  "A-1004": {"status": "cancelled", "carrier": null, "eta": null, "items": 1, "total": 12.00},
+  "A-1005": {"status": "shipped", "carrier": "USPS", "eta": "2026-12-05", "items": 5, "total": 310.75}
+}

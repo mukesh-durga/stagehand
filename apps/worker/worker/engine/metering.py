@@ -13,6 +13,8 @@ outstanding at run end is charged in full by ``BudgetLedger.settle_outstanding``
 
 from __future__ import annotations
 
+import json
+
 from dataclasses import dataclass
 from collections.abc import Callable
 from typing import Any
@@ -59,6 +61,9 @@ def metered_generate(
     messages = clean
     price = price_for(getattr(provider, "kind", "unknown"), model)
     est_input = estimate_input_tokens(messages)
+    if extra.get("tools"):
+        # Tool schemas are part of the prompt: reserve for them too.
+        est_input += len(json.dumps(extra["tools"], default=str)) // 3 + 8
     reserve_tokens = est_input + max_tokens
     reserve_cost = price.cost(est_input, max_tokens)
 
