@@ -52,7 +52,7 @@ DB tests errored with "password authentication failed" — environment, not code
 | 2 | Durable execution (Streams, leases, checkpoints) | done (API 123, worker 114) | see git log |
 | 3 | Idempotent tools & safe recovery | done (API 128, worker 130) | see git log |
 | 4 | Parallel DAG, scheduling, backpressure | done (API 136, worker 145) | see git log |
-| 5 | Benchmarks & fault injection | pending | |
+| 5 | Benchmarks & fault injection | done (results in docs/experiments.md) | see git log |
 | 6 | Real local LLM inference, routing, evals | pending | |
 | 7 | Security, multi-tenancy, API hardening | pending | |
 | 8 | Conditional router node | pending | |
@@ -102,6 +102,20 @@ DB tests errored with "password authentication failed" — environment, not code
   cancel via cancel_requested_at (migration 0014), admission control with
   pg_advisory_xact_lock -> 429 + Retry-After, GET /ops/queue, worker
   worker_max_concurrent_runs pool. Emitter lock + metadata.seq.
+- GAP (Phase 9): worker TraceEmitter persists only to Redis + ClickHouse; with
+  TRACE_STORAGE=postgres (no ClickHouse) the API sees no worker trace events, so
+  routing feedback/diff/eval tool_usage break. Add a PG trace sink to the worker.
+- D15. Phase 5: benchmarks/infra_bench.py (real worker subprocesses, mock
+  latency via MOCK_* settings, legacy 591f9d1 baseline via git archive +
+  legacy_worker.py), admission_bench.py (real uvicorn). Findings: durable runtime
+  ~10-13% slower than legacy steady state; sync ClickHouse insert -23% thr
+  (both Phase 10 targets). INCIDENT: during `docker pause stagehand-postgres`
+  the Colima VM restarted, stopping ALL containers incl. user's veylattice
+  project (they came back via restart policies). Container-pause scenarios now
+  opt-in. Harness writes results after every scenario.
+- Ollama 0.40.18 installed via brew; `ollama serve` runs as a session background
+  process (not a login service). Models: qwen2.5:0.5b (cheap), qwen2.5:3b
+  (strong), llama3.2:3b (judge), all Q4_K_M.
 - D13. PROCESS: python patch scripts must assert anchors are unique/non-empty
   (an empty slice once corrupted NodeConfigPanel.tsx; restored from git).
 - D11. Test infra: tests/test_durable.py uses real Redis + committed rows with

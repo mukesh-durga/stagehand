@@ -95,6 +95,19 @@ class Settings(BaseSettings):
     openai_max_concurrency: int = 8
     ollama_max_concurrency: int = 2
 
+    # Model provider: "auto" (OpenAI if OPENAI_API_KEY is set, else mock),
+    # "mock", "ollama" (local, free) or "openai".
+    model_provider: str = "auto"
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_timeout_s: float = 120.0
+
+    # Mock provider workload shaping (benchmarks / demos; no effect on real providers).
+    mock_latency_ms: int = 0
+    mock_latency_jitter_ms: int = 0
+    mock_failure_rate: float = 0.0  # transient ModelProviderError probability
+    mock_rate_limit_rate: float = 0.0  # simulated HTTP 429 probability
+    mock_seed: int = 7
+
     # AI providers / models (optional; mock provider is used when keys are absent)
     openai_api_key: str = ""
     anthropic_api_key: str = ""

@@ -1,0 +1,14 @@
+{
+  "capacity": 20,
+  "requests": 80,
+  "concurrency": 40,
+  "admitted": 20,
+  "refused_429": 60,
+  "other_statuses": [],
+  "over_admitted": 0,
+  "retry_after_header_present": true,
+  "body_has_retry_guidance": true,
+  "latency_ms_admitted_p50": 133.2,
+  "latency_ms_refused_p50": 72.0,
+  "wall_s": 0.272
+}

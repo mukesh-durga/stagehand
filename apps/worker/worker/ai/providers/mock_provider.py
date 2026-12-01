@@ -1,5 +1,8 @@
 """Deterministic mock model provider (default; requires no API keys)."""
 
+import os
+import random
+import threading
 import time
 
 from worker.ai.providers.base import (
@@ -11,6 +14,21 @@ from worker.ai.providers.base import (
     estimate_tokens,
 )
 from worker.ai.pricing import price_for
+
+
+_rng_lock = threading.Lock()
+_rng: random.Random | None = None
+
+
+def _draw() -> float:
+    """Seeded per process (MOCK_SEED + pid) so workloads are reproducible per worker."""
+    global _rng
+    with _rng_lock:
+        if _rng is None:
+            from worker.config import get_settings
+
+            _rng = random.Random(get_settings().mock_seed * 100_003 + os.getpid())
+        return _rng.random()
 
 
 class MockModelProvider(ModelProvider):
@@ -38,6 +56,9 @@ class MockModelProvider(ModelProvider):
         report_usage: bool = True,
         rate_limit_times: int = 0,
         retry_after_s: float = 0.05,
+        jitter_ms: int = 0,
+        failure_rate: float = 0.0,
+        rate_limit_rate: float = 0.0,
     ) -> None:
         self.fail_times = fail_times
         self.force_failure = force_failure
@@ -45,6 +66,9 @@ class MockModelProvider(ModelProvider):
         self.report_usage = report_usage
         self.rate_limit_times = rate_limit_times
         self.retry_after_s = retry_after_s
+        self.jitter_ms = jitter_ms
+        self.failure_rate = failure_rate
+        self.rate_limit_rate = rate_limit_rate
         self._calls = 0
 
     def generate(
@@ -68,8 +92,15 @@ class MockModelProvider(ModelProvider):
             )
 
         start = time.monotonic()
-        if self.delay_ms:
-            time.sleep(self.delay_ms / 1000)
+        if self.rate_limit_rate and _draw() < self.rate_limit_rate:
+            raise ModelRateLimitError("mock 429 (random)", retry_after_s=self.retry_after_s)
+        delay = self.delay_ms
+        if self.jitter_ms:
+            delay = max(0, delay + int((_draw() * 2 - 1) * self.jitter_ms))
+        if delay:
+            time.sleep(delay / 1000)
+        if self.failure_rate and _draw() < self.failure_rate:
+            raise ModelProviderError("mock transient failure (random)")
         user = next(
             (m.get("content", "") for m in reversed(messages) if m.get("role") == "user"),
             "",
