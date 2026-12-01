@@ -3,6 +3,7 @@
 import logging
 
 from worker.consumer import Worker
+from worker.metrics import start_metrics_server
 
 
 def main() -> None:
@@ -13,6 +14,7 @@ def main() -> None:
     logger = logging.getLogger(__name__)
     worker = Worker()
     worker.install_signal_handlers()
+    start_metrics_server(worker.settings.worker_metrics_port)
     logger.info(
         "Stagehand worker %s started; consuming stream %s (group %s)",
         worker.worker_id,

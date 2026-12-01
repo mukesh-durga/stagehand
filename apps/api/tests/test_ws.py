@@ -119,3 +119,19 @@ def test_ws_requires_token(client: TestClient, db_session) -> None:
         with client.websocket_connect(f"/ws/runs/{run.id}"):
             pass
     assert ei.value.code == 4401
+
+
+def test_ws_reconnect_resumes_after_offset(client: TestClient, db_session) -> None:
+    """A reconnecting client passes ?after=<n> and receives only new events."""
+    run = _make_run(db_session)
+    _use_redis([
+        _event(run.id, "run_started"),
+        _event(run.id, "node_started", "n1"),
+        _event(run.id, "node_completed", "n1"),
+        _event(run.id, "run_completed"),
+    ])
+    with client.websocket_connect(f"/ws/runs/{run.id}?after=2", subprotocols=_bearer(client)) as ws:
+        hello = ws.receive_json()
+        assert hello["type"] == "connected" and hello["after"] == 2
+        assert ws.receive_json()["event_type"] == "node_completed"
+        assert ws.receive_json()["event_type"] == "run_completed"

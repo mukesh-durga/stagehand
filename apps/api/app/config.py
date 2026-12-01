@@ -160,6 +160,8 @@ class Settings(BaseSettings):
     eval_rate_limit_per_minute: int = 30
     trust_proxy_headers: bool = False
     max_request_bytes: int = 1_000_000
+    # Prometheus scrape auth; unset = open in dev, disabled in production.
+    metrics_token: str = ""
     admission_retry_after_seconds: int = 5
     default_run_concurrency: int = 4
     default_max_cost_usd: float = 0.50

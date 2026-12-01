@@ -197,6 +197,8 @@ def test_auth_endpoints_are_rate_limited(anon_client: TestClient, monkeypatch) -
     monkeypatch.setattr(
         hardening, "get_settings", lambda: Settings(rate_limit_enabled=True, auth_rate_limit_per_minute=3)
     )
+    # Fixed clock: a minute boundary mid-test would otherwise reset the window (flaky).
+    monkeypatch.setattr(hardening, "_now", lambda: 1_800_000_000.0)
     app.dependency_overrides[get_redis] = lambda: CountingRedis()
     shared = CountingRedis()
     app.dependency_overrides[get_redis] = lambda: shared

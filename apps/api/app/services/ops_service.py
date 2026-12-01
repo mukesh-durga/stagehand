@@ -5,8 +5,14 @@ from __future__ import annotations
 from typing import Any
 
 import redis
-from sqlalchemy import func, select
+import json
+import time
+
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
+
+from app.db.models.routing import ModelRoutingStats
+from app.db.models.workflow import Workflow
 
 from app.config import get_settings
 from app.db.models.run import WorkflowRun
@@ -57,3 +63,146 @@ def queue_status(db: Session, redis_client: redis.Redis) -> dict[str, Any]:
         },
         "stream": stream,
     }
+
+
+WORKER_REGISTRY_PREFIX = "stagehand:workers:"
+
+
+def workers(redis_client: redis.Redis) -> list[dict[str, Any]]:
+    """Live workers (TTL registry keys written by each worker every ~5 s)."""
+    out = []
+    try:
+        for key in redis_client.scan_iter(f"{WORKER_REGISTRY_PREFIX}*", count=100):
+            raw = redis_client.get(key)
+            if raw:
+                info = json.loads(raw)
+                info["seconds_since_seen"] = round(time.time() - float(info.get("last_seen", 0)), 1)
+                out.append(info)
+    except Exception:  # noqa: BLE001 - report what is available
+        return out
+    return sorted(out, key=lambda w: w.get("worker_id", ""))
+
+
+_OVERVIEW_SQL = text(
+    """
+    WITH owned AS (
+        SELECT r.* FROM workflow_runs r JOIN workflows w ON w.id = r.workflow_id
+        WHERE w.owner_id = :owner AND r.created_at > clock_timestamp() - make_interval(hours => :hours)
+    )
+    SELECT
+      count(*)                                                    AS total,
+      count(*) FILTER (WHERE status = 'completed')                AS completed,
+      count(*) FILTER (WHERE status = 'failed')                   AS failed,
+      count(*) FILTER (WHERE status = 'cancelled')                AS cancelled,
+      count(*) FILTER (WHERE status = 'dead_lettered')            AS dead_lettered,
+      count(*) FILTER (WHERE status = 'needs_reconciliation')     AS needs_reconciliation,
+      count(*) FILTER (WHERE status IN ('queued', 'running'))     AS active,
+      count(*) FILTER (WHERE attempt_count > 1)                   AS recovered,
+      count(*) FILTER (WHERE termination_reason = 'budget_exceeded') AS budget_exceeded,
+      percentile_cont(0.5) WITHIN GROUP (ORDER BY total_latency_ms)
+          FILTER (WHERE status = 'completed')                     AS e2e_p50_ms,
+      percentile_cont(0.95) WITHIN GROUP (ORDER BY total_latency_ms)
+          FILTER (WHERE status = 'completed')                     AS e2e_p95_ms,
+      percentile_cont(0.95) WITHIN GROUP (
+          ORDER BY extract(epoch FROM started_at - created_at) * 1000)
+          FILTER (WHERE started_at IS NOT NULL)                   AS queue_wait_p95_ms
+    FROM owned
+    """
+)
+
+_TREND_SQL = text(
+    """
+    SELECT date_trunc('hour', r.completed_at) AS hour,
+           count(*) FILTER (WHERE r.status = 'completed') AS completed,
+           count(*) FILTER (WHERE r.status <> 'completed') AS not_completed
+    FROM workflow_runs r JOIN workflows w ON w.id = r.workflow_id
+    WHERE w.owner_id = :owner AND r.completed_at > clock_timestamp() - make_interval(hours => :hours)
+    GROUP BY 1 ORDER BY 1
+    """
+)
+
+_PROVIDER_SQL = text(
+    """
+    SELECT e.model_name, count(*) AS calls,
+           avg(e.latency_ms) AS avg_ms,
+           percentile_cont(0.95) WITHIN GROUP (ORDER BY e.latency_ms) AS p95_ms,
+           sum(e.input_tokens + e.output_tokens) AS tokens
+    FROM trace_events_pg e JOIN workflows w ON w.id = e.workflow_id
+    WHERE w.owner_id = :owner AND e.event_type = 'model_completed'
+      AND e.timestamp > clock_timestamp() - make_interval(hours => :hours)
+    GROUP BY e.model_name ORDER BY calls DESC
+    """
+)
+
+
+def overview(db: Session, redis_client: redis.Redis, owner_id: Any, hours: int = 24) -> dict[str, Any]:
+    """Operational overview: global queue/workers + the caller's run statistics."""
+    params = {"owner": owner_id, "hours": hours}
+    row = db.execute(_OVERVIEW_SQL, params).mappings().one()
+    runs = {k: (round(float(v), 1) if isinstance(v, float) else v) for k, v in row.items()}
+    trend = [
+        {"hour": r.hour.isoformat(), "completed": r.completed, "not_completed": r.not_completed}
+        for r in db.execute(_TREND_SQL, params).all()
+    ]
+    providers, provider_source = _provider_stats(db, owner_id, hours)
+    routing = [
+        {"route_key": r.route_key, "model": r.model_name, "pulls": r.pulls,
+         "avg_reward": round(r.average_reward, 4), "avg_quality": round(r.average_quality_score, 4)}
+        for r in db.execute(
+            select(ModelRoutingStats)
+            .join(Workflow, Workflow.id == ModelRoutingStats.workflow_id)
+            .where(Workflow.owner_id == owner_id)
+            .order_by(ModelRoutingStats.route_key, ModelRoutingStats.model_name)
+            .limit(100)
+        ).scalars()
+    ]
+    return {
+        "window_hours": hours,
+        "queue": queue_status(db, redis_client),
+        "workers": workers(redis_client),
+        "runs": runs,
+        "trend": trend,
+        "providers": providers,
+        "provider_source": provider_source,
+        "routing": routing,
+    }
+
+
+_CH_PROVIDER_SQL = """
+SELECT model_name, count() AS calls, avg(latency_ms) AS avg_ms,
+       quantile(0.95)(latency_ms) AS p95_ms, sum(input_tokens + output_tokens) AS tokens
+FROM trace_events
+WHERE event_type = 'model_completed' AND workflow_id IN {wfs:Array(String)}
+  AND timestamp > now() - toIntervalHour({hours:UInt32})
+GROUP BY model_name ORDER BY calls DESC
+"""
+
+
+def _provider_stats(db: Session, owner_id: Any, hours: int) -> tuple[list[dict[str, Any]], str]:
+    """Model latency/token stats from whichever trace store is configured."""
+    settings = get_settings()
+    if not settings.use_postgres_traces:
+        try:
+            from app.db.clickhouse import get_clickhouse
+
+            wfs = [str(w) for w in db.scalars(select(Workflow.id).where(Workflow.owner_id == owner_id))]
+            if not wfs:
+                return [], "clickhouse"
+            rows = get_clickhouse().query(_CH_PROVIDER_SQL, parameters={"wfs": wfs, "hours": hours}).result_rows
+            return [
+                {"model": m, "calls": int(c), "avg_ms": round(float(a or 0), 1),
+                 "p95_ms": round(float(p or 0), 1), "tokens": int(t or 0)}
+                for m, c, a, p, t in rows
+            ], "clickhouse"
+        except Exception:  # noqa: BLE001 - fall back to Postgres traces
+            pass
+    try:
+        rows = db.execute(_PROVIDER_SQL, {"owner": owner_id, "hours": hours}).all()
+        return [
+            {"model": r.model_name, "calls": r.calls, "avg_ms": round(float(r.avg_ms or 0), 1),
+             "p95_ms": round(float(r.p95_ms or 0), 1), "tokens": int(r.tokens or 0)}
+            for r in rows
+        ], "trace_events_pg"
+    except Exception:  # noqa: BLE001
+        db.rollback()
+        return [], "unavailable"

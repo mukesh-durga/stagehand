@@ -54,4 +54,23 @@ def get_run_trace(
     # Idempotent — ensures reads don't 500 before any trace has been written.
     store.ensure_ready()
     rows = store.get_events_by_run_id(run_id)
-    return [_row_to_response(r) for r in rows]
+    events = [_row_to_response(r) for r in rows]
+    return order_and_dedupe(events)
+
+
+def order_and_dedupe(events: list[TraceEventResponse]) -> list[TraceEventResponse]:
+    """Emission order, one copy per event.
+
+    Parallel branches can emit events within the same millisecond, so the
+    timestamp alone is ambiguous; each event carries a per-attempt ``seq``.
+    Recovered runs restart seq, so timestamp stays the primary key. Event ids
+    are unique: duplicates (a retried batch flush) are dropped.
+    """
+    seen: set[str] = set()
+    unique = []
+    for e in events:
+        if e.event_id in seen:
+            continue
+        seen.add(e.event_id)
+        unique.append(e)
+    return sorted(unique, key=lambda e: (e.timestamp, int(e.metadata_json.get("seq") or 0)))

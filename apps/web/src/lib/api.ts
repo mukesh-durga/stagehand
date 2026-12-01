@@ -8,6 +8,7 @@ import type {
   EvalResult,
   HealthResponse,
   NodeExecution,
+  OpsOverview,
   ToolCatalogEntry,
   ToolReceipt,
   RoutingStat,
@@ -160,6 +161,10 @@ export function createRun(
     method: "POST",
     body: JSON.stringify(runConfig ? { input, run_config: runConfig } : { input }),
   });
+}
+
+export function getOpsOverview(hours = 24): Promise<OpsOverview> {
+  return request<OpsOverview>(`/ops/overview?hours=${hours}`);
 }
 
 export function cancelRun(runId: string): Promise<WorkflowRun> {

@@ -307,9 +307,10 @@ def execute_graph(
                         node_id,
                         latency_ms,
                         metadata={
+                            "node_type": nodes_by_id[node_id]["type"],
                             "output_type": output.get("type")
                             if isinstance(output, dict)
-                            else type(output).__name__
+                            else type(output).__name__,
                         },
                     )
                     if context.on_node_completed is not None:
@@ -320,7 +321,9 @@ def execute_graph(
                 cancelled = isinstance(exc, RunCancelledError) and failure is not None
                 if not cancelled:
                     context.failed_node_id = context.failed_node_id or node_id
-                emitter.emit_node_failed(node_id, str(exc), latency_ms)
+                emitter.emit_node_failed(
+                    node_id, str(exc), latency_ms, metadata={"node_type": nodes_by_id[node_id]["type"]}
+                )
                 if row is not None and not isinstance(exc, LeaseLostError):
                     status = (
                         NEEDS_RECONCILIATION

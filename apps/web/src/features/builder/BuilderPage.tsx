@@ -22,7 +22,7 @@ import {
   getWorkflow,
   updateWorkflow,
 } from "@/lib/api";
-import { connectRunTrace } from "@/lib/ws";
+import { connectRunTrace, type TraceConnection } from "@/lib/ws";
 import { useBuilderStore } from "@/stores/builderStore";
 import type {
   NodeRunStatus,
@@ -99,7 +99,7 @@ export function BuilderPage() {
   const [runId, setRunId] = useState<string | null>(null);
   const [runStatus, setRunStatus] = useState<string>("");
   const [traceEvents, setTraceEvents] = useState<TraceEvent[]>([]);
-  const socketRef = useRef<WebSocket | null>(null);
+  const socketRef = useRef<TraceConnection | null>(null);
 
   const setNodeRunStatus = useCallback(
     (nodeId: string, status: NodeRunStatus) => {

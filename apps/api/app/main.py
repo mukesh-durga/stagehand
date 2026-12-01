@@ -20,6 +20,7 @@ from app.api.routes import (
     ws,
 )
 from app.config import get_settings
+from app.core.metrics import MetricsMiddleware, register_state_collector
 from app.core.hardening import (
     BodySizeLimitMiddleware,
     RequestIdMiddleware,
@@ -63,12 +64,15 @@ def create_app() -> FastAPI:
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
         expose_headers=["X-Request-ID", "Retry-After"],
     )
+    app.add_middleware(MetricsMiddleware)
     app.add_middleware(RequestIdMiddleware)
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_bytes)
     app.add_exception_handler(Exception, unhandled_exception_handler)
 
     app.include_router(health.router)
     app.include_router(ops.router)
+    app.include_router(ops.metrics_router)
+    register_state_collector()
     app.include_router(auth.router)
     app.include_router(workflows.router)
     app.include_router(runs.router)

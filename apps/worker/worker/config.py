@@ -101,6 +101,15 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     ollama_timeout_s: float = 120.0
 
+    # Observability (runtime upgrade phase 9).
+    worker_metrics_port: int = 0  # 0 = no /metrics HTTP server
+    trace_batch_size: int = 100
+    trace_flush_interval_ms: int = 500
+    # Without ClickHouse, persist traces to Postgres (trace_events_pg) so the API,
+    # diff, evals and routing feedback still see them.
+    trace_pg_fallback: bool = True
+    worker_registry_ttl_seconds: int = 30
+
     # Mock provider workload shaping (benchmarks / demos; no effect on real providers).
     mock_latency_ms: int = 0
     mock_latency_jitter_ms: int = 0

@@ -27,6 +27,11 @@ from app.db.redis import get_redis
 logger = logging.getLogger(__name__)
 
 
+def _now() -> float:
+    """Clock for rate-limit windows (patchable in tests)."""
+    return time.time()
+
+
 def client_ip(request: Request) -> str:
     if get_settings().trust_proxy_headers:
         fwd = request.headers.get("x-forwarded-for")
@@ -46,7 +51,8 @@ def rate_limit(scope: str, per_minute: Callable[[], int]) -> Callable[..., None]
         auth = request.headers.get("authorization", "")
         # Token prefix is enough to distinguish callers without decoding here.
         identity = f"tok:{auth[-24:]}" if auth else f"ip:{client_ip(request)}"
-        window = int(time.time() // 60)
+        now = _now()
+        window = int(now // 60)
         key = f"rl:{scope}:{identity}:{window}"
         try:
             count = redis_client.incr(key)
@@ -56,7 +62,7 @@ def rate_limit(scope: str, per_minute: Callable[[], int]) -> Callable[..., None]
             logger.warning("rate limiter unavailable; allowing request", exc_info=True)
             return
         if count > limit:
-            retry_after = 60 - int(time.time()) % 60
+            retry_after = 60 - int(now) % 60
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 detail={

@@ -13,9 +13,13 @@ from datetime import datetime, timezone
 from typing import Any
 
 from worker.engine.trace import TraceEvent, run_events_key
+from worker.metrics import observe_event
 from worker.security.redaction import redact, scrub_text
 
 logger = logging.getLogger(__name__)
+
+_TERMINAL = {"run_completed", "run_failed", "run_needs_reconciliation"}
+_LIVE_TTL_SECONDS = 24 * 3600
 
 
 class TraceEmitter:
@@ -27,12 +31,20 @@ class TraceEmitter:
         *,
         redis_client: Any | None = None,
         clickhouse_client: Any | None = None,
+        writer: Any | None = None,
     ) -> None:
         self.run_id = str(run_id)
         self.workflow_id = str(workflow_id)
         self.workflow_version_id = str(workflow_version_id)
         self.redis_client = redis_client
         self.clickhouse_client = clickhouse_client
+        # History store: a shared, batched writer (worker) or, for direct
+        # callers passing only a ClickHouse client, an unbatched one.
+        if writer is None and clickhouse_client is not None:
+            from worker.engine.trace_sinks import BatchingWriter, ClickHouseSink
+
+            writer = BatchingWriter([ClickHouseSink(clickhouse_client)], max_batch=1, flush_interval_s=0)
+        self.writer = writer
         self.events: list[TraceEvent] = []
         # Parallel branches emit concurrently: one lock serializes append +
         # publish + insert, and ``seq`` records the emission order per emitter.
@@ -46,6 +58,7 @@ class TraceEmitter:
         *,
         redis_client: Any | None = None,
         clickhouse_client: Any | None = None,
+        writer: Any | None = None,
     ) -> "TraceEmitter":
         return cls(
             run.id,
@@ -53,6 +66,7 @@ class TraceEmitter:
             run.workflow_version_id,
             redis_client=redis_client,
             clickhouse_client=clickhouse_client,
+            writer=writer,
         )
 
     def emit(
@@ -128,22 +142,23 @@ class TraceEmitter:
         if self.redis_client is None:
             return
         try:
-            self.redis_client.rpush(
-                run_events_key(self.run_id), event.model_dump_json()
-            )
+            key = run_events_key(self.run_id)
+            self.redis_client.rpush(key, event.model_dump_json())
+            if event.event_type in _TERMINAL:
+                # The live list is for streaming; history lives in the trace
+                # store. Expire it so Redis memory stays bounded.
+                self.redis_client.expire(key, _LIVE_TTL_SECONDS)
         except Exception:  # noqa: BLE001 - trace publish is best-effort
             logger.warning("failed to publish trace event to Redis", exc_info=True)
 
     def _store(self, event: TraceEvent) -> None:
-        if self.clickhouse_client is None:
+        observe_event(event)
+        if self.writer is None:
             return
         try:
-            # Imported lazily so the engine has no hard dependency on ClickHouse.
-            from worker.clickhouse import insert_trace_event
-
-            insert_trace_event(self.clickhouse_client, event)
+            self.writer.add(event)
         except Exception:  # noqa: BLE001 - trace storage is best-effort
-            logger.warning("failed to insert trace event into ClickHouse", exc_info=True)
+            logger.warning("failed to buffer trace event", exc_info=True)
 
     # --- typed helpers ---
 
@@ -161,7 +176,11 @@ class TraceEmitter:
         )
 
     def emit_node_failed(
-        self, node_id: str, error_message: str, latency_ms: int = 0
+        self,
+        node_id: str,
+        error_message: str,
+        latency_ms: int = 0,
+        metadata: dict[str, Any] | None = None,
     ) -> TraceEvent:
         return self.emit(
             "node_failed",
@@ -169,6 +188,7 @@ class TraceEmitter:
             node_id=node_id,
             error_message=error_message,
             latency_ms=latency_ms,
+            metadata=metadata,
         )
 
     def emit_run_completed(self, latency_ms: int) -> TraceEvent:

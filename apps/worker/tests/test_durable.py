@@ -383,6 +383,15 @@ def test_redis_outage_is_survived(settings):
     w.queue = FlakyQueue()
     w.stop_event = threading.Event()
     w.stats = Counter()
+    from unittest.mock import MagicMock
+
+    from worker.engine.trace_sinks import BatchingWriter
+
+    w.writer = BatchingWriter([], flush_interval_s=0)
+    w.redis = MagicMock()
+    w.worker_id = getattr(w, "worker_id", "test-worker")
+    w.started_at = 0.0
+    w._last_registry = time.monotonic()
     w._stats_lock = threading.Lock()
     w._pool = None
     w._inflight = set()

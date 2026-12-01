@@ -6,6 +6,7 @@ import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { LandingPage } from "@/features/public/LandingPage";
 import { SignInPage } from "@/features/public/SignInPage";
 import { SignUpPage } from "@/features/public/SignUpPage";
+import { OpsPage } from "@/features/ops/OpsPage";
 import { RoutingPage } from "@/features/routing/RoutingPage";
 import { TemplatesPage } from "@/features/templates/TemplatesPage";
 import { UsagePage } from "@/features/usage/UsagePage";
@@ -45,6 +46,7 @@ export function App() {
           <Route path="/runs/:runId" element={<RunDetailPage />} />
           <Route path="/runs/:runId/diff/:otherRunId" element={<RunDiffPage />} />
           <Route path="/routing" element={<RoutingPage />} />
+          <Route path="/ops" element={<OpsPage />} />
           <Route path="/templates" element={<TemplatesPage />} />
           <Route path="/usage" element={<UsagePage />} />
           <Route path="/settings" element={<SettingsPage />} />

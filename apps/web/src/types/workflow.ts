@@ -436,3 +436,50 @@ export interface RoutingStat {
   created_at: string;
   updated_at: string;
 }
+
+// --- operations (observability) ---
+
+export interface OpsOverview {
+  window_hours: number;
+  queue: {
+    runs: { queued: number; running: number; needs_reconciliation: number };
+    capacity: {
+      max_inflight_runs: number;
+      max_active_runs_per_workflow: number;
+      active: number;
+      saturation: number | null;
+    };
+    stream: {
+      key: string;
+      length: number;
+      pending?: number;
+      lag?: number | null;
+      consumers?: number;
+      dead_letter_length?: number;
+    } | null;
+  };
+  workers: {
+    worker_id: string;
+    seconds_since_seen: number;
+    max_runs: number;
+    stats?: Record<string, number>;
+  }[];
+  runs: {
+    total: number;
+    completed: number;
+    failed: number;
+    cancelled: number;
+    dead_lettered: number;
+    needs_reconciliation: number;
+    active: number;
+    recovered: number;
+    budget_exceeded: number;
+    e2e_p50_ms: number | null;
+    e2e_p95_ms: number | null;
+    queue_wait_p95_ms: number | null;
+  };
+  trend: { hour: string; completed: number; not_completed: number }[];
+  providers: { model: string; calls: number; avg_ms: number; p95_ms: number; tokens: number }[];
+  provider_source: string;
+  routing: { route_key: string; model: string; pulls: number; avg_reward: number; avg_quality: number }[];
+}

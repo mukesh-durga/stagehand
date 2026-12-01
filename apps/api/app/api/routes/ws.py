@@ -64,10 +64,14 @@ async def ws_run_trace(
         return
 
     await websocket.accept(subprotocol="bearer")
-    await websocket.send_json({"type": "connected", "run_id": str(run_id)})
+    # Reconnect catch-up: the client passes how many events it already has.
+    try:
+        sent = max(0, int(websocket.query_params.get("after", "0")))
+    except ValueError:
+        sent = 0
+    await websocket.send_json({"type": "connected", "run_id": str(run_id), "after": sent})
 
     key = run_events_key(str(run_id))
-    sent = 0
     try:
         while True:
             try:

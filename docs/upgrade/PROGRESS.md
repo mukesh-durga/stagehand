@@ -56,7 +56,7 @@ DB tests errored with "password authentication failed" — environment, not code
 | 6 | Real local LLM inference, routing, evals | done (API 144, worker 166) | see git log |
 | 7 | Security, multi-tenancy, API hardening | done (API 174, worker 170) | see git log |
 | 8 | Conditional router node | done (API 217, worker 217) | see git log |
-| 9 | Observability | pending | |
+| 9 | Observability | done (API 222, worker 224) | see git log |
 | 10 | DB / API / frontend performance review | pending | |
 | 11 | Integration tests, CI, release readiness | pending | |
 | 12 | Reference demo workflows | pending | |
@@ -102,9 +102,7 @@ DB tests errored with "password authentication failed" — environment, not code
   cancel via cancel_requested_at (migration 0014), admission control with
   pg_advisory_xact_lock -> 429 + Retry-After, GET /ops/queue, worker
   worker_max_concurrent_runs pool. Emitter lock + metadata.seq.
-- GAP (Phase 9): worker TraceEmitter persists only to Redis + ClickHouse; with
-  TRACE_STORAGE=postgres (no ClickHouse) the API sees no worker trace events, so
-  routing feedback/diff/eval tool_usage break. Add a PG trace sink to the worker.
+- GAP (fixed in Phase 9): worker now has a Postgres trace sink.
 - D15. Phase 5: benchmarks/infra_bench.py (real worker subprocesses, mock
   latency via MOCK_* settings, legacy 591f9d1 baseline via git archive +
   legacy_worker.py), admission_bench.py (real uvicorn). Findings: durable runtime
@@ -141,6 +139,14 @@ DB tests errored with "password authentication failed" — environment, not code
   (src,tgt,handle), skip propagation, active-only fan-in, routers transparent,
   skipped checkpoints (RunStore.node_skipped), events branch_selected/node_skipped,
   diff shows skipped. Routers without branches = pass-through (back-compat).
+- D19. Phase 9: prometheus_client; API MetricsMiddleware (route templates) +
+  scrape-time StateCollector; /metrics (METRICS_TOKEN; 404 in prod w/o token);
+  worker/metrics.py observe_event from TraceEmitter; trace_sinks.py
+  BatchingWriter (ClickHouseSink/PostgresSink; terminal flush; PG ON CONFLICT);
+  live Redis list TTL 24h after terminal; worker registry stagehand:workers:<id>;
+  /ops/workers, /ops/overview (owner-scoped); trace order (ts, seq) + dedupe;
+  WS ?after=n + client reconnect/backoff; Ops page; runbooks.md.
+  Flake fixed: rate-limit test now pins hardening._now.
 - D13. PROCESS: python patch scripts must assert anchors are unique/non-empty
   (an empty slice once corrupted NodeConfigPanel.tsx; restored from git).
 - D11. Test infra: tests/test_durable.py uses real Redis + committed rows with
@@ -148,10 +154,13 @@ DB tests errored with "password authentication failed" — environment, not code
 
 ## Next task
 
-Phase 9: observability. prometheus_client metrics (API /metrics middleware with
-route templates; worker metrics HTTP port, low cardinality labels), worker
-registry heartbeats in Redis (workers:<id> TTL) for active workers, worker PG
-trace sink (fix GAP), trace seq column/ordering + dedupe by event_id, WS
-reconnect with ?after=<seq> catch-up, /ops/overview endpoint (queue, workers,
-completion trends, latency percentiles, provider perf, recovery stats, routing),
-frontend Ops dashboard page, runbooks.md.
+Phase 10: performance review. EXPLAIN ANALYZE hot queries (run list by owner,
+node_executions by run, receipts by run, admission counts, sweeper candidates,
+overview); add justified composite indexes (migration 0016) e.g.
+workflow_runs(workflow_id, created_at desc), (status) partial for active,
+node_executions(run_id) covered by unique; pagination (limit/offset or cursor)
+on /runs, /workflows, usage events, trace (limit); reduce durable overhead
+(budget persist per reservation -> coalesce?) and measure with infra_bench
+current-1w vs legacy; ClickHouse batching measured (clickhouse-on vs off rerun);
+Redis stream retention (XTRIM MINID safe: below oldest pending id), DB pool
+sizing; frontend large trace rendering (virtualize/limit), loading/error states.

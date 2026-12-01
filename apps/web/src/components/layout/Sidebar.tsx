@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   LayoutTemplate,
   Settings,
+  Gauge,
   Split,
   Workflow,
 } from "lucide-react";
@@ -18,6 +19,7 @@ const navItems = [
   { to: "/templates", label: "Templates", icon: LayoutTemplate },
   { to: "/runs", label: "Runs", icon: Activity },
   { to: "/routing", label: "Routing", icon: Split },
+  { to: "/ops", label: "Operations", icon: Gauge },
   { to: "/usage", label: "Usage", icon: CreditCard },
   { to: "/settings", label: "Settings", icon: Settings },
 ];

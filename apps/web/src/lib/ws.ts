@@ -27,35 +27,70 @@ export interface TraceSocketHandlers {
   onClose?: () => void;
 }
 
-/**
- * Connect to a run's live trace WebSocket. The server sends a `{type:"connected"}`
- * system message first, then `TraceEvent` objects. Returns the socket so callers
- * can close it.
- */
-export function connectRunTrace(
-  runId: string,
-  handlers: TraceSocketHandlers,
-): WebSocket {
-  // The token rides in the subprotocol header (not the URL, which ends up in logs).
-  const token = getToken();
-  const socket = new WebSocket(runTraceSocketUrl(runId), token ? ["bearer", token] : undefined);
+export interface TraceConnection {
+  close: () => void;
+}
 
-  socket.onopen = () => handlers.onOpen?.();
-  socket.onerror = (event) => handlers.onError?.(event);
-  socket.onclose = () => handlers.onClose?.();
-  socket.onmessage = (message) => {
-    let data: unknown;
-    try {
-      data = JSON.parse(message.data);
-    } catch {
-      return;
-    }
-    if (data && typeof data === "object" && "type" in data) {
-      // System messages ({type:"connected"} / {type:"error"}) — ignore for now.
-      return;
-    }
-    handlers.onEvent(data as TraceEvent);
+const TERMINAL = new Set(["run_completed", "run_failed", "run_needs_reconciliation"]);
+const MAX_RECONNECTS = 6;
+
+/**
+ * Connect to a run's live trace WebSocket, reconnecting on unexpected drops.
+ *
+ * The server replays the run's events from an offset (`?after=<n>`), so a
+ * reconnect resumes exactly where the stream stopped: no gaps, no duplicates.
+ * Reconnects back off exponentially (0.5 s → 5 s) and stop after a terminal
+ * event, a manual close, an auth/not-found close (4401/4404), or 6 attempts.
+ */
+export function connectRunTrace(runId: string, handlers: TraceSocketHandlers): TraceConnection {
+  let received = 0;
+  let attempts = 0;
+  let closedByUser = false;
+  let finished = false;
+  let socket: WebSocket | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const open = () => {
+    // The token rides in the subprotocol header (not the URL, which ends up in logs).
+    const token = getToken();
+    const url = `${runTraceSocketUrl(runId)}${received ? `?after=${received}` : ""}`;
+    socket = new WebSocket(url, token ? ["bearer", token] : undefined);
+    socket.onopen = () => {
+      attempts = 0;
+      handlers.onOpen?.();
+    };
+    socket.onerror = (event) => handlers.onError?.(event);
+    socket.onmessage = (message) => {
+      let data: unknown;
+      try {
+        data = JSON.parse(message.data);
+      } catch {
+        return;
+      }
+      if (data && typeof data === "object" && "type" in data) return; // system message
+      received += 1;
+      const event = data as TraceEvent;
+      if (TERMINAL.has(event.event_type)) finished = true;
+      handlers.onEvent(event);
+    };
+    socket.onclose = (ev) => {
+      const fatal = ev.code === 4401 || ev.code === 4404;
+      if (closedByUser || finished || fatal || attempts >= MAX_RECONNECTS) {
+        handlers.onClose?.();
+        return;
+      }
+      const delay = Math.min(5000, 500 * 2 ** attempts);
+      attempts += 1;
+      timer = setTimeout(open, delay);
+    };
   };
 
-  return socket;
+  open();
+  return {
+    close: () => {
+      closedByUser = true;
+      if (timer) clearTimeout(timer);
+      socket?.close();
+    },
+  };
 }

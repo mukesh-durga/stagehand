@@ -46,7 +46,9 @@ from worker.engine.orchestrator import (
 )
 from worker.engine.run_state import NEEDS_RECONCILIATION, TERMINAL_STATES
 from worker.engine.run_store import Lease, RunStore, renew_lease
+from worker import metrics
 from worker.engine.trace_emitter import TraceEmitter
+from worker.engine.trace_sinks import BatchingWriter, ClickHouseSink, PostgresSink
 from worker.models import WorkflowRun
 from worker.queue import QueueMessage, RunQueue
 
@@ -70,6 +72,32 @@ def _build_clickhouse() -> Any | None:
     except Exception:  # noqa: BLE001 - trace storage is optional
         logger.warning("ClickHouse unavailable; trace storage disabled", exc_info=True)
         return None
+
+
+WORKER_REGISTRY_PREFIX = "stagehand:workers:"
+
+
+def _build_writer(settings: Settings, clickhouse: Any | None) -> BatchingWriter:
+    sinks: list[Any] = []
+    if clickhouse is not None:
+        sinks.append(ClickHouseSink(clickhouse))
+    if settings.trace_storage == "postgres" or (clickhouse is None and settings.trace_pg_fallback):
+        from worker.db import engine
+
+        sinks.append(PostgresSink(engine))
+    return BatchingWriter(
+        sinks,
+        max_batch=settings.trace_batch_size,
+        flush_interval_s=settings.trace_flush_interval_ms / 1000,
+    )
+
+
+def _observe_run(run: WorkflowRun) -> None:
+    metrics.RUNS.labels(run.status).inc()
+    if run.started_at and run.created_at:
+        metrics.QUEUE_WAIT.observe(max(0.0, (run.started_at - run.created_at).total_seconds()))
+    if run.total_latency_ms is not None:
+        metrics.RUN_DURATION.observe(run.total_latency_ms / 1000)
 
 
 def parse_job(raw: str) -> dict[str, Any]:
@@ -178,6 +206,9 @@ class Worker:
         self.session_factory = session_factory
         self.clickhouse = _build_clickhouse() if clickhouse_client is _UNSET else clickhouse_client
         self.worker_id = worker_id or default_worker_id()
+        self.writer = _build_writer(self.settings, self.clickhouse)
+        self.started_at = time.time()
+        self._last_registry = 0.0
         self.queue = RunQueue(
             self.redis,
             stream=stream or self.settings.run_stream_key,
@@ -240,7 +271,31 @@ class Worker:
             if stop_after is not None and handled >= stop_after:
                 break
         self.drain()
+        self.writer.close()
+        try:
+            self.redis.delete(f"{WORKER_REGISTRY_PREFIX}{self.worker_id}")
+        except Exception:  # noqa: BLE001 - best-effort deregistration
+            pass
         return handled
+
+    def _register(self) -> None:
+        """Advertise liveness (TTL key) for the ops dashboard."""
+        try:
+            self.redis.set(
+                f"{WORKER_REGISTRY_PREFIX}{self.worker_id}",
+                json.dumps({
+                    "worker_id": self.worker_id,
+                    "started_at": self.started_at,
+                    "last_seen": time.time(),
+                    "max_runs": self.max_runs,
+                    "active_runs": len(self._inflight) if self._pool else None,
+                    "stream": self.queue.stream,
+                    "stats": dict(self.stats),
+                }),
+                ex=self.settings.worker_registry_ttl_seconds,
+            )
+        except Exception:  # noqa: BLE001 - registry is informational
+            logger.debug("worker registry update failed", exc_info=True)
 
     def drain(self, timeout: float | None = None) -> None:
         """Wait for in-flight runs (concurrent mode)."""
@@ -261,6 +316,9 @@ class Worker:
 
     def tick(self, *, block_ms: int = 1000) -> int:
         now = time.monotonic()
+        if now - self._last_registry >= 5:
+            self._last_registry = now
+            self._register()
         if now - self._last_sweep >= self.settings.sweep_interval_seconds:
             self._last_sweep = now
             self._sweep()
@@ -304,6 +362,9 @@ class Worker:
     def handle(self, msg: QueueMessage) -> str:
         outcome = self._handle(msg)
         self._bump(outcome)
+        metrics.QUEUE_OUTCOMES.labels(outcome).inc()
+        if outcome == "dead_lettered":
+            metrics.DEAD_LETTERS.inc()
         logger.info(
             "worker=%s msg=%s run=%s outcome=%s deliveries=%s reclaimed=%s",
             self.worker_id, msg.id, (msg.job or {}).get("run_id"), outcome,
@@ -355,9 +416,8 @@ class Worker:
             return "lease_held"  # a live worker owns it; leave pending
 
         run = store.get_run(run_id)
-        emitter = TraceEmitter.from_run(
-            run, redis_client=self.redis, clickhouse_client=self.clickhouse
-        )
+        emitter = TraceEmitter.from_run(run, redis_client=self.redis, writer=self.writer)
+        metrics.ACTIVE_RUNS.inc()
         heartbeat = Heartbeat(
             lease,
             session_factory=self.session_factory,
@@ -377,8 +437,12 @@ class Worker:
             )
         finally:
             heartbeat.stop()
+            metrics.ACTIVE_RUNS.dec()
 
+        if outcome.kind == "lease_lost":
+            metrics.LEASE_LOST.inc()
         if outcome.kind == "finished":
+            _observe_run(outcome.run)
             faults.hit("after_complete_before_ack")
             self.queue.ack(msg.id)
             return "recovered" if lease.is_recovery else "completed"
