@@ -112,10 +112,24 @@ Pre-upgrade rows stuck in `running` are left for an operator
 
 ### Dead letters
 
-A message delivered more than `MAX_DELIVERIES` times (5) is moved to
-`stream:workflow_runs:dlq` with the reason and delivery count, then
-acknowledged. Its run is marked `dead_lettered` if no live lease holds it.
-Unparseable payloads go straight to the DLQ.
+Poison detection is based on the **run**, not on the message (Phase 15,
+audit A-DX-3). Delivery counts are per message, so a duplicate that kept
+being reclaimed used to dead-letter a live or recoverable run.
+
+- **The run has been started more than `MAX_DELIVERIES` times (5) without
+  finishing:** the worker that acquires it next dead-letters it, fenced. It
+  emits a terminal live event and moves the message to
+  `stream:workflow_runs:dlq`.
+- **The message was delivered more than `MAX_DELIVERIES` times:**
+  - if the run is finished, paused, or owned by a live lease, the message is
+    a duplicate and is acknowledged;
+  - if the run was never acquired, the message itself cannot be processed and
+    is dead-lettered (conditional SQL);
+  - otherwise the worker acquires the run and recovers it.
+- **Unparseable payloads** go straight to the DLQ.
+
+The formal invariants and their limits are in
+[runtime-guarantees.md](runtime-guarantees.md).
 
 ### Graceful shutdown
 

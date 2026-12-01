@@ -23,6 +23,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Any
 
+from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from worker import faults
@@ -52,7 +53,7 @@ from worker.engine.trace_emitter import TraceEmitter
 from worker.engine.workflow_loader import load_workflow_version
 from worker.engine.workflow_validator import validate_graph
 from worker.models import WorkflowRun
-from worker.usage import record_run_usage
+from worker.usage import build_usage_events, record_run_usage
 
 logger = logging.getLogger(__name__)
 
@@ -93,6 +94,9 @@ def _check_ownership(context: ExecutionContext) -> None:
 
 # Deterministic, side-effect-free, zero-cost steps: never checkpointed.
 _UNCHECKPOINTED = frozenset({"input", "output"})
+
+# Scheduler wake-up interval while nodes run (cancel / lease-loss detection).
+_POLL_S = 1.0
 
 # Process-wide cap on concurrently executing node threads (across all runs).
 _NODE_SLOTS = threading.BoundedSemaphore(max(1, get_settings().worker_max_concurrent_nodes))
@@ -282,9 +286,14 @@ def execute_graph(
             budget_s = context.max_runtime_seconds - context.elapsed_seconds()
             if isinstance(failure, MaxRuntimeExceededError):
                 break  # deadline passed: abandon in-flight work now
-            timeout = max(0.05, budget_s) if failure is None else max(0.05, min(5.0, budget_s))
+            # Wake at least every _POLL_S while nodes run, so cancellation and
+            # lease loss are noticed mid-step, not after it (audit A-DX-4).
+            timeout = (max(0.05, min(_POLL_S, budget_s)) if failure is None
+                       else max(0.05, min(5.0, budget_s)))
             done, _ = wait(running, timeout=timeout, return_when=FIRST_COMPLETED)
             if not done:
+                if failure is None and budget_s > _POLL_S:
+                    continue  # periodic check only; the deadline has not passed
                 if failure is None:
                     fail(MaxRuntimeExceededError(
                         f"Run exceeded max runtime ({context.max_runtime_seconds}s)."
@@ -305,7 +314,7 @@ def execute_graph(
                         store.node_finished(
                             lease, row, status=COMPLETED, output=output,
                             latency_ms=latency_ms, usage=context.node_usage.get(node_id),
-                            run=context.run, budget_json=context.budget.snapshot().as_dict(),
+                            run=context.run, ledger=context.budget,
                         )
                     faults.hit("after_checkpoint")
                     context.node_outputs[node_id] = output
@@ -347,6 +356,11 @@ def execute_graph(
 
         if failure is not None:
             raise failure
+    except BaseException:
+        # Leaving with work possibly in flight (failure, crash, lease loss):
+        # in-flight siblings stop at their next model/tool call (A-DX-8).
+        context.cancel_event.set()
+        raise
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
 
@@ -450,9 +464,45 @@ def execute_run_under_lease(
             return RunOutcome(run, "not_acquired")
     db.refresh(run)
     faults.hit("after_acquire")
+    try:
+        return _run_owned(db, run, run_config, emitter, lease, store, stop_event)
+    except SQLAlchemyError as exc:
+        # The run store is unavailable or a write's outcome is unknown (e.g. the
+        # COMMIT landed but its response was lost). Neither fail the run nor
+        # crash the worker (audit A-DX-1): roll back, give the lease up if the
+        # DB answers, and leave the message pending. Recovery resumes from the
+        # checkpoints that did commit; deterministic errors end in dead-letter
+        # after max attempts.
+        logger.warning("run %s: run store unavailable (%s); leaving for redelivery",
+                       run.id, type(exc).__name__)
+        store._rollback()
+        try:
+            store.release_for_handoff(lease)
+        except Exception:  # noqa: BLE001 - lease expires on its own
+            pass
+        return RunOutcome(run, "store_unavailable")
+
+
+def _is_connectivity(exc: BaseException) -> bool:
+    return isinstance(exc, (OperationalError, InterfaceError)) or (
+        isinstance(exc, DBAPIError) and bool(exc.connection_invalidated)
+    )
+
+
+def _run_owned(
+    db: Session,
+    run: WorkflowRun,
+    run_config: dict[str, Any] | None,
+    emitter: TraceEmitter | None,
+    lease: Lease,
+    store: RunStore,
+    stop_event: threading.Event | None,
+) -> RunOutcome:
+    settings = get_settings()
 
     if emitter is None:
         emitter = TraceEmitter.from_run(run)
+    emitter.lease = lease
 
     limits = resolve_limits(run_config, run.run_config_json)
     ledger = _ledger_for(run, limits, lease)
@@ -465,7 +515,7 @@ def execute_run_under_lease(
         # reservation over-states spend, never under-states it. Saves one fenced
         # write per model call (measured in docs/performance.md).
         if kind == "reserve":
-            store.update_run(lease, run, budget_json=snap.as_dict())
+            store.save_budget(lease, run, ledger)  # snapshot read under the lock
 
     ledger._on_warning = lambda snap: emitter.emit_budget_warning(snap.as_dict())
     ledger._on_change = persist_budget
@@ -510,6 +560,7 @@ def execute_run_under_lease(
             run=run,
             checkpoints=checkpoints,
             stop_event=stop_event,
+            cancel_event=lease.halt,
             max_concurrency=limits.max_concurrency,
             retry_budget=RetryBudget(settings.max_retries_per_run),
         )
@@ -522,12 +573,14 @@ def execute_run_under_lease(
             lease,
             run,
             COMPLETED,
+            in_same_tx=_usage_writer(run, emitter, context, checkpoints),
             termination_reason="completed",
             output_json=output if isinstance(output, dict) else {"result": output},
             completed_at=_now(),
             total_latency_ms=latency_ms,
             **totals,
         )
+        faults.hit("after_terminal_commit")
         emitter.emit_run_completed(latency_ms)
         logger.info("run %s completed (attempt %s)", run.id, lease.attempt)
     except LeaseLostError:
@@ -544,6 +597,7 @@ def execute_run_under_lease(
                 lease,
                 run,
                 CANCELLED,
+                in_same_tx=_usage_writer(run, emitter, context, checkpoints),
                 error_message=str(exc),
                 termination_reason="cancelled",
                 completed_at=_now(),
@@ -562,6 +616,7 @@ def execute_run_under_lease(
                 lease,
                 run,
                 NEEDS_RECONCILIATION,
+                in_same_tx=_usage_writer(run, emitter, context, checkpoints),
                 error_message=str(exc),
                 termination_reason="needs_reconciliation",
                 total_latency_ms=latency_ms,
@@ -571,6 +626,17 @@ def execute_run_under_lease(
             return RunOutcome(run, "lease_lost")
         emitter.emit_run_needs_reconciliation(str(exc), latency_ms)
         logger.warning("run %s needs reconciliation: %s", run.id, exc)
+    except SQLAlchemyError as exc:
+        if _is_connectivity(exc):
+            raise  # outcome unknown: handled by execute_run_under_lease
+        # Deterministic DB error (data rejected, constraint): the session was
+        # rolled back by the store; fail the run cleanly (audit A-DX-1).
+        store._rollback()
+        if not _fail(store, lease, run, ledger, context, checkpoints,
+                     f"Database error: {type(exc.orig or exc).__name__}: {exc.orig or exc}"[:1000],
+                     "error", started_at, emitter):
+            return RunOutcome(run, "lease_lost")
+        logger.warning("run %s failed on a database error: %s", run.id, type(exc).__name__)
     except EngineError as exc:
         if isinstance(exc, BudgetExceededError):
             emitter.emit_budget_exceeded(
@@ -592,11 +658,32 @@ def execute_run_under_lease(
             return RunOutcome(run, "lease_lost")
         logger.exception("run %s failed unexpectedly", run.id)
 
-    # Record usage (idempotent, best-effort). Under the store lock: an abandoned
-    # timed-out node thread may still touch the shared session.
+    # Usage is written in the terminal transaction (_usage_writer). This
+    # idempotent fallback only matters if that savepoint failed.
     with store.lock:
         record_run_usage(db, run, emitter.events)
     return RunOutcome(run, "finished")
+
+
+def _usage_writer(
+    run: WorkflowRun,
+    emitter: TraceEmitter,
+    context: ExecutionContext | None,
+    checkpoints: dict[str, Any],
+):
+    """Usage rows committed atomically with the terminal state (audit A-TR-3:
+    a crash between the terminal commit and a separate usage write lost the
+    usage for good, because redelivery acks a finished run as a duplicate)."""
+    # Completed checkpoints are never re-executed, so each is reused exactly once.
+    reused = [cp for cp in checkpoints.values() if cp.status == COMPLETED]
+
+    def write(db: Session) -> None:
+        # run totals are set on the row before this runs (finish sets fields first)
+        from worker.usage import replace_run_usage
+
+        replace_run_usage(db, build_usage_events(run, list(emitter.events), reused))
+
+    return write
 
 
 def _fail(
@@ -617,6 +704,7 @@ def _fail(
             lease,
             run,
             FAILED,
+            in_same_tx=_usage_writer(run, emitter, context, checkpoints),
             error_message=message,
             termination_reason=reason,
             completed_at=_now(),

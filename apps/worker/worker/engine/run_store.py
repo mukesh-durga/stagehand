@@ -24,9 +24,11 @@ unsafely.
 
 from __future__ import annotations
 
+import logging
 import threading
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
@@ -41,6 +43,25 @@ from worker.engine.run_state import (
 )
 from worker.models import NodeExecution, WorkflowRun
 
+logger = logging.getLogger(__name__)
+
+
+def clean_for_db(value: Any) -> Any:
+    """Make a value storable in Postgres text/JSONB.
+
+    Postgres rejects NUL (U+0000) in text and JSONB. Model output can contain
+    it, and a rejected checkpoint write is deterministic: before this, the
+    same node re-executed on every redelivery (audit A-DX-1). NUL becomes
+    U+FFFD; everything else is untouched.
+    """
+    if isinstance(value, str):
+        return value.replace("\x00", "\ufffd") if "\x00" in value else value
+    if isinstance(value, dict):
+        return {clean_for_db(k): clean_for_db(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [clean_for_db(v) for v in value]
+    return value
+
 
 class LeaseLostError(Exception):
     """This worker no longer owns the run; it must stop without writing."""
@@ -54,6 +75,10 @@ class Lease:
     attempt: int
     ttl_seconds: float
     lost: threading.Event = field(default_factory=threading.Event)
+    # Set when node threads must stop at their next call boundary: the lease
+    # was lost, the user requested cancellation (seen by the heartbeat), or the
+    # run is failing fast. Used as the execution context's cancel_event.
+    halt: threading.Event = field(default_factory=threading.Event)
 
     @property
     def is_recovery(self) -> bool:
@@ -99,7 +124,10 @@ _RENEW_SQL = text(
            last_heartbeat_at = clock_timestamp()
      WHERE id = :run_id AND lease_owner = :worker_id
        AND fencing_token = :token AND status = 'running'
-    RETURNING 1
+       -- never revive an expired lease (audit A-DX-5: a renewal racing a
+       -- graceful handoff used to extend it again by a full TTL)
+       AND lease_expires_at > clock_timestamp()
+    RETURNING cancel_requested_at IS NOT NULL
     """
 )
 
@@ -119,11 +147,18 @@ def _params(lease: Lease) -> dict[str, Any]:
 
 
 def renew_lease(session_factory: Callable[[], Session], lease: Lease) -> bool:
-    """Extend the lease from a *separate* session (heartbeat thread)."""
+    """Extend the lease from a *separate* session (heartbeat thread).
+
+    Returns False once the lease is gone. As a side channel it reports a
+    pending user cancellation by setting ``lease.halt`` so running nodes stop
+    at their next model/tool call instead of finishing the step (A-DX-4).
+    """
     db = session_factory()
     try:
         row = db.execute(_RENEW_SQL, {**_params(lease), "ttl": lease.ttl_seconds}).first()
         db.commit()
+        if row is not None and row[0]:
+            lease.halt.set()
         return row is not None
     finally:
         db.close()
@@ -133,11 +168,49 @@ class RunStore:
     def __init__(self, db: Session, lock: threading.RLock | None = None) -> None:
         self.db = db
         self.lock = lock or threading.RLock()
+        self._closed = False
+
+    def close(self) -> None:
+        """Refuse all further use (audit S-DX-1). Node threads abandoned at a
+        deadline may still be running when the worker commits and closes the
+        session; once closed, their DB calls fail with LeaseLostError instead
+        of touching a session another thread is closing."""
+        with self.lock:
+            self._closed = True
+
+    def use(self, fn: Callable[[Session], Any]) -> Any:
+        """Run ``fn(session)`` under the store lock (unfenced reads, e.g. routing stats)."""
+        with self._tx():
+            return fn(self.db)
+
+    @contextmanager
+    def _tx(self) -> Iterator[None]:
+        """Hold the store lock; on ANY error roll the session back.
+
+        Audit A-DX-1: write paths other than ``run_fenced`` never rolled back.
+        After a failed statement or commit the session stayed aborted, so the
+        failure path's own write raised ``InternalError``/``InvalidRequestError``
+        and the worker process died.
+        """
+        with self.lock:
+            if self._closed:
+                raise LeaseLostError("run store closed: the run's execution has ended")
+            try:
+                yield
+            except BaseException:
+                self._rollback()
+                raise
+
+    def _rollback(self) -> None:
+        try:
+            self.db.rollback()
+        except Exception:  # noqa: BLE001 - a dead connection is discarded by the pool
+            logger.warning("rollback failed; session will reconnect", exc_info=True)
 
     # --- ownership -------------------------------------------------------
 
     def acquire(self, run_id: uuid.UUID, worker_id: str, ttl_seconds: float) -> Lease | None:
-        with self.lock:
+        with self._tx():
             row = self.db.execute(
                 _ACQUIRE_SQL, {"run_id": run_id, "worker_id": worker_id, "ttl": ttl_seconds}
             ).first()
@@ -159,13 +232,13 @@ class RunStore:
 
     def release_for_handoff(self, lease: Lease) -> bool:
         """Graceful shutdown: expire our lease now so another worker can take over."""
-        with self.lock:
+        with self._tx():
             row = self.db.execute(_HANDOFF_SQL, _params(lease)).first()
             self.db.commit()
         return row is not None
 
     def cancel_requested(self, run_id: uuid.UUID) -> bool:
-        with self.lock:
+        with self._tx():
             return bool(
                 self.db.execute(
                     text("SELECT cancel_requested_at IS NOT NULL FROM workflow_runs WHERE id = :id"),
@@ -174,7 +247,7 @@ class RunStore:
             )
 
     def get_run(self, run_id: uuid.UUID) -> WorkflowRun | None:
-        with self.lock:
+        with self._tx():
             run = self.db.get(WorkflowRun, run_id)
             if run is not None:
                 self.db.refresh(run)
@@ -183,22 +256,53 @@ class RunStore:
     # --- fenced run updates ---------------------------------------------
 
     def update_run(self, lease: Lease, run: WorkflowRun, **fields: Any) -> None:
-        with self.lock:
+        with self._tx():
             self._fence(lease)
             for key, value in fields.items():
-                setattr(run, key, value)
+                setattr(run, key, clean_for_db(value))
             self.db.commit()
 
-    def finish(self, lease: Lease, run: WorkflowRun, status: str, **fields: Any) -> None:
-        """Fenced terminal transition; clears the lease."""
+    def save_budget(self, lease: Lease, run: WorkflowRun, ledger: Any) -> None:
+        """Persist the ledger's *current* state, read under the store lock.
+
+        Audit A-DX-2: callers used to pass a snapshot taken before they got the
+        lock, so a parallel branch's newer reservation could be overwritten by
+        an older snapshot. Reading it here makes the stored value monotone.
+        """
+        with self._tx():
+            self._fence(lease)
+            run.budget_json = ledger.snapshot().as_dict()
+            self.db.commit()
+
+    def finish(
+        self,
+        lease: Lease,
+        run: WorkflowRun,
+        status: str,
+        *,
+        in_same_tx: Callable[[Session], None] | None = None,
+        **fields: Any,
+    ) -> None:
+        """Fenced terminal transition; clears the lease.
+
+        ``in_same_tx`` adds rows that must commit atomically with the terminal
+        state (usage events, audit A-TR-3). It runs in a SAVEPOINT: if it fails,
+        the terminal transition still commits without those rows.
+        """
         assert_transition(RUNNING, status)
-        with self.lock:
+        with self._tx():
             self._fence(lease)
             run.status = status
             run.lease_owner = None
             run.lease_expires_at = None
             for key, value in fields.items():
-                setattr(run, key, value)
+                setattr(run, key, clean_for_db(value))
+            if in_same_tx is not None:
+                try:
+                    with self.db.begin_nested():
+                        in_same_tx(self.db)
+                except Exception:  # noqa: BLE001 - never block the terminal write
+                    logger.warning("run %s: same-transaction extras failed", run.id, exc_info=True)
             self.db.commit()
 
     def run_fenced(self, lease: Lease, fn: Callable[[Session], Any]) -> Any:
@@ -207,20 +311,16 @@ class RunStore:
         Used for atomic side effects: the effect, its receipt and the ownership
         check commit (or roll back) together.
         """
-        with self.lock:
+        with self._tx():
             self._fence(lease)
-            try:
-                result = fn(self.db)
-                self.db.commit()
-                return result
-            except BaseException:
-                self.db.rollback()
-                raise
+            result = fn(self.db)
+            self.db.commit()
+            return result
 
     # --- checkpoints -----------------------------------------------------
 
     def load_checkpoints(self, run_id: uuid.UUID) -> dict[str, NodeExecution]:
-        with self.lock:
+        with self._tx():
             rows = self.db.scalars(
                 select(NodeExecution).where(NodeExecution.run_id == run_id)
             ).all()
@@ -236,7 +336,7 @@ class RunStore:
         node_input: Any,
         depends_on: list[str],
     ) -> NodeExecution:
-        with self.lock:
+        with self._tx():
             self._fence(lease)
             row = self.db.scalar(
                 select(NodeExecution).where(
@@ -271,7 +371,7 @@ class RunStore:
             row.status = RUNNING
             row.attempt_count = (row.attempt_count or 0) + 1
             row.attempts_json = [*(row.attempts_json or []), attempt_entry]
-            row.input_json = node_input
+            row.input_json = clean_for_db(node_input)
             row.worker_id = lease.worker_id
             row.fencing_token = lease.fencing_token
             row.started_at = datetime.now(timezone.utc)
@@ -289,7 +389,7 @@ class RunStore:
         depends_on: list[str],
     ) -> None:
         """Checkpoint a node that is not on any selected branch."""
-        with self.lock:
+        with self._tx():
             self._fence(lease)
             row = self.db.scalar(
                 select(NodeExecution).where(
@@ -327,10 +427,15 @@ class RunStore:
         checkpoint: dict[str, Any] | None = None,
         run: WorkflowRun | None = None,
         budget_json: dict[str, Any] | None = None,
+        ledger: Any = None,
     ) -> None:
-        with self.lock:
+        with self._tx():
             self._fence(lease)
-            if run is not None and budget_json is not None:
+            if run is not None and ledger is not None:
+                # Read under the lock (audit A-DX-2): never older than a
+                # reservation another branch already persisted.
+                run.budget_json = ledger.snapshot().as_dict()
+            elif run is not None and budget_json is not None:
                 run.budget_json = budget_json  # same transaction as the checkpoint
             usage = usage or {}
             attempts = [dict(a) for a in (row.attempts_json or [])]
@@ -341,7 +446,8 @@ class RunStore:
                     attempts[-1]["error"] = error[:500]
             row.attempts_json = attempts
             row.status = status
-            row.output_json = output
+            row.output_json = clean_for_db(output)
+            error = clean_for_db(error)
             row.error_message = error
             row.latency_ms = latency_ms
             row.input_tokens = int(usage.get("input_tokens", 0))

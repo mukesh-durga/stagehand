@@ -50,6 +50,10 @@ class TraceEmitter:
         # publish + insert, and ``seq`` records the emission order per emitter.
         self._lock = threading.Lock()
         self._seq = itertools.count(1)
+        # Set by the orchestrator. Once the lease is known lost, this worker's
+        # events are dropped: the new owner is the run's only narrator (A-DX-6).
+        self.lease: Any | None = None
+        self.dropped = 0
 
     @classmethod
     def from_run(
@@ -86,6 +90,14 @@ class TraceEmitter:
         retry_count: int = 0,
     ) -> TraceEvent:
         with self._lock:
+            if self.lease is not None and self.lease.lost.is_set():
+                self.dropped += 1
+                return TraceEvent(
+                    event_id=str(uuid.uuid4()), run_id=self.run_id, workflow_id=self.workflow_id,
+                    workflow_version_id=self.workflow_version_id, node_id=node_id,
+                    event_type=event_type, status=status, timestamp=datetime.now(timezone.utc),
+                    metadata_json={"suppressed": "lease_lost"},
+                )
             return self._emit_locked(
                 event_type, status, node_id=node_id, latency_ms=latency_ms,
                 error_message=error_message, metadata=metadata, model_name=model_name,
@@ -113,6 +125,10 @@ class TraceEmitter:
         # Traces are broadcast and copied to analytics: never carry secrets.
         meta = redact(dict(metadata or {}))
         meta.setdefault("seq", next(self._seq))
+        if self.lease is not None:
+            # Which ownership epoch narrated this event: readers can tell a
+            # superseded owner's late events from the current owner's.
+            meta.setdefault("fencing_token", self.lease.fencing_token)
         error_message = scrub_text(error_message)[0] if error_message else error_message
         event = TraceEvent(
             event_id=str(uuid.uuid4()),
@@ -410,13 +426,15 @@ class TraceEmitter:
 
     # --- tool safety events (runtime upgrade phase 3) ---
 
-    def emit_tool_receipt_reused(self, node_id: str, tool_name: str, *, receipt_id: str) -> TraceEvent:
+    def emit_tool_receipt_reused(
+        self, node_id: str, tool_name: str, *, receipt_id: str, input_changed: bool = False
+    ) -> TraceEvent:
         return self.emit(
             "tool_receipt_reused",
             "success",
             node_id=node_id,
             tool_name=tool_name,
-            metadata={"receipt_id": receipt_id},
+            metadata={"receipt_id": receipt_id, "input_changed": input_changed},
         )
 
     def emit_tool_reconciliation_required(

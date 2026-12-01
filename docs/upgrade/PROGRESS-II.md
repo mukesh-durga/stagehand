@@ -42,7 +42,7 @@ Disk free at start: 108 GiB.
 | # | Phase | Status | Commit |
 |---|---|---|---|
 | 14 | Independent implementation audit | done (API 234, worker 236, web 7) | see git log |
-| 15 | Distributed correctness & advanced fault injection | pending | |
+| 15 | Distributed correctness & advanced fault injection | done (API 236, worker 258) | see git log |
 | 16 | Dynamic agent execution & tool calling | pending | |
 | 17 | Cancellation-aware provider execution | pending | |
 | 18 | Live adaptive routing & nonstationary learning | pending | |
@@ -69,6 +69,21 @@ Disk free at start: 108 GiB.
   handle-less router edge, A-TL-5 resolve while running, A-TR-1 run_cancelled.
   Rule: "reported" findings must be reproduced by a failing test before fixing.
 
+- E3. Phase 15: RunStore._tx rolls back on any error; DB errors classified
+  (connectivity -> outcome "store_unavailable", message left pending + lease
+  handed off; deterministic -> run fails cleanly); Worker.handle never lets an
+  exception kill the process. Budget persisted via ledger read under the store
+  lock (save_budget / node_finished(ledger=)). Poison = run attempt_count >
+  max_deliveries (dead-letter after acquire, fenced, terminal event); duplicate
+  of live/finished run acked. Lease.halt = context.cancel_event (heartbeat sets
+  on cancel or loss); scheduler polls every 1 s. Renew SQL refuses expired
+  leases. Emitter drops events after known lease loss; events carry
+  fencing_token. RunStore.close() after execution. lock_timeout 10 s (worker
+  engine connect_args). Usage written in terminal tx (savepoint) incl. reused
+  checkpoints. NUL chars cleaned before DB writes. Hypothesis added (worker dev
+  dep) for LedgerMachine + OwnershipMachine (real PG; mutation-checked).
+  docs/runtime-guarantees.md = invariants I1-I21 + boundaries.
+
 ## Phase backlog from the audit
 
 - P15: A-DX-1..8, S-DX-1..3, A-TL-6, A-TR-2/3/5.
@@ -82,6 +97,6 @@ Disk free at start: 108 GiB.
 
 ## Next task
 
-Phase 15: reproduce A-DX-1 (mid-run DB error), A-DX-2 (budget snapshot race),
-A-DX-3 (duplicate dead-letters a live run) with failing tests, then fix; write
-docs/runtime-guarantees.md (invariants + boundaries); property/state-machine tests.
+Phase 16: dynamic agent execution (model-selected tool calls, bounded loop,
+durable per-call checkpoints/receipts with call_index, builder + trace UI).
+First check whether qwen2.5 / llama3.2 support Ollama native tool calling.

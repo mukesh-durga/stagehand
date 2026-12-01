@@ -28,6 +28,7 @@ POINTS = {
     "after_node_execute",
     "after_checkpoint",
     "before_complete",
+    "after_terminal_commit",
     "after_complete_before_ack",
 }
 

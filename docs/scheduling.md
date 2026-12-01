@@ -40,7 +40,7 @@
 | Trigger | Behavior |
 |---|---|
 | A node fails | **Fail-fast**: no new nodes start; `cancel_event` is set. In-flight siblings get a grace period, at most 5 s and never past the deadline. They finish and are checkpointed, or stop at their next check. The first failure is raised (`termination_reason=node_failed`) |
-| User cancel (`POST /runs/{id}/cancel`) | Queued and paused runs: cancelled immediately. Running runs: `cancel_requested_at` is set; the scheduler sees it before starting or after finishing a step, sets `cancel_event`, and the run ends `cancelled` |
+| User cancel (`POST /runs/{id}/cancel`) | Queued and paused runs: cancelled immediately. Running runs: `cancel_requested_at` is set. Two things then notice it: the lease heartbeat (which sets `lease.halt`, the run's `cancel_event`), and the scheduler, which wakes at least every second even while nodes run. In-flight nodes stop at their next model or tool call instead of finishing the step (Phase 15, audit A-DX-4). The run ends `cancelled` and emits `run_cancelled` |
 | Deadline (`max_runtime_seconds`) | Waits are bounded by the remaining runtime. On expiry, in-flight work is abandoned at once (`max_runtime_exceeded`) |
 | Lease lost / graceful shutdown | As in [durable-execution.md](durable-execution.md), checked every scheduling iteration |
 

@@ -154,7 +154,8 @@ class ToolNode(NodeExecutor):
                     run_id=context.run_id,
                     node_id=node_id,
                 )
-                receipt.update(id=guarded.receipt_id, reused=guarded.reused)
+                receipt.update(id=guarded.receipt_id, reused=guarded.reused,
+                               input_changed=guarded.input_changed)
                 return guarded.result
         else:
 
@@ -196,7 +197,10 @@ class ToolNode(NodeExecutor):
         latency_ms = int((time.monotonic() - start) * 1000)
         if emitter is not None:
             if receipt.get("reused"):
-                emitter.emit_tool_receipt_reused(node_id, tool_name, receipt_id=receipt["id"])
+                emitter.emit_tool_receipt_reused(
+                    node_id, tool_name, receipt_id=receipt["id"],
+                    input_changed=bool(receipt.get("input_changed")),
+                )
             emitter.emit_tool_completed(
                 node_id,
                 tool_name,

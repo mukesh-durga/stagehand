@@ -64,8 +64,7 @@ class ExecutionContext:
         concurrent branches never use the session at the same time.
         """
         if self.store is not None:
-            with self.store.lock:
-                return fn(self.store.db)
+            return self.store.use(fn)
         return fn(self.db)
 
     def elapsed_seconds(self) -> float:

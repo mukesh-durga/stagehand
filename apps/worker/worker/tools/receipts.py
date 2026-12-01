@@ -105,10 +105,17 @@ def _require_reconciliation(row: ToolReceipt, reason: str) -> None:
 
 
 class GuardResult:
-    def __init__(self, result: dict[str, Any], *, reused: bool, receipt_id: str) -> None:
+    def __init__(
+        self, result: dict[str, Any], *, reused: bool, receipt_id: str, input_changed: bool = False
+    ) -> None:
         self.result = result
         self.reused = reused
         self.receipt_id = receipt_id
+        # The effect already happened with a different input (an upstream step
+        # was re-executed non-deterministically). The recorded result is still
+        # returned -- repeating the effect would be worse -- but it is flagged
+        # in the trace instead of reused silently (audit A-TL-6).
+        self.input_changed = input_changed
 
 
 def invoke_side_effect(
@@ -144,7 +151,8 @@ def _transactional(
             tool=tool, fp=fp, tool_input=tool_input, lease=lease,
         )
         if row.state == "succeeded":
-            return GuardResult(row.result_json or {}, reused=True, receipt_id=str(row.id))
+            return GuardResult(row.result_json or {}, reused=True, receipt_id=str(row.id),
+                               input_changed=row.input_fingerprint != fp)
         if row.input_fingerprint != fp:
             raise IdempotencyConflictError(
                 f"{tool.name}: invocation {ctx.invocation_id} retried with different input"
@@ -172,7 +180,8 @@ def _external(
         )
         rid = str(row.id)
         if row.state == "succeeded":
-            return "reuse", GuardResult(row.result_json or {}, reused=True, receipt_id=rid)
+            return "reuse", GuardResult(row.result_json or {}, reused=True, receipt_id=rid,
+                                        input_changed=row.input_fingerprint != fp)
         if row.reconciliation_state == "required":
             return "blocked", (rid, row.error_message or "awaiting reconciliation")
         if created or row.state == "failed":

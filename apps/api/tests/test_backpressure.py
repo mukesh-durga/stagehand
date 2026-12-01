@@ -149,3 +149,21 @@ def test_ops_queue_reports_saturation(client: TestClient, fake_redis: FakeRedis,
     assert body["capacity"]["max_inflight_runs"] == 2
     assert body["capacity"]["saturation"] >= 0.5
     assert body["stream"] is None  # the fake has no XINFO; reported, not crashed
+
+
+def test_replay_of_dead_lettered_run_is_admitted(client: TestClient, fake_redis: FakeRedis, db_session: Session) -> None:
+    """Dead-letter replay: a dead-lettered run is immutable; replay creates a new,
+    linked run with the same version and input, dispatched normally."""
+    wf = _create_workflow(client)
+    run_id = client.post(f"/workflows/{wf['id']}/run", json={"input": {"q": 1}}).json()["id"]
+    run = db_session.get(WorkflowRun, uuid.UUID(run_id))
+    run.status, run.termination_reason = "dead_lettered", "dead_lettered"
+    db_session.commit()
+    fake_redis.streams.clear()
+    resp = client.post(f"/runs/{run_id}/replay")
+    assert resp.status_code == 201, resp.text
+    new = resp.json()
+    assert new["id"] != run_id and new["status"] == "queued"
+    assert db_session.get(WorkflowRun, uuid.UUID(new["id"])).input_json == {"q": 1}
+    assert fake_redis.jobs()[0]["run_id"] == new["id"]
+    assert db_session.get(WorkflowRun, uuid.UUID(run_id)).status == "dead_lettered"  # untouched

@@ -25,6 +25,7 @@ import uuid
 from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from datetime import datetime, timezone
 from typing import Any
 
 import redis
@@ -44,8 +45,8 @@ from worker.engine.orchestrator import (
     execute_run,
     execute_run_under_lease,
 )
-from worker.engine.run_state import NEEDS_RECONCILIATION, TERMINAL_STATES
-from worker.engine.run_store import Lease, RunStore, renew_lease
+from worker.engine.run_state import DEAD_LETTERED, NEEDS_RECONCILIATION, TERMINAL_STATES
+from worker.engine.run_store import Lease, LeaseLostError, RunStore, renew_lease
 from worker import metrics
 from worker.engine.trace_emitter import TraceEmitter
 from worker.engine.trace_sinks import BatchingWriter, ClickHouseSink, PostgresSink
@@ -165,6 +166,7 @@ class Heartbeat:
                 if not renew_lease(self._sf, self.lease):
                     logger.warning("run %s: lease renewal refused; lease lost", self.lease.run_id)
                     self.lease.lost.set()
+                    self.lease.halt.set()  # stop node threads at their next call
                     return
                 if self._queue is not None and self._msg_id is not None:
                     self._queue.touch(self._msg_id)
@@ -184,6 +186,15 @@ _DEAD_LETTER_SQL = text(
             OR (status = 'running'
                 AND (lease_expires_at IS NULL OR lease_expires_at < clock_timestamp())))
     RETURNING 1
+    """
+)
+
+
+_RUN_STATE_SQL = text(
+    """
+    SELECT status, attempt_count,
+           (status = 'running' AND lease_expires_at > clock_timestamp()) AS live
+      FROM workflow_runs WHERE id = :run_id
     """
 )
 
@@ -360,7 +371,14 @@ class Worker:
     # --- per message -----------------------------------------------------
 
     def handle(self, msg: QueueMessage) -> str:
-        outcome = self._handle(msg)
+        try:
+            outcome = self._handle(msg)
+        except Exception:  # noqa: BLE001 - one bad message must never kill the worker
+            # Audit A-DX-1: any unexpected error used to escape to main() and end
+            # the process. The message stays pending; redelivery retries it and
+            # repeated failures end in dead-letter (attempt-based, below).
+            logger.exception("worker=%s msg=%s: unexpected error; left pending", self.worker_id, msg.id)
+            outcome = "error"
         self._bump(outcome)
         metrics.QUEUE_OUTCOMES.labels(outcome).inc()
         if outcome == "dead_lettered":
@@ -384,7 +402,9 @@ class Worker:
             return "invalid"
 
         if msg.deliveries > self.settings.max_deliveries:
-            return self._dead_letter(msg, run_id)
+            verdict = self._over_delivered(msg, run_id)
+            if verdict is not None:
+                return verdict
 
         try:
             with session_scope(self.session_factory) as db:
@@ -395,10 +415,57 @@ class Worker:
             logger.warning("postgres unavailable while handling run %s", run_id, exc_info=True)
             return "db_unavailable"
 
+    def _over_delivered(self, msg: QueueMessage, run_id: uuid.UUID) -> str | None:
+        """A message delivered too often. Decide by the *run*, not the message.
+
+        Audit A-DX-3: delivery counts are per message. A duplicate (e.g. a
+        sweeper re-publish) reclaimed while another worker owns the run used to
+        reach the limit and dead-letter a live or recoverable run. Now:
+
+        * run gone / finished / paused -> ack the duplicate;
+        * run owned by a live lease    -> ack the duplicate (the owner holds
+          its own message; the outbox sweeper covers a later owner crash);
+        * run never acquired           -> the message itself cannot be
+          processed: dead-letter (conditional SQL, as before);
+        * otherwise (expired lease)    -> fall through and acquire; poison runs
+          are dead-lettered by attempt count after acquiring (``_execute``).
+        """
+        with session_scope(self.session_factory) as db:
+            row = db.execute(_RUN_STATE_SQL, {"run_id": run_id}).first()
+        if row is None:
+            self.queue.ack(msg.id)
+            return "missing"
+        status, attempts, live = row
+        if status in TERMINAL_STATES or status == NEEDS_RECONCILIATION or live:
+            self.queue.ack(msg.id)
+            return "duplicate"
+        if attempts == 0:
+            return self._dead_letter(msg, run_id)
+        return None
+
     def _dead_letter(self, msg: QueueMessage, run_id: uuid.UUID) -> str:
         reason = f"exceeded max deliveries ({msg.deliveries} > {self.settings.max_deliveries})"
         with session_scope(self.session_factory) as db:
-            db.execute(_DEAD_LETTER_SQL, {"run_id": run_id, "reason": reason})
+            updated = db.execute(_DEAD_LETTER_SQL, {"run_id": run_id, "reason": reason}).first()
+        if updated is None:
+            self.queue.ack(msg.id)  # the run moved on meanwhile: just a duplicate
+            return "duplicate"
+        self.queue.dead_letter(msg, reason)
+        return "dead_lettered"
+
+    def _dead_letter_owned(self, msg: QueueMessage, store: RunStore, lease: Any, run: Any,
+                           emitter: TraceEmitter) -> str:
+        """Poison run: started more than max_deliveries times without finishing."""
+        reason = (f"run started {lease.attempt} times without finishing "
+                  f"(max {self.settings.max_deliveries}); dead-lettered")
+        try:
+            store.finish(lease, run, DEAD_LETTERED, termination_reason="dead_lettered",
+                         error_message=reason, completed_at=datetime.now(timezone.utc))
+        except LeaseLostError:
+            return "lease_lost"
+        # A terminal live event, so viewers' sockets close (audit A-TR-5).
+        emitter.emit("run_failed", "failed", error_message=reason,
+                     metadata={"termination_reason": "dead_lettered"})
         self.queue.dead_letter(msg, reason)
         return "dead_lettered"
 
@@ -417,6 +484,8 @@ class Worker:
 
         run = store.get_run(run_id)
         emitter = TraceEmitter.from_run(run, redis_client=self.redis, writer=self.writer)
+        if lease.attempt > self.settings.max_deliveries:
+            return self._dead_letter_owned(msg, store, lease, run, emitter)
         metrics.ACTIVE_RUNS.inc()
         heartbeat = Heartbeat(
             lease,
@@ -437,6 +506,7 @@ class Worker:
             )
         finally:
             heartbeat.stop()
+            store.close()  # abandoned node threads can no longer use the session
             metrics.ACTIVE_RUNS.dec()
 
         if outcome.kind == "lease_lost":
@@ -451,6 +521,8 @@ class Worker:
             self.queue.publish({**msg.job, "handoff_from": self.worker_id})
             self.queue.ack(msg.id)
             return "handoff"
+        if outcome.kind == "store_unavailable":
+            return "db_unavailable"  # left pending; recovery resumes from checkpoints
         return outcome.kind  # lease_lost: the new owner holds its own message
 
 

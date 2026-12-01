@@ -137,6 +137,10 @@ class Settings(BaseSettings):
     # SQLAlchemy pool: each concurrent run uses a session, plus heartbeats,
     # the trace sink and the sweeper (see docs/performance.md for sizing).
     db_pool_size: int = 10
+    # Bound every row-lock wait (audit S-DX-2): a fenced write or heartbeat
+    # blocked behind a stuck transaction fails instead of hanging past the
+    # lease TTL and letting a takeover race a healthy owner.
+    db_lock_timeout_ms: int = 10_000
     db_max_overflow: int = 10
 
     # Mock provider workload shaping (benchmarks / demos; no effect on real providers).

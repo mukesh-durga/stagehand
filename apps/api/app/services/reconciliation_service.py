@@ -154,6 +154,9 @@ def resume_run(
     owner = db.scalar(select(Workflow.owner_id).where(Workflow.id == run.workflow_id))
     run_service._admit(db, run.workflow_id, owner)
     run.status = "queued"
+    # Resuming is a later, explicit decision: an older cancel request must not
+    # cancel the resumed run immediately (audit A-DX-7).
+    run.cancel_requested_at = None
     run.termination_reason = None
     run.error_message = None
     run.dispatched_at = None

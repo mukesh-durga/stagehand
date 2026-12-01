@@ -115,3 +115,16 @@ def test_resolve_requires_paused_run(client: TestClient, fake_redis: FakeRedis, 
     db_session.commit()
     resp = client.post(f"/runs/{run_id}/tool-receipts/{rid}/resolve", json={"outcome": "failed"})
     assert resp.status_code == 409 and "paused" in resp.json()["detail"]
+
+
+def test_resume_clears_an_old_cancel_request(client: TestClient, fake_redis: FakeRedis, db_session: Session) -> None:
+    """Audit A-DX-7: a cancel requested before the pause cancelled the resumed run at once."""
+    from datetime import datetime, timezone
+
+    run_id, rid = _paused_run(client, db_session)
+    db_session.get(WorkflowRun, uuid.UUID(run_id)).cancel_requested_at = datetime.now(timezone.utc)
+    db_session.commit()
+    client.post(f"/runs/{run_id}/tool-receipts/{rid}/resolve", json={"outcome": "failed"})
+    assert client.post(f"/runs/{run_id}/resume").status_code == 200
+    db_session.expire_all()
+    assert db_session.get(WorkflowRun, uuid.UUID(run_id)).cancel_requested_at is None

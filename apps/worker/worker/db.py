@@ -16,6 +16,7 @@ engine = create_engine(
     pool_size=_settings.db_pool_size,
     max_overflow=_settings.db_max_overflow,
     future=True,
+    connect_args={"options": f"-c lock_timeout={int(_settings.db_lock_timeout_ms)}"},
 )
 
 SessionLocal = sessionmaker(
