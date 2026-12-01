@@ -258,6 +258,45 @@ outage logs a warning but never fails the run.
 | Redis | 6379 | |
 | ClickHouse | 8123 (HTTP), 9000 (native) | |
 
+## Testing, CI and benchmarks
+
+| What | Command (from repo root unless noted) |
+|---|---|
+| Everything CI runs, locally | `./scripts/ci_local.sh` (needs `make up`) |
+| API tests (incl. security, migrations round-trip on a scratch DB) | `cd apps/api && .venv/bin/python -m pytest -q` |
+| Worker tests (unit + durable/idempotency/scheduler on real Redis/Postgres) | `cd apps/worker && .venv/bin/python -m pytest -q` |
+| Frontend unit tests / build | `cd apps/web && npm test && npm run build` |
+| Infra benchmark smoke / full matrix | `cd apps/worker && .venv/bin/python benchmarks/infra_bench.py --profile smoke` (`--profile full` ≈ 15 min) |
+| Local-model routing evaluation (Ollama) | see [docs/experiments.md](docs/experiments.md#local-model-routing-evaluation-real-inference) |
+| Query plans on a seeded 50k-run dataset | `cd apps/api && .venv/bin/python benchmarks/query_plans.py --label check` |
+
+CI: `.github/workflows/ci.yml` (lint, tests with Postgres/Redis/ClickHouse
+service containers, migration round-trip, benchmark smoke, web tests + build,
+`pip-audit` / `npm audit`, Docker image build + packaged-data check).
+
+### Whole stack in containers
+
+```bash
+docker compose --profile app up -d --build   # infra + api (runs migrations) + worker
+docker compose --profile app stop api worker  # graceful: the worker drains on SIGTERM
+```
+
+The API listens on :8000; the worker reaches Ollama on the host via
+`host.docker.internal` when `MODEL_PROVIDER=ollama`.
+
+### Local models (optional, free)
+
+```bash
+brew install ollama && ollama serve &
+ollama pull qwen2.5:0.5b && ollama pull qwen2.5:3b
+# .env: MODEL_PROVIDER=ollama  CHEAP_MODEL_NAME=qwen2.5:0.5b  STRONG_MODEL_NAME=qwen2.5:3b
+```
+
+Without these settings the deterministic mock provider is used (no keys needed).
+
+> Port note: if another local Postgres already uses 5432/5433, set
+> `POSTGRES_PORT` in `.env` (this checkout uses 5435).
+
 ## Production deployment
 
 Stagehand is **local-first** but deployment-ready. The reference topology:

@@ -23,7 +23,7 @@ permanent (no retry). `ToolTransientError` is retried with backoff.
 `ToolAmbiguousError` and timeouts mean the outcome is unknown.
 
 The catalog (`GET /tools`) is generated from the registry into
-`infra/tool_catalog.json`. A worker test fails if the file drifts from the
+`apps/api/app/data/tool_catalog.json`. A worker test fails if the file drifts from the
 registry. There are no shell, network or code-execution tools.
 
 | Tool | Side effect | Idempotency | Reconciliation |

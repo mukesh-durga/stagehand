@@ -58,7 +58,7 @@ DB tests errored with "password authentication failed" — environment, not code
 | 8 | Conditional router node | done (API 217, worker 217) | see git log |
 | 9 | Observability | done (API 222, worker 224) | see git log |
 | 10 | DB / API / frontend performance review | done (API 223, worker 227) | see git log |
-| 11 | Integration tests, CI, release readiness | pending | |
+| 11 | Integration tests, CI, release readiness | done (API 225, worker 231, web 7) | see git log |
 | 12 | Reference demo workflows | pending | |
 | 13 | Architecture docs & final review | pending | |
 
@@ -155,6 +155,14 @@ DB tests errored with "password authentication failed" — environment, not code
   X-Trace-Truncated; DB pool settings; safe_trim stream retention in sweeper;
   input/output steps not checkpointed (1-worker overhead 15%->9.5%); budget
   settle coalesced into checkpoint txn (no measurable gain - reported).
+- D21. Phase 11: .github/workflows/ci.yml (api w/ PG+Redis+ClickHouse services,
+  worker w/ CLICKHOUSE_ENABLED=false, web vitest+build, security audits, docker
+  build + in-image catalog check); scripts/ci_local.sh mirrors it (all green
+  locally; NOT run on GitHub). Migration round-trip test on scratch DB. Vitest
+  2.1.9. Worker Settings timing validation. Compose app profile (api/worker,
+  depends_on healthy, limits, stop_grace_period). Fixed: worker image crash
+  (config parents[3]), API image missing tool catalog (moved to
+  apps/api/app/data/tool_catalog.json), ClickHouse healthcheck (127.0.0.1).
 - D13. PROCESS: python patch scripts must assert anchors are unique/non-empty
   (an empty slice once corrupted NodeConfigPanel.tsx; restored from git).
 - D11. Test infra: tests/test_durable.py uses real Redis + committed rows with
@@ -162,12 +170,12 @@ DB tests errored with "password authentication failed" — environment, not code
 
 ## Next task
 
-Phase 11: CI. .github/workflows/ci.yml with jobs: api (ruff, pytest with
-postgres+redis service containers, alembic upgrade head + downgrade base +
-upgrade head migration check), worker (ruff, pytest incl. durable tests with
-services, benchmark smoke `infra_bench.py --profile smoke`), web (npm ci, tsc
-build, vitest unit tests for graph.ts conversion / router editor / ws reconnect
-logic), security (pip-audit, npm audit). Add vitest + a few frontend tests.
-Docker compose: healthchecks exist; add api/worker services (profiles) with
-depends_on healthy, migrations on start, resource limits; env validation;
-README local dev instructions update. Flakiness: run suites 3x.
+Phase 12: three reference workflows as seeded templates (template_service seed)
++ scripts that execute them for real (mock + Ollama where useful) and record
+actual behavior: A) support incident triage (classify agent JSON -> router by
+queue -> parallel extraction -> adaptive agent -> idempotent ticket ->
+notification w/ reconciliation demo -> eval), B) document processing (parallel
+field extraction agents -> schema validation (json_schema eval) -> router
+escalate to strong model if low confidence -> budget), C) fault-tolerant ops
+workflow (SIGKILL worker mid-run -> recovery, receipts, replay + diff). Docs:
+docs/workflows/*.md with graph, expected vs actual, failures, eval, perf, limits.

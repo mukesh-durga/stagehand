@@ -34,8 +34,9 @@ from app.services.exceptions import (
     RunNotFoundError,
 )
 
-# apps/api/app/services/x.py -> parents[4] == repo root
-_CATALOG = Path(__file__).resolve().parents[4] / "infra" / "tool_catalog.json"
+# Packaged with the API (generated from the worker registry by
+# `python -m worker.tools.export_catalog`; a worker test fails on drift).
+_CATALOG = Path(__file__).resolve().parents[1] / "data" / "tool_catalog.json"
 
 
 @lru_cache

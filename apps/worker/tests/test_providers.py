@@ -43,3 +43,19 @@ def test_select_returns_provider_and_model():
     provider, model = select("strong", settings)
     assert isinstance(provider, MockModelProvider)
     assert model == "mock-strong"
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"heartbeat_interval_seconds": 20, "lease_ttl_seconds": 30},
+        {"visibility_timeout_ms": 5000, "heartbeat_interval_seconds": 10},
+        {"model_provider": "gemini"},
+        {"model_provider": "openai", "openai_api_key": ""},
+    ],
+)
+def test_invalid_worker_settings_fail_fast(overrides):
+    from worker.config import Settings
+
+    with pytest.raises(ValueError):
+        Settings(**overrides)

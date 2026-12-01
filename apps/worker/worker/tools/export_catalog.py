@@ -1,4 +1,4 @@
-"""Regenerate infra/tool_catalog.json (read by the API) from the tool registry.
+"""Regenerate apps/api/app/data/tool_catalog.json (read by the API) from the registry.
 
 Run: ``python -m worker.tools.export_catalog``. A test fails if the file drifts.
 """
@@ -8,7 +8,9 @@ from pathlib import Path
 
 from worker.tools.registry import describe_tools
 
-CATALOG_PATH = Path(__file__).resolve().parents[4] / "infra" / "tool_catalog.json"
+CATALOG_PATH = (
+    Path(__file__).resolve().parents[4] / "apps" / "api" / "app" / "data" / "tool_catalog.json"
+)
 
 
 def render() -> str:

@@ -3,11 +3,17 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # apps/worker/worker/config.py -> parents[3] == repo root.
-_ROOT_ENV = Path(__file__).resolve().parents[3] / ".env"
+def _env_files() -> tuple[str, ...]:
+    """Repo-root .env in the monorepo (config.py -> parents[3]); in the Docker
+    image the app lives at /app, where that parent does not exist, so only the
+    working-directory .env (and real environment variables) apply."""
+    parents = Path(__file__).resolve().parents
+    files = [str(parents[3] / ".env")] if len(parents) > 3 else []
+    return (*files, ".env")
 
 
 def _normalize_database_url(url: str) -> str:
@@ -23,7 +29,7 @@ def _normalize_database_url(url: str) -> str:
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=(str(_ROOT_ENV), ".env"),
+        env_file=_env_files(),
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
@@ -69,6 +75,24 @@ class Settings(BaseSettings):
     @classmethod
     def _blank_is_unset(cls, v: object) -> object:
         return None if v == "" else v
+
+    @model_validator(mode="after")
+    def _check_timing(self) -> "Settings":
+        """Fail fast on settings that would break lease/queue correctness."""
+        problems = []
+        if self.heartbeat_interval_seconds * 2 >= self.lease_ttl_seconds:
+            problems.append("HEARTBEAT_INTERVAL_SECONDS must be < LEASE_TTL_SECONDS / 2")
+        if 0 < self.visibility_timeout_ms <= self.heartbeat_interval_seconds * 1000:
+            problems.append("VISIBILITY_TIMEOUT_MS must exceed HEARTBEAT_INTERVAL_SECONDS")
+        if self.max_deliveries < 1:
+            problems.append("MAX_DELIVERIES must be >= 1")
+        if self.model_provider not in ("auto", "mock", "ollama", "openai"):
+            problems.append("MODEL_PROVIDER must be auto|mock|ollama|openai")
+        if self.model_provider == "openai" and not self.openai_api_key:
+            problems.append("MODEL_PROVIDER=openai requires OPENAI_API_KEY")
+        if problems:
+            raise ValueError("; ".join(problems))
+        return self
 
     # Durable queue + leases (runtime upgrade phase 2). See docs/durable-execution.md.
     run_stream_key: str = "stream:workflow_runs"

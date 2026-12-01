@@ -52,10 +52,64 @@ services:
       - clickhouse-data:/var/lib/clickhouse
       - ./infra/clickhouse/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8123/ping"]
+      # 127.0.0.1, not localhost: localhost resolves to ::1 in the image and
+      # ClickHouse listens on IPv4 only, which left the service "unhealthy".
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:8123/ping"]
       interval: 5s
       timeout: 5s
       retries: 5
+
+  # ---- Application (opt-in): docker compose --profile app up -d --build ----
+  api:
+    profiles: ["app"]
+    build: ./apps/api
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Container-network addresses override host-port settings from .env.
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-stagehand}:${POSTGRES_PASSWORD:-stagehand}@postgres:5432/${POSTGRES_DB:-stagehand}
+      REDIS_URL: redis://redis:6379/0
+      CLICKHOUSE_HOST: clickhouse
+      CLICKHOUSE_PORT: "8123"
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
+
+  worker:
+    profiles: ["app"]
+    build: ./apps/worker
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-stagehand}:${POSTGRES_PASSWORD:-stagehand}@postgres:5432/${POSTGRES_DB:-stagehand}
+      REDIS_URL: redis://redis:6379/0
+      CLICKHOUSE_HOST: clickhouse
+      CLICKHOUSE_PORT: "8123"
+      # Ollama on the host, if MODEL_PROVIDER=ollama.
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL_CONTAINER:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      api: { condition: service_healthy }  # the API applies migrations on start
+    # Longer than SHUTDOWN_GRACE_SECONDS (20 s) so SIGTERM can drain and hand off.
+    stop_grace_period: 30s
+    deploy:
+      replicas: 1
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
 
 volumes:
   pgdata:

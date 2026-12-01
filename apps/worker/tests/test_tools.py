@@ -47,7 +47,7 @@ def test_mock_search_returns_deterministic_results():
 
 
 def test_tool_catalog_file_matches_registry():
-    """The API reads infra/tool_catalog.json; it must match the worker registry."""
+    """The API reads its packaged tool_catalog.json; it must match the worker registry."""
     from worker.tools.export_catalog import CATALOG_PATH, render
 
     assert CATALOG_PATH.read_text() == render(), "run: python -m worker.tools.export_catalog"
