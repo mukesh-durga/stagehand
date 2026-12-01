@@ -12,7 +12,7 @@ cd "$ROOT/apps/api"
 
 echo "==> worker"
 cd "$ROOT/apps/worker"
-.venv/bin/ruff check worker tests evals benchmarks/infra_bench.py benchmarks/legacy_worker.py
+.venv/bin/ruff check worker tests evals demos benchmarks/infra_bench.py benchmarks/legacy_worker.py
 .venv/bin/python -m pytest -q
 .venv/bin/python benchmarks/infra_bench.py --profile smoke --out "${TMPDIR:-/tmp}/stagehand-bench-smoke"
 

@@ -84,6 +84,67 @@
       "timeout_ms": 2000
     },
     {
+      "description": "Check that extracted field values literally appear in the source document.",
+      "idempotency": "natural",
+      "input_schema": {
+        "properties": {
+          "document": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Document",
+            "type": "string"
+          },
+          "fields": {
+            "additionalProperties": true,
+            "title": "Fields",
+            "type": "object"
+          }
+        },
+        "required": [
+          "document"
+        ],
+        "title": "GroundingInput",
+        "type": "object"
+      },
+      "max_retries": 1,
+      "name": "field_grounding",
+      "output_schema": {
+        "properties": {
+          "document": {
+            "title": "Document",
+            "type": "string"
+          },
+          "fields": {
+            "additionalProperties": true,
+            "title": "Fields",
+            "type": "object"
+          },
+          "grounded": {
+            "title": "Grounded",
+            "type": "boolean"
+          },
+          "ungrounded": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ungrounded",
+            "type": "array"
+          }
+        },
+        "required": [
+          "grounded",
+          "ungrounded",
+          "fields",
+          "document"
+        ],
+        "title": "GroundingOutput",
+        "type": "object"
+      },
+      "reconciliation": "not_needed",
+      "side_effect": false,
+      "timeout_ms": 2000
+    },
+    {
       "description": "Create a support ticket (local demo ticketing system; idempotent).",
       "idempotency": "transactional",
       "input_schema": {

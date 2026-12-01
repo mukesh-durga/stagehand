@@ -53,7 +53,13 @@ def _lookup(data: Any, path: str) -> Any:
 
 
 def render(value: Any, node_input: Any) -> Any:
-    """Substitute ``{{path}}`` references with upstream values (no evaluation)."""
+    """Substitute ``{{path}}`` references with upstream values (no evaluation).
+
+    Strings, and strings nested in dicts/lists, are rendered."""
+    if isinstance(value, dict):
+        return {k: render(v, node_input) for k, v in value.items()}
+    if isinstance(value, list):
+        return [render(v, node_input) for v in value]
     if not isinstance(value, str):
         return value
     whole = _TEMPLATE.fullmatch(value.strip())

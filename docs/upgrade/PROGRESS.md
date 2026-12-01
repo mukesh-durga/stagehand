@@ -59,7 +59,7 @@ DB tests errored with "password authentication failed" — environment, not code
 | 9 | Observability | done (API 222, worker 224) | see git log |
 | 10 | DB / API / frontend performance review | done (API 223, worker 227) | see git log |
 | 11 | Integration tests, CI, release readiness | done (API 225, worker 231, web 7) | see git log |
-| 12 | Reference demo workflows | pending | |
+| 12 | Reference demo workflows | done (API 226, worker 233) | see git log |
 | 13 | Architecture docs & final review | pending | |
 
 ## Architecture decisions (append as made)
@@ -163,6 +163,13 @@ DB tests errored with "password authentication failed" — environment, not code
   depends_on healthy, limits, stop_grace_period). Fixed: worker image crash
   (config parents[3]), API image missing tool catalog (moved to
   apps/api/app/data/tool_catalog.json), ClickHouse healthcheck (127.0.0.1).
+- D22. Phase 12: api/app/services/reference_workflows.py (3 templates; seed now
+  refreshes changed templates). demos/run_reference_workflows.py (real API +
+  workers; A/B Ollama, C mock+SIGKILL; --only; merges results). New read-only
+  tool field_grounding (+ nested template rendering). Findings: A cold-start
+  queue acc 4/8, 0 dup tickets; B schema check missed invented values -> grounding
+  -> 3B also invents -> re-check + human review => 6/6, 0 invented passed on;
+  C attempt 2, 1 ticket, only in-flight step re-run. docs/workflows/*.md.
 - D13. PROCESS: python patch scripts must assert anchors are unique/non-empty
   (an empty slice once corrupted NodeConfigPanel.tsx; restored from git).
 - D11. Test infra: tests/test_durable.py uses real Redis + committed rows with
@@ -170,12 +177,12 @@ DB tests errored with "password authentication failed" — environment, not code
 
 ## Next task
 
-Phase 12: three reference workflows as seeded templates (template_service seed)
-+ scripts that execute them for real (mock + Ollama where useful) and record
-actual behavior: A) support incident triage (classify agent JSON -> router by
-queue -> parallel extraction -> adaptive agent -> idempotent ticket ->
-notification w/ reconciliation demo -> eval), B) document processing (parallel
-field extraction agents -> schema validation (json_schema eval) -> router
-escalate to strong model if low confidence -> budget), C) fault-tolerant ops
-workflow (SIGKILL worker mid-run -> recovery, receipts, replay + diff). Docs:
-docs/workflows/*.md with graph, expected vs actual, failures, eval, perf, limits.
+Phase 13: README rewrite (problem, architecture, features w/ links, quickstart,
+results summary, limitations) + docs/architecture.md with 7 mermaid diagrams
+(system, execution lifecycle, failure/recovery, idempotency/reconciliation,
+parallel DAG scheduling, routing feedback loop, trace ingestion) + decisions &
+trade-offs + implemented vs validated vs simulated vs future vs unsupported.
+Then final review + FINAL REPORT to user (implementation summary per phase w/
+commits, test report baseline 112/72 -> final, benchmark report, security,
+weaknesses by severity, resume outcomes, repo status). Mention: .env port change,
+Ollama serve still running (session), veylattice incident.

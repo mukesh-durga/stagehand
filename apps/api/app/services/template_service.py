@@ -10,6 +10,7 @@ from app.db.models.template import Template
 from app.schemas.template import TemplateResponse
 from app.schemas.workflow import WorkflowCreate, WorkflowGraph, WorkflowResponse
 from app.services import workflow_service
+from app.services.reference_workflows import REFERENCE_TEMPLATES
 
 
 class TemplateNotFoundError(Exception):
@@ -104,12 +105,24 @@ TEMPLATE_SEEDS: list[dict[str, Any]] = [
 ]
 
 
+TEMPLATE_SEEDS.extend(REFERENCE_TEMPLATES)
+
+
 def seed_templates(db: Session) -> int:
-    """Insert any missing seed templates. Idempotent (keyed by slug)."""
+    """Insert missing seed templates and refresh changed ones. Idempotent (by slug).
+
+    Templates are a product-owned catalog: when a seed's graph or text changes,
+    the stored template is updated. Workflows already cloned from it are not.
+    """
     inserted = 0
     for seed in TEMPLATE_SEEDS:
-        exists = db.scalar(select(Template.id).where(Template.slug == seed["slug"]))
-        if exists is not None:
+        existing = db.scalar(select(Template).where(Template.slug == seed["slug"]))
+        if existing is not None:
+            if existing.graph_json != seed["graph"] or existing.description != seed["description"]:
+                existing.graph_json = seed["graph"]
+                existing.description = seed["description"]
+                existing.tags = seed["tags"]
+                inserted += 1
             continue
         db.add(
             Template(

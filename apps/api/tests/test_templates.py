@@ -65,3 +65,13 @@ def test_seed_is_idempotent(client: TestClient, db_session) -> None:
     after = db_session.query(Template).filter(Template.slug == "basic-agent").count()
     assert before == 1
     assert after == 1
+
+
+def test_reference_workflows_pass_save_time_validation(client) -> None:
+    """Each reference template validates (conditions, handles, tools, acyclic)
+    and clones into an owned, runnable workflow."""
+    for slug in ("support-incident-triage", "invoice-processing", "resilient-ops-runbook"):
+        resp = client.post(f"/templates/{slug}/clone", json={})
+        assert resp.status_code == 201, (slug, resp.text)
+        edges = resp.json()["graph"]["edges"]
+        assert any(e.get("sourceHandle") for e in edges) or slug == "resilient-ops-runbook"

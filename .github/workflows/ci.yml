@@ -83,7 +83,7 @@ jobs:
         run: alembic upgrade head
       - name: Lint
         working-directory: apps/worker
-        run: ruff check worker tests evals benchmarks/infra_bench.py benchmarks/legacy_worker.py
+        run: ruff check worker tests evals demos benchmarks/infra_bench.py benchmarks/legacy_worker.py
       - name: Tests (unit + durable/idempotency/scheduler integration on real Redis/Postgres)
         working-directory: apps/worker
         run: python -m pytest -q

@@ -1,0 +1,357 @@
+{
+  "models": {
+    "cheap": "qwen2.5:0.5b",
+    "strong": "qwen2.5:3b"
+  },
+  "A_support_triage": {
+    "workflow_id": "06556e35-b427-4e00-b180-e4ddc9f48988",
+    "runs": [
+      {
+        "expected_queue": "technical",
+        "predicted_queue": "account",
+        "severity": "high",
+        "branch": [
+          "general"
+        ],
+        "classify_model": "qwen2.5:0.5b",
+        "status": "completed",
+        "termination_reason": "completed",
+        "latency_ms": 10130,
+        "tokens": 291,
+        "skipped": [
+          "billing_ticket",
+          "component",
+          "impact",
+          "notify",
+          "tech_ticket"
+        ],
+        "receipts": [],
+        "tool_usage_score": 0.0
+      },
+      {
+        "expected_queue": "technical",
+        "predicted_queue": "technical",
+        "severity": "high",
+        "branch": [
+          "technical"
+        ],
+        "classify_model": "qwen2.5:3b",
+        "status": "completed",
+        "termination_reason": "completed",
+        "latency_ms": 10959,
+        "tokens": 366,
+        "skipped": [
+          "billing_ticket",
+          "reply"
+        ],
+        "receipts": [
+          [
+            "mock_create_ticket",
+            "succeeded"
+          ],
+          [
+            "mock_send_notification",
+            "succeeded"
+          ]
+        ],
+        "tool_usage_score": 1.0
+      },
+      {
+        "expected_queue": "billing",
+        "predicted_queue": "billing",
+        "severity": "high",
+        "branch": [
+          "billing"
+        ],
+        "classify_model": "qwen2.5:3b",
+        "status": "completed",
+        "termination_reason": "completed",
+        "latency_ms": 9574,
+        "tokens": 108,
+        "skipped": [
+          "component",
+          "impact",
+          "notify",
+          "reply",
+          "tech_ticket"
+        ],
+        "receipts": [
+          [
+            "mock_create_ticket",
+            "succeeded"
+          ]
+        ],
+        "tool_usage_score": 1.0
+      },
+      {
+        "expected_queue": "billing",
+        "predicted_queue": "account",
+        "severity": "medium",
+        "branch": [
+          "general"
+        ],
+        "classify_model": "qwen2.5:3b",
+        "status": "completed",
+        "termination_reason": "completed",
+        "latency_ms": 9011,
+        "tokens": 252,
+        "skipped": [
+          "billing_ticket",
+          "component",
+          "impact",
+          "notify",
+          "tech_ticket"
+        ],
+        "receipts": [],
+        "tool_usage_score": 0.0
+      },
+      {
+        "expected_queue": "account",
+        "predicted_queue": "account",
+        "severity": "high",
+        "branch": [
+          "general"
+        ],
+        "classify_model": "qwen2.5:0.5b",
+        "status": "completed",
+        "termination_reason": "completed",
+        "latency_ms": 2215,
+        "tokens": 272,
+        "skipped": [
+          "billing_ticket",
+          "component",
+          "impact",
+          "notify",
+          "tech_ticket"
+        ],
+        "receipts": [],
+        "tool_usage_score": 1.0
+      },
+      {
+        "expected_queue": "other",
+        "predicted_queue": "account",
+        "severity": "high",
+        "branch": [
+          "general"
+        ],
+        "classify_model": "qwen2.5:0.5b",
+        "status": "completed",
+        "termination_reason": "completed",
+        "latency_ms": 647,
+        "tokens": 254,
+        "skipped": [
+          "billing_ticket",
+          "component",
+          "impact",
+          "notify",
+          "tech_ticket"
+        ],
+        "receipts": [],
+        "tool_usage_score": 1.0
+      },
+      {
+        "expected_queue": "technical",
+        "predicted_queue": "account",
+        "severity": "high",
+        "branch": [
+          "general"
+        ],
+        "classify_model": "qwen2.5:0.5b",
+        "status": "completed",
+        "termination_reason": "completed",
+        "latency_ms": 704,
+        "tokens": 276,
+        "skipped": [
+          "billing_ticket",
+          "component",
+          "impact",
+          "notify",
+          "tech_ticket"
+        ],
+        "receipts": [],
+        "tool_usage_score": 0.0
+      },
+      {
+        "expected_queue": "billing",
+        "predicted_queue": "billing",
+        "severity": "high",
+        "branch": [
+          "billing"
+        ],
+        "classify_model": "qwen2.5:3b",
+        "status": "completed",
+        "termination_reason": "completed",
+        "latency_ms": 7445,
+        "tokens": 111,
+        "skipped": [
+          "component",
+          "impact",
+          "notify",
+          "reply",
+          "tech_ticket"
+        ],
+        "receipts": [
+          [
+            "mock_create_ticket",
+            "succeeded"
+          ]
+        ],
+        "tool_usage_score": 1.0
+      }
+    ],
+    "queue_accuracy": 0.5,
+    "completed": 8,
+    "duplicate_tickets": 0
+  },
+  "B_invoice_processing": {
+    "workflow_id": "540d7910-211f-4efc-9528-74315a282293",
+    "runs": [
+      {
+        "status": "completed",
+        "escalated": false,
+        "needs_review": false,
+        "ungrounded": [],
+        "fields": {
+          "vendor": true,
+          "total": true,
+          "due_date": true
+        },
+        "field_accuracy": 1.0,
+        "tokens": 261,
+        "latency_ms": 707
+      },
+      {
+        "status": "completed",
+        "escalated": false,
+        "needs_review": false,
+        "ungrounded": [],
+        "fields": {
+          "vendor": true,
+          "total": true,
+          "due_date": true
+        },
+        "field_accuracy": 1.0,
+        "tokens": 254,
+        "latency_ms": 808
+      },
+      {
+        "status": "completed",
+        "escalated": false,
+        "needs_review": false,
+        "ungrounded": [],
+        "fields": {
+          "vendor": true,
+          "total": true,
+          "due_date": true
+        },
+        "field_accuracy": 1.0,
+        "tokens": 222,
+        "latency_ms": 2090
+      },
+      {
+        "status": "completed",
+        "escalated": false,
+        "needs_review": false,
+        "ungrounded": [],
+        "fields": {
+          "vendor": true,
+          "total": true,
+          "due_date": true
+        },
+        "field_accuracy": 1.0,
+        "tokens": 294,
+        "latency_ms": 1029
+      },
+      {
+        "status": "completed",
+        "escalated": true,
+        "needs_review": true,
+        "ungrounded": [
+          "due_date",
+          "total"
+        ],
+        "fields": {
+          "vendor": true,
+          "total": true,
+          "due_date": true
+        },
+        "field_accuracy": 1.0,
+        "tokens": 357,
+        "latency_ms": 1987
+      },
+      {
+        "status": "completed",
+        "escalated": false,
+        "needs_review": false,
+        "ungrounded": [],
+        "fields": {
+          "vendor": true,
+          "total": true,
+          "due_date": true
+        },
+        "field_accuracy": 1.0,
+        "tokens": 245,
+        "latency_ms": 772
+      }
+    ],
+    "mean_field_accuracy": 1.0,
+    "escalation_rate": 0.167,
+    "review_rate": 0.167,
+    "invented_values_passed_on": 0,
+    "budget_run": {
+      "status": "failed",
+      "termination_reason": "budget_exceeded",
+      "consumed_tokens": 84,
+      "limit_tokens": 150
+    }
+  },
+  "C_resilient_ops": {
+    "workflow_id": "9de532c3-2cd1-4151-bb05-20df7829b8d7",
+    "killed": {
+      "pid": 21706,
+      "at": 1796135221.966955,
+      "completed_before_kill": [
+        "search"
+      ]
+    },
+    "status": "completed",
+    "attempt_count": 2,
+    "seconds_from_kill_to_done": 13.06,
+    "node_attempts": {
+      "search": 1,
+      "metrics": 2,
+      "plan": 1,
+      "ticket": 1,
+      "summary": 1
+    },
+    "tickets": [
+      [
+        "mock_create_ticket",
+        "succeeded",
+        1
+      ]
+    ],
+    "trace_markers": [
+      "run_recovered",
+      "checkpoint_reused"
+    ],
+    "trace_events": 32,
+    "replay": {
+      "status": "completed",
+      "replay_of": "0a30d43c-055d-46d2-92a3-68f9e4988ef2"
+    },
+    "diff_summary": {
+      "status_changed": false,
+      "workflow_version_changed": false,
+      "latency_delta_ms": -8311,
+      "input_tokens_delta": 0,
+      "output_tokens_delta": -3,
+      "cost_delta": -4.7e-05,
+      "error_changed": false,
+      "model_changed": false,
+      "tool_changed": false,
+      "retry_count_delta": 0,
+      "fallback_changed": false
+    }
+  }
+}
