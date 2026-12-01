@@ -1,36 +1,225 @@
 # Architecture
 
-High-level architecture overview for Stagehand. See `STAGEHAND_PROJECT.md` for the
-full product definition and `CLAUDE.md` for coding rules.
+Stagehand is an **LLM orchestration runtime with execution tracing and adaptive
+model routing**. You design multi-step agent workflows on a canvas; Stagehand
+runs them on distributed workers. Every step is durable and observable, and
+each step's model choice is tuned from evaluation feedback.
+
+This document covers the components, the seven core mechanisms (each with a
+diagram), the design decisions and their trade-offs, and an honest breakdown
+of what is implemented, validated, simulated or out of scope. Detailed
+references:
+
+- [durable-execution.md](durable-execution.md)
+- [tool-idempotency.md](tool-idempotency.md)
+- [scheduling.md](scheduling.md)
+- [router.md](router.md)
+- [budgets.md](budgets.md)
+- [evals.md](evals.md)
+- [observability.md](observability.md)
+- [security.md](security.md)
+- [performance.md](performance.md)
+- [experiments.md](experiments.md)
+- [runbooks.md](runbooks.md)
 
 ## Components
 
-- **Frontend** — React + TypeScript + Vite + React Flow + Zustand + Tailwind + shadcn/ui.
-  Visual workflow builder, live trace timeline, run detail, replay, diff.
-- **Backend API** — FastAPI + Pydantic + SQLAlchemy/SQLModel. Auth, workflow CRUD,
-  run creation, trace retrieval, WebSocket trace gateway.
-- **Worker** — Separate Python process running the custom trace-first orchestration
-  engine. Consumes run jobs from Redis and executes workflow graphs.
-- **PostgreSQL** — Transactional/product data: users, workflows, workflow versions,
-  runs, templates, eval results, API keys.
-- **ClickHouse** — Append-heavy trace events and analytics (latency, cost, tokens,
-  model usage, failures).
-- **Redis** — Run job queue, trace event stream, temporary run state, WebSocket fanout.
+| Component | Tech | Responsibility |
+|---|---|---|
+| Web app | React 18, TypeScript, Vite, React Flow, Zustand, Tailwind | Builder (including router branches), live trace, run detail (budget, checkpoints, receipts, reconciliation), diff, evals, routing, ops dashboard |
+| API | FastAPI, Pydantic, SQLAlchemy, Alembic | Auth + tenant isolation, workflow CRUD + validation, run admission (back-pressure), evals + routing feedback, reconciliation, traces, WebSocket, `/metrics` |
+| Worker(s) | Python processes, custom engine | Consume the run stream, hold leases, schedule the DAG in parallel, call models and tools, checkpoint, emit traces |
+| PostgreSQL | 16 | Source of truth: users, workflows/versions, runs (state machine, leases), checkpoints, tool receipts, evals, routing stats, usage; trace fallback store |
+| Redis | 7 | Run stream + consumer group + DLQ, live trace lists, rate limits, worker registry, sweeper lock |
+| ClickHouse | 24 | Trace history and analytics (batched inserts) |
+| Model providers | Ollama (local, free), OpenAI (optional), mock | Behind one interface with pricing, usage and error classes |
 
-## Data flow
+## 1. System architecture
 
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[React app<br/>builder · run detail · ops]
+  end
+  subgraph API["API (FastAPI)"]
+    REST[REST + auth<br/>ownership checks]
+    ADM[Admission control<br/>advisory lock, 429]
+    WS[WebSocket<br/>bearer subprotocol]
+    EV[Evals + routing feedback]
+    MET["/metrics"]
+  end
+  subgraph Workers["Worker processes (N)"]
+    W1[Consumer + heartbeat<br/>+ outbox sweeper]
+    ENG[Engine: DAG scheduler<br/>budget ledger · receipts]
+  end
+  PG[(PostgreSQL<br/>runs · checkpoints · receipts)]
+  RS[(Redis<br/>stream · DLQ · live lists)]
+  CH[(ClickHouse<br/>trace history)]
+  LLM[[Ollama / OpenAI / mock]]
+
+  UI -- REST + JWT --> REST
+  UI -- WS --> WS
+  REST --> ADM --> PG
+  ADM -- XADD --> RS
+  RS -- XREADGROUP --> W1 --> ENG
+  ENG -- fenced writes --> PG
+  ENG -- live events --> RS
+  ENG -- batched --> CH
+  ENG --> LLM
+  WS -- read list --> RS
+  EV --> PG
+  REST -- trace --> CH
 ```
-Frontend → REST → FastAPI → create run record (Postgres) + push job (Redis) → return run_id
-Worker   → consume job (Redis) → execute engine → emit trace events (Redis + ClickHouse)
-Frontend ← WebSocket ← FastAPI ← subscribe trace stream (Redis)
+
+## 2. Workflow execution lifecycle
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant A as API
+  participant P as Postgres
+  participant R as Redis Stream
+  participant W as Worker
+  C->>A: POST /workflows/{id}/run
+  A->>P: admit (advisory lock: global / workflow / user caps)
+  A->>P: INSERT run (queued, dispatched_at = NULL), COMMIT
+  A->>R: XADD job
+  A->>P: dispatched_at = now()
+  A-->>C: 201 {run_id}  (or 429 + Retry-After)
+  W->>R: XREADGROUP
+  W->>P: acquire lease (conditional UPDATE, fencing_token+1)
+  loop each ready step (parallel, bounded)
+    W->>P: checkpoint started (fenced)
+    W->>W: reserve budget → call model/tool → reconcile
+    W->>P: checkpoint completed + budget snapshot (fenced, one txn)
+    W->>R: trace events (live)
+  end
+  W->>P: terminal state (fenced), lease cleared
+  W->>R: XACK
+  C->>A: WS /ws/runs/{id} (live) · GET /runs/{id} · /trace
 ```
 
-## Key constraint
+## 3. Worker failure and recovery
 
-Workflows are **never** executed inside an API request handler. The API only creates
-a run record and enqueues a job; the worker executes asynchronously and emits trace
-events that the frontend watches live over WebSocket.
+```mermaid
+sequenceDiagram
+  participant A as Worker A
+  participant P as Postgres
+  participant R as Redis
+  participant B as Worker B
+  A->>P: lease (token 1), steps 1..k checkpointed
+  A-->>A: crash (SIGKILL) during step k+1
+  Note over P: lease expires (LEASE_TTL)
+  Note over R: message idle > VISIBILITY_TIMEOUT
+  B->>R: XAUTOCLAIM → message
+  B->>P: acquire (token 2, attempt 2)
+  B->>P: load checkpoints
+  B->>B: reuse steps 1..k (checkpoint_reused), re-run k+1
+  A--xP: late write by A? fence: token 1 ≠ 2 → rejected
+  B->>P: complete (fenced) → XACK
+  Note over B,P: lost XADD / lost message → outbox sweeper re-publishes from Postgres
+```
 
-## Diagram
+## 4. Tool idempotency and reconciliation
 
-See section 4 of `STAGEHAND_PROJECT.md` for the full ASCII architecture diagram.
+```mermaid
+flowchart TD
+  S[Side-effecting tool step] --> K["key = stagehand:run:node:call_index<br/>(no attempt numbers)"]
+  K --> T{idempotency class}
+  T -- transactional --> TX["one fenced transaction:<br/>lock receipt → effect → receipt=succeeded"]
+  TX --> D1[exactly one effect within Postgres]
+  T -- key / lookup / none --> CL["claim receipt (fenced)"]
+  CL --> ST{receipt state}
+  ST -- succeeded --> RU[reuse result, no call]
+  ST -- new / failed --> EX[call target]
+  ST -- started / unknown --> AMB{class}
+  AMB -- key --> EX
+  AMB -- lookup --> LK[ask target] --> RU
+  AMB -- none --> REC[reconciliation required<br/>run → needs_reconciliation]
+  EX -- ok --> OK[receipt succeeded]
+  EX -- definite failure --> FL[receipt failed → retry policy]
+  EX -- ambiguous --> AMB
+  REC --> H[operator: It happened / It did not happen] --> RES[resume run]
+```
+
+## 5. Parallel DAG scheduling with conditional routing
+
+```mermaid
+flowchart TD
+  R[ready set: all predecessors resolved] --> L{active incoming edge?}
+  L -- no --> SK[skip + checkpoint skipped<br/>mark outgoing edges inactive]
+  L -- yes --> GATE{run limits ok?<br/>steps · runtime · budget · cancel · lease}
+  GATE -- no --> STOP[fail-fast: cancel_event, finish/abandon in-flight]
+  GATE -- yes --> POOL["thread pool (max_concurrency)<br/>+ process node slots + provider slots"]
+  POOL --> DONE[result → checkpoint on scheduler thread]
+  DONE --> RT{router?}
+  RT -- yes --> ACT[activate selected branch edges only]
+  RT -- no --> ALL[activate all outgoing edges]
+  ACT --> R
+  ALL --> R
+  SK --> R
+```
+
+## 6. Adaptive model routing feedback loop
+
+```mermaid
+flowchart LR
+  N[adaptive agent step] --> U["UCB1 over [cheap, strong]<br/>per route key workflow:version:node"]
+  U -- routing_decision trace --> CALL[model call]
+  CALL --> RUN[run completes]
+  RUN --> EVAL["POST /runs/{id}/eval<br/>reference-based quality first"]
+  EVAL --> RW["reward = 0.7·quality + 0.2·(1−latency/8s) + 0.1·(1−tokens/1000)"]
+  RW --> STATS[(model_routing_stats)]
+  STATS --> U
+  EVAL -. no quality eval .-> NOUP[no update: missing ≠ neutral]
+```
+
+## 7. Trace ingestion and analytics
+
+```mermaid
+flowchart LR
+  E["TraceEmitter (lock, seq, redaction)"] --> M[metrics.observe_event → Prometheus]
+  E --> L["Redis list run:id:events<br/>(immediate; TTL 24 h after end)"]
+  E --> B["BatchingWriter (100 events / 500 ms / terminal flush)"]
+  B --> CH[(ClickHouse trace_events)]
+  B -. no ClickHouse .-> PG[(Postgres trace_events_pg<br/>ON CONFLICT DO NOTHING)]
+  L --> WS["WebSocket ?after=n (resume)"]
+  CH --> API["GET /trace (ordered by ts, seq; de-duplicated)<br/>diff · evals · ops overview"]
+  PG --> API
+```
+
+## Design decisions and trade-offs
+
+| Decision | Why | Trade-off accepted |
+|---|---|---|
+| **Custom engine**, not LangGraph | Execution internals (leases, checkpoints, budgets, receipts, routing) are the product; they must be inspectable and testable | More code to own |
+| **Redis Streams + consumer group** for runs | Explicit ack, pending-entry reclaim, delivery counts, DLQ; Redis is already required | At-least-once delivery, so deduplication is needed (leases) |
+| **Postgres as the outbox and lease authority** | Run state, checkpoints and receipts commit in transactions with fencing; recoverable dispatch with no extra system | Every step costs fenced commits: about 9.5–14% throughput vs the non-durable original (measured) |
+| **Fencing via `SELECT … FOR UPDATE` on (owner, token)** | A stale worker can never commit after a takeover; works with plain SQL | Writes serialize per run |
+| **Reserve → reconcile budgets** | A call starts only if its worst case fits; covers retries, fallbacks and parallel branches | Worst-case reservations can refuse calls that would have fit |
+| **Receipts with classes (transactional / key / lookup / none)** | Exactly-once where the target allows it; honest human reconciliation where it doesn't | Non-idempotent tools can pause runs |
+| **Thread pool per run + global semaphores** | Model and tool calls are I/O-bound; easy cancellation and bounded resources | Python threads can't be killed; abandoned calls finish in the background |
+| **Declarative router conditions (JSON DSL)** | No `eval`, validated at save and run time, shared test vectors | Less expressive than code |
+| **UCB1 per route key, reward from reference evals** | Simple, deterministic exploration, explains itself in traces | Slow to react after long stable periods (measured; discounted UCB documented) |
+| **Local inference via Ollama** | Free, reproducible evaluation on a laptop | Small models; one generation at a time on one GPU |
+| **ClickHouse for history, Postgres fallback** | Analytics-friendly storage; the free tier still works | The Postgres fallback costs about 21% throughput (measured) |
+| **Ownership on workflows; 404 for foreign ids** | One authorization chain covers every child resource | Legacy rows need a manual claim |
+
+## Status: what is implemented, validated, simulated, future or unsupported
+
+| Capability | Implemented | Validated by | Notes |
+|---|---|---|---|
+| Durable queue, leases, fencing, checkpoints, outbox | yes | 19 integration tests (each failure point); SIGKILL benchmarks; container end-to-end | at-least-once + dedup, **not** exactly-once execution |
+| Idempotent tools + reconciliation | yes | 11 integration tests (crash inside/after the effect), mutation-checked | demo targets are local tables |
+| Budget governance | yes | 23 + 8 tests incl. a 50-thread reservation race | provider bills are estimates (price table) |
+| Parallel DAG, back-pressure, cancellation | yes | 13 scheduler tests, 8 back-pressure tests, admission benchmark (0 over-admitted) | |
+| Conditional routing | yes | 10 router tests + 37 shared vectors + diff test | |
+| Security / multi-tenancy | yes | 29 security tests (IDOR probes, tokens, limits) | **not independently audited** |
+| Observability (metrics, batched traces, ops page) | yes | tests + container end-to-end | no alerting rules shipped |
+| Adaptive routing on real models | yes | offline replay over real Ollama outputs (202 tasks, 30 seeds); online loop with real processes (30 runs) | small dataset; replay is full-information |
+| Infra scaling numbers | measured | `infra_bench.py`, 3 repetitions, one laptop | mock latency; **not** production capacity |
+| Original "−50% cost" routing benchmark | **simulated** | `routing_benchmark.py` | modeled outcomes; kept for history only |
+| CI on GitHub | written | executed locally via `scripts/ci_local.sh` | **not yet run on GitHub** |
+| Public deployment | **future** | — | needs managed services and secrets ([release-readiness.md](release-readiness.md)) |
+| Real customer or production usage | **none** | — | no claims made |
+| Exactly-once external side effects for non-idempotent targets | **unsupported by design** | — | the system pauses for a human instead |

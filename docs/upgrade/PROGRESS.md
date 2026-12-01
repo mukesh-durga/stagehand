@@ -60,7 +60,7 @@ DB tests errored with "password authentication failed" — environment, not code
 | 10 | DB / API / frontend performance review | done (API 223, worker 227) | see git log |
 | 11 | Integration tests, CI, release readiness | done (API 225, worker 231, web 7) | see git log |
 | 12 | Reference demo workflows | done (API 226, worker 233) | see git log |
-| 13 | Architecture docs & final review | pending | |
+| 13 | Architecture docs & final review | done | see git log |
 
 ## Architecture decisions (append as made)
 
@@ -177,12 +177,6 @@ DB tests errored with "password authentication failed" — environment, not code
 
 ## Next task
 
-Phase 13: README rewrite (problem, architecture, features w/ links, quickstart,
-results summary, limitations) + docs/architecture.md with 7 mermaid diagrams
-(system, execution lifecycle, failure/recovery, idempotency/reconciliation,
-parallel DAG scheduling, routing feedback loop, trace ingestion) + decisions &
-trade-offs + implemented vs validated vs simulated vs future vs unsupported.
-Then final review + FINAL REPORT to user (implementation summary per phase w/
-commits, test report baseline 112/72 -> final, benchmark report, security,
-weaknesses by severity, resume outcomes, repo status). Mention: .env port change,
-Ollama serve still running (session), veylattice incident.
+All 13 phases complete. Remaining items need owner decisions or paid resources:
+push the branch so CI runs on GitHub, managed infrastructure for a public
+deployment, browser-level E2E tests, independent security review.

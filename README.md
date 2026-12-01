@@ -1,30 +1,79 @@
 # Stagehand
 
-**Multi-Agent Workflow Builder with Live Execution Tracing**
+**An LLM workflow runtime with durable execution, execution tracing and
+adaptive model routing.**
 
-Stagehand is a trace-first full-stack AI workflow platform. Users visually design
-multi-agent workflows on a canvas, execute them asynchronously, and debug every run
-through live execution traces, replay, diffing, evals, token/cost analytics, latency
-analytics, and adaptive model routing.
+Teams that put multi-step LLM agents into production hit the same problems:
 
-- Full product definition & build plan: [`STAGEHAND_PROJECT.md`](./STAGEHAND_PROJECT.md)
-- Coding rules & milestone workflow: [`CLAUDE.md`](./CLAUDE.md)
-- Docs: [`docs/`](./docs)
+- a run dies halfway, and nobody knows what already happened;
+- a retry creates a second ticket or a second email;
+- a loop burns through the budget;
+- nobody can tell which step or which model made an answer wrong or slow.
 
-## Architecture (overview)
+Stagehand lets you design these workflows on a canvas. It runs them on
+distributed workers that survive crashes without repeating side effects. It
+records every step so a run can be inspected, replayed and compared. And it
+learns, per step, when a smaller model is good enough.
+
+## What it does
+
+| Capability | How | Details |
+|---|---|---|
+| Durable execution | Redis Streams consumer group + Postgres leases with fencing tokens + per-step checkpoints + transactional outbox | [durable-execution.md](docs/durable-execution.md) |
+| Safe side effects | Tool receipts keyed by logical invocation; exactly-once for transactional targets; human reconciliation when an outcome is unknown | [tool-idempotency.md](docs/tool-idempotency.md) |
+| Budget governance | Worst-case reservation before every model call, reconciled to actual usage; shared across retries, fallbacks and parallel branches | [budgets.md](docs/budgets.md) |
+| Parallel DAG scheduling | Dependency-aware, bounded concurrency, fail-fast cancellation, deadlines, admission control (HTTP 429), provider rate-limit handling | [scheduling.md](docs/scheduling.md) |
+| Conditional routing | Router nodes with a validated JSON condition language; skip propagation; checkpointed decisions | [router.md](docs/router.md) |
+| Adaptive model routing | UCB1 per workflow step, rewarded by reference-based evaluations; evaluated on real local models | [evals.md](docs/evals.md) |
+| Observability | Live trace over WebSocket (resumable), batched trace history (ClickHouse or Postgres), Prometheus metrics, ops dashboard, runbooks | [observability.md](docs/observability.md) |
+| Multi-tenancy & hardening | Ownership on every resource (404 for foreign ids), rate limits, size limits, secret redaction | [security.md](docs/security.md) |
+
+Architecture, diagrams and trade-offs: [docs/architecture.md](docs/architecture.md).
+Reference workflows, executed for real: [docs/workflows/](docs/workflows/).
+
+## Measured results
+
+Everything below was measured locally on an Apple M3 Pro. There is no
+production or customer data; full methodology and caveats are in
+[experiments.md](docs/experiments.md).
+
+- **Crash recovery.** One of 4 workers was SIGKILLed mid-run, 3 repetitions:
+  - **120/120 runs completed with 0 duplicate tickets**;
+  - the pre-upgrade worker completed 117/120, leaving one run stuck per kill.
+- **Branch parallelism:** **3.3× throughput** for 4 independent branches
+  (mock latency).
+- **Adaptive routing on real local models** (qwen2.5 0.5B vs 3B, 80 held-out
+  tasks): UCB1 kept **96.3% of the 3B model's quality at 20.5% lower mean
+  latency**. A rule table fixed in advance did worse: 0.731 vs 0.753 quality.
+- **Admission control:** 80 concurrent requests at capacity 20 → **20
+  admitted, 60 × 429, 0 over-admitted**.
+- **The cost of durability:** **9.5% (1 worker) to 14% (4 workers) lower
+  throughput** than the original non-durable worker. Reported, not hidden.
+
+## Limitations
+
+- **Small-scale measurements.** One machine, mock latency for the infrastructure
+  benchmarks, small evaluation sets.
+- **CI** is defined (`.github/workflows/ci.yml`) and passes locally via
+  `scripts/ci_local.sh`, but has not run on GitHub yet.
+- **Not deployed publicly; not independently security-audited.**
+
+## Original stack overview
 
 | Layer | Tech |
 |---|---|
 | Frontend | React + TypeScript + Vite + React Flow + Zustand + Tailwind + shadcn/ui |
-| Backend API | FastAPI + Pydantic + SQLAlchemy/SQLModel |
-| Worker | Python process running a custom trace-first orchestration engine |
-| Realtime | FastAPI WebSockets + Redis fanout |
+| Backend API | FastAPI + Pydantic + SQLAlchemy |
+| Worker | Python processes running a custom orchestration engine |
+| Realtime | FastAPI WebSockets + Redis |
 | Product data | PostgreSQL |
-| Trace analytics | ClickHouse |
-| Queue / streams | Redis |
+| Trace analytics | ClickHouse (Postgres fallback) |
+| Queue / streams | Redis Streams |
+| Local models | Ollama (optional; a mock provider needs no keys) |
 
-Workflows are executed by the worker — never inside an API request handler. Every
-node execution emits trace events. See [`docs/architecture.md`](./docs/architecture.md).
+- Product definition and build plan: [`STAGEHAND_PROJECT.md`](./STAGEHAND_PROJECT.md)
+- Coding rules: [`CLAUDE.md`](./CLAUDE.md)
+- Upgrade tracker: [`docs/upgrade/PROGRESS.md`](./docs/upgrade/PROGRESS.md)
 
 ## Repository structure
 
@@ -254,7 +303,7 @@ outage logs a warning but never fails the run.
 
 | Service | Port | Notes |
 |---|---|---|
-| PostgreSQL | 5432 (or 5433 if local PG conflicts) | |
+| PostgreSQL | 5432 (set `POSTGRES_PORT` if another local Postgres uses it) | |
 | Redis | 6379 | |
 | ClickHouse | 8123 (HTTP), 9000 (native) | |
 
@@ -362,3 +411,19 @@ This project is built milestone-by-milestone (see `CLAUDE.md`).
 - [x] **Milestone 17** — Usage tracking + mock/Stripe-test billing (`usage_events`, `/usage` dashboard)
 - [x] **Milestone 18** — Deployment readiness (Dockerfiles, `render.yaml`, `vercel.json`, prod env/CORS/WS config, deploy docs)
 - [x] **Milestone 18.5** — Free hosted demo mode (deployment-mode flags, Postgres trace fallback + TraceStore abstraction, in-API mock executor, ClickHouse-optional health)
+- [x] **Runtime upgrade (13 phases)**:
+  - budgets;
+  - durable execution;
+  - idempotent tools;
+  - parallel DAG + back-pressure;
+  - benchmarks;
+  - local-model evaluation + routing;
+  - security;
+  - conditional routing;
+  - observability;
+  - performance;
+  - CI;
+  - reference workflows;
+  - docs.
+
+  See [`docs/upgrade/PROGRESS.md`](./docs/upgrade/PROGRESS.md).
