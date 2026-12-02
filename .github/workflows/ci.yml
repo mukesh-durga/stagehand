@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main, runtime-hardening, enhancement-ii]
+    branches: [main, runtime-hardening, enhancement-ii, enhancement-iii]
   pull_request:
 
 concurrency:

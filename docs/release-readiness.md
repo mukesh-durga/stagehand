@@ -1,32 +1,32 @@
 # Release Readiness
 
-**Status:** release candidate, verified locally (Phase 26, 2026-12-02).
+**Status:** release candidate, verified locally (Phase 37, 2026-12-02; first verified in Phase 26).
 
 - **Suitable for:** a *private* or staging deployment.
-- **Not yet done:** deployment, a GitHub Actions run, and an independent
-  audit.
+- **Not yet done:** deployment, a GitHub Actions run, an independent
+  audit, and a penetration test.
 
 The release package is in [release/](release/README.md): notes, migration,
-quick start, benchmark limitations and the PR description.
+quick start, benchmark limitations, screenshots and the PR description.
 
 ## Verified locally (2026-12-02, Apple M3 Pro)
 
 | Check | How | Result |
 |---|---|---|
 | Lint | `ruff` 0.15.18, now pinned (api, worker, evals, demos, benchmarks) | clean |
-| API tests | 317: unit, integration, security route inventory, migration round-trip, webhooks, connector catalog | pass |
-| Worker tests | 401 + 1 opt-in: durable execution, distributed invariants, idempotency, scheduler, routing, agents, integrations; real Postgres + Redis | pass (the opt-in real-Ollama test passes when enabled) |
-| Web | 51 unit tests, type-check, production build | pass |
-| Browser E2E | Playwright against an isolated stack: 13 tests (6 in the CI smoke set) | pass |
-| Local CI | `scripts/ci_local.sh` with `E2E=1` | all stages pass |
-| Clean install | `scripts/clean_install_check.sh`: fresh copy, new venvs, `npm ci`, `.env` from `.env.example`, migrate an empty DB, all suites, start the services, health, SIGTERM drain, SIGKILL recovery | pass on the third attempt. The first two attempts found A-RC-2 and A-RC-3 (below), now fixed |
+| API tests | 333: unit, integration, security route inventory, migration round-trip and downgrade guards, webhooks, connector and model catalog | pass |
+| Worker tests | 456 + 1 opt-in: durable execution, distributed invariants, idempotency, scheduler, queue lanes, routing, agents, integrations and egress policy; real Postgres + Redis | pass (the opt-in real-Ollama test passed when enabled in Phase 26) |
+| Web | 61 unit tests, type-check, production build (entry 283.9 kB, 89.9 kB gzip) | pass |
+| Browser E2E | Playwright against an isolated stack: 26 tests, including axe WCAG 2.1 A/AA on 7 pages, a 390 px phone check and reduced motion. Opt-in performance and screenshot specs also run | pass |
+| Local CI | `scripts/ci_local.sh` | all stages pass |
+| Clean install | `scripts/clean_install_check.sh`: fresh copy, new venvs, `npm ci`, `.env` from `.env.example`, migrate an empty DB, all suites, start the services, health, SIGTERM drain, SIGKILL recovery | pass (Phase 37, first attempt; in Phase 26 the first two attempts found A-RC-2 and A-RC-3, now fixed) |
 | Upgrade | `scripts/upgrade_check.py --from main` (0010 → 0019) and `--from runtime-hardening --old-worker` (0016 → 0019) | pass ([evidence](release/evidence/)) |
 | Migrations | single head `0019_webhooks`; upgrade → downgrade base → upgrade round-trip (test) | pass |
-| Containers | `scripts/container_smoke_check.sh`: images rebuilt. Run from `.env.example` on the compose network against isolated DBs: migrations, 4 health checks, a run with agent + tool, `docker stop` mid-run (exit 0 after 3.2 s, run completed on attempt 1), 15 trace events in ClickHouse read back through the API | pass |
+| Containers | `scripts/container_smoke_check.sh`: images rebuilt. Run from `.env.example` on the compose network against isolated DBs: migrations, 4 health checks, a run with agent + tool, `docker stop` mid-run (exit 0 after 3.3 s, run completed on attempt 1), 15 trace events in ClickHouse read back through the API | pass |
 | Benchmarks reproducible | `soak.py --experiment smoke` (53/53 terminal under kills, duplicates and cancels; exactly one ticket per side-effect run); `infra_bench smoke` (in local CI) | pass |
-| Secrets | scan of `main..HEAD`: only deliberate fake vectors in redaction tests; no env or key files tracked | clean |
-| Dependencies | `npm audit --omit=dev`: 0. Python runtime dependencies are unchanged since the [2026-12-01 review](security.md#dependency-review-2026-12-01) | clean |
-| CI on GitHub | `.github/workflows/ci.yml` | **not run** (pushing needs authorization) |
+| Secrets | scan of `main..HEAD` (Phase 26) and `enhancement-ii..HEAD` (Phase 37): only deliberate fake vectors in redaction tests; no env or key files tracked | clean |
+| Dependencies | `npm audit --omit=dev`: 0 (Phase 37). Python runtime dependencies are unchanged since the [2026-12-01 review](security.md#dependency-review-2026-12-01) | clean |
+| CI on GitHub | `.github/workflows/ci.yml` (`enhancement-iii` added to its push triggers) | **not run** (pushing needs authorization; commands in [release/README.md](release/README.md#publishing-the-branch-needs-the-owners-authorization)) |
 
 ## Defects found by the release review (all fixed or documented)
 
@@ -67,18 +67,19 @@ Details: [audit](audit/IMPLEMENTATION_AUDIT.md).
 - **Managed services, with backups.** Postgres; Redis with AOF persistence
   (pending messages are otherwise re-dispatched from Postgres after a restart,
   so runs are delayed, not lost); ClickHouse, or the Postgres trace fallback.
-- **Security headers:** a Content-Security-Policy and other headers at the
-  hosting layer.
+- **Security headers:** the CSP and headers exist (Phase 27) but are
+  validated only against the local production build. Check them on the real
+  host, and `vercel.json` in particular.
 - **Remaining risks in [security.md](security.md#remaining-risks-before-a-public-deployment):**
   - no MFA or password reset;
   - plugins are unsandboxed operator code;
   - connector allowlists are hostname-based;
   - no penetration test.
 - **Open engineering findings:**
-  - A-SC-3: no queue class isolation;
-  - A-FE-5: header status until the Dashboard is visited;
-  - the admission lock ceiling (A-SC-2), which needs a design change to
-    lift.
+  - A-P36-1: leaving a page during a token refresh can sign the user out;
+  - the admission lock ceiling (A-SC-2), profiled in Phase 28: run slots
+    bind about 7× earlier on every workload measured, so it was not
+    redesigned.
 - **Capacity:** every capacity figure is from one laptop
   ([benchmark limitations](release/benchmark-limitations.md)). Measure on
   the target environment before any capacity planning.

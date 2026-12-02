@@ -87,6 +87,11 @@ independently audited**, and nothing here claims enterprise-grade security.
     the winning response set;
   - tested with 8 parallel refreshes on separate connections: exactly one
     rotates. That test fails when the lock is removed.
+  - **known edge (A-P36-1, open):** if the browser aborts a refresh
+    response (the user navigates away mid-request), the server has rotated
+    but the browser keeps the old cookie. Its retries get 409 inside the
+    window, so the user is signed out. Re-issuing the successor inside the
+    window would fix it, at some cost to reuse detection.
 - **CSRF.** Only `/auth/refresh` and `/auth/logout` accept the cookie.
   - They require `X-CSRF-Token` to match the session's HMAC. Another site
     cannot read or forge it, and it is checked before reuse detection, so a

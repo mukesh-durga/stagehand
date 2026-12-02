@@ -7,6 +7,7 @@ at a controlled point. All inputs are synthetic. Results:
 
 Usage (from apps/worker; infra up, `ollama serve` running):
   .venv/bin/python demos/run_reference_workflows.py --cheap qwen2.5:0.5b --strong qwen2.5:3b
+  .venv/bin/python demos/run_reference_workflows.py --only C   # mock provider; no Ollama needed
 """
 
 from __future__ import annotations
@@ -251,10 +252,13 @@ def run_resilience(api: Api, env: dict[str, str]) -> dict[str, Any]:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cheap", required=True)
-    ap.add_argument("--strong", required=True)
+    ap.add_argument("--cheap", help="cheap Ollama model (needed for A and B)")
+    ap.add_argument("--strong", help="strong Ollama model (needed for A and B)")
     ap.add_argument("--only", nargs="*", choices=["A", "B", "C"], default=["A", "B", "C"])
     args = ap.parse_args()
+    uses_llm = bool({"A", "B"} & set(args.only))
+    if uses_llm and not (args.cheap and args.strong):
+        ap.error("--cheap and --strong are required for workflows A and B (C uses the mock provider)")
 
     stream = f"demo:{uuid.uuid4().hex[:8]}"
     base_env = {**os.environ, "RUN_STREAM_KEY": stream, "RUN_CONSUMER_GROUP": f"{stream}:g",
@@ -265,7 +269,8 @@ def main() -> None:
     api_proc = subprocess.Popen([str(API_ROOT / ".venv/bin/python"), "-m", "uvicorn", "app.main:app",
                                  "--port", str(port), "--log-level", "warning"], cwd=API_ROOT, env=base_env)
     api = Api(f"http://127.0.0.1:{port}")
-    report: dict[str, Any] = {"models": {"cheap": args.cheap, "strong": args.strong}}
+    # C runs on the mock provider, so a C-only run leaves the recorded models alone.
+    report: dict[str, Any] = {"models": {"cheap": args.cheap, "strong": args.strong}} if uses_llm else {}
     try:
         for _ in range(80):
             try:
@@ -279,15 +284,16 @@ def main() -> None:
         api.token = auth["access_token"]
         llm_env = {**base_env, "MODEL_PROVIDER": "ollama", "CHEAP_MODEL_NAME": args.cheap,
                    "STRONG_MODEL_NAME": args.strong}
-        workers = start_workers(2, llm_env)
-        try:
-            time.sleep(2.5)
-            if "A" in args.only:
-                report["A_support_triage"] = run_support(api)
-            if "B" in args.only:
-                report["B_invoice_processing"] = run_invoices(api)
-        finally:
-            stop(workers)
+        if uses_llm:
+            workers = start_workers(2, llm_env)
+            try:
+                time.sleep(2.5)
+                if "A" in args.only:
+                    report["A_support_triage"] = run_support(api)
+                if "B" in args.only:
+                    report["B_invoice_processing"] = run_invoices(api)
+            finally:
+                stop(workers)
         if "C" in args.only:
             mock_env = {**base_env, "MODEL_PROVIDER": "mock", "MOCK_LATENCY_MS": "1500"}
             report["C_resilient_ops"] = run_resilience(api, mock_env)

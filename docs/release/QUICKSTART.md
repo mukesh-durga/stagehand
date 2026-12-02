@@ -64,9 +64,18 @@ npm run dev                 # http://localhost:5173
    details** shows the timeline, tokens, cost and latency, and why the run
    ended as it did.
 4. Optional: **Replay** the run, then compare the two with **Diff**.
+5. **Demos** (`/demos`) has four demonstrations: incident triage,
+   distributed crash recovery, adaptive model routing and runtime
+   governance. Each says what it shows. The crash-recovery one is a dated
+   recording, because the browser cannot kill a worker; it gives the command
+   that reproduces it on isolated workers.
+6. **Routing** (`/routing`) shows the configured models (`GET /models`), the
+   measured policy comparison and a UCB explainer, which is a simulation in
+   the browser.
 
 The model is the deterministic mock provider, so the outputs are canned
-text.
+text. Press `Ctrl/⌘ K` anywhere for the command palette, and `?` in the
+builder for its shortcuts.
 
 ## Optional: real local models (free)
 

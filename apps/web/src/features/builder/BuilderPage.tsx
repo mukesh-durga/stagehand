@@ -159,6 +159,16 @@ export function BuilderPage() {
   const [runId, setRunId] = useState<string | null>(null);
   const [runStatus, setRunStatus] = useState<string>("");
 
+  // The live panel changes the canvas height; refit so the graph stays centred
+  // (otherwise it sits under the minimap).
+  const livePanelOpen = runId !== null;
+  const firstLayout = useRef(true);
+  useEffect(() => {
+    if (firstLayout.current) { firstLayout.current = false; return; }
+    const id = requestAnimationFrame(() => flow.current?.fitView({ padding: 0.2, maxZoom: 1.2, duration: 200 }));
+    return () => cancelAnimationFrame(id);
+  }, [livePanelOpen]);
+
   const clearNodeRunStatuses = useCallback(() => {
     setNodes((nds) =>
       nds.map((n) => ({ ...n, data: { ...n.data, runStatus: undefined } })),
@@ -490,7 +500,7 @@ export function BuilderPage() {
             >
               <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="hsl(var(--border-strong))" />
               <Controls showInteractive={false} />
-              <MiniMap pannable zoomable nodeStrokeWidth={2} nodeColor="hsl(var(--surface-overlay))" />
+              <MiniMap pannable zoomable nodeStrokeWidth={2} nodeColor="hsl(var(--surface-overlay))" style={{ width: 150, height: 100 }} />
             </ReactFlow>
           )}
           {!loading && nodes.length === 0 && (

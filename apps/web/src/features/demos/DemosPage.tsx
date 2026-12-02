@@ -74,10 +74,11 @@ function DemoCard({ letter, title, icon, summary, shows, children, testId }: {
   );
 }
 
-function Recorded({ children }: { children: ReactNode }) {
+/** A dated recording. `source` says what answered the model calls in it. */
+function Recorded({ source, children }: { source: string; children: ReactNode }) {
   return (
     <div className="rounded-lg border border-border bg-surface-sunken p-3 text-xs leading-relaxed text-muted-foreground">
-      <span className="eyebrow mb-1.5 block">Recorded 2026-12-01 · {RECORDED.models.cheap} / {RECORDED.models.strong} on Ollama</span>
+      <span className="eyebrow mb-1.5 block">Recorded 2026-12-01 · {source}</span>
       {children}
     </div>
   );
@@ -204,7 +205,7 @@ export function DemosPage() {
             <Button size="sm" onClick={triage} loading={busy === "triage"}><PlayCircle className="size-3.5" /> Run triage</Button>
             <span className="text-xs text-subtle">opens the run debugger; use <em>Run eval</em> there to score it</span>
           </div>
-          <Recorded>
+          <Recorded source={`${RECORDED.models.cheap} / ${RECORDED.models.strong} on Ollama`}>
             {t.completed}/{t.runs} runs completed; the classifier used {Object.entries(t.classifyModels).map(([m, n]) => `${m} ×${n}`).join(", ")}.
             Queue accuracy was {t.queueCorrect}/{t.runs} during the router&apos;s cold start (small synthetic sample).
             Unselected branches were skipped, not run. Source: <code className="font-mono">docs/workflows/support-incident-triage.md</code>.
@@ -216,7 +217,7 @@ export function DemosPage() {
           summary="A parallel runbook runs, its worker is killed with SIGKILL after the first checkpoint, the lease expires, and another worker resumes from the checkpoints. The ticket is created exactly once."
           shows={["parallel DAG", "lease fencing", "checkpoint reuse", "idempotent side effect", "replay and diff"]}
         >
-          <Recorded>
+          <Recorded source="mock provider, 1.5 s per model call">
             <ul className="flex flex-col gap-1">
               <li>Killed after <code className="font-mono">{r.completedBeforeKill.join(", ")}</code> had checkpointed; the run completed on attempt {r.attemptCount}, {r.secondsFromKillToDone} s after the kill.</li>
               <li>Step attempts: {Object.entries(r.nodeAttempts).map(([n, a]) => `${n} ×${a}`).join(", ")}. Only the in-flight step ran twice.</li>

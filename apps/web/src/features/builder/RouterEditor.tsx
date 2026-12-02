@@ -58,17 +58,19 @@ function BranchRow({
         </Button>
       </div>
       {clause ? (
-        <div className="grid grid-cols-3 gap-1">
+        <div className="grid grid-cols-2 gap-1">
           <Input
             value={clause.field}
             onChange={(e) => setClause({ field: e.target.value })}
             placeholder="json.label"
-            className="h-7 text-xs"
+            aria-label="Condition field"
+            className="h-7 min-w-0 text-xs"
           />
           <Select
             value={clause.op}
             onChange={(e) => setClause({ op: e.target.value })}
-            className="h-7 text-xs"
+            aria-label="Condition operator"
+            className="h-7 min-w-0 text-xs"
           >
             {OPS.map((o) => (
               <option key={o} value={o}>
@@ -76,14 +78,13 @@ function BranchRow({
               </option>
             ))}
           </Select>
-          {clause.op === "exists" || clause.op === "not_exists" ? (
-            <span />
-          ) : (
+          {clause.op === "exists" || clause.op === "not_exists" ? null : (
             <Input
               value={showValue(clause.value)}
               onChange={(e) => setClause({ value: parseValue(e.target.value, clause.op) })}
               placeholder="value"
-              className="h-7 text-xs"
+              aria-label="Condition value"
+              className="col-span-2 h-7 text-xs"
             />
           )}
         </div>

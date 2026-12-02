@@ -1,10 +1,31 @@
-# Runtime hardening and enhancement program II (release candidate)
+# Runtime hardening, enhancement programs II and III (release candidate)
 
-**Base:** `main` @ 591f9d1. **Head:** `enhancement-ii`. **Commits:** 27, one
+**Base:** `main` @ 591f9d1. **Head:** `enhancement-iii`. **Commits:** 38, one
 scoped commit per phase:
 
 - Program I, Phases 1–13: 14 commits;
-- Program II, Phases 14–26: 13 commits.
+- Program II, Phases 14–26: 13 commits;
+- Program III, Phases 27–37: 11 commits.
+
+## Program III in one paragraph
+
+Program III closes the remaining security findings and fixes runtime
+correctness issues found by new tests:
+- Content-Security-Policy and security headers;
+- DNS-pinned connector egress;
+- sealed plugins;
+- a burst deadlock;
+- trace timestamps;
+- data-dropping downgrades.
+
+It replaces a queue policy that the benchmark showed was harmful with
+short-first lanes. It then rebuilds the web app on a design system: a
+landing page, a live dashboard, the builder, a run debugger that explains
+decisions, a model-intelligence page and four demonstrations. It is tested
+with axe accessibility checks, a phone-width check, a reduced-motion check
+and measured load and frame times. Every number in the UI comes from a
+result file in the repository. The online routing result is shown as
+measured: adaptive routing scored **below** always-strong.
 
 ## Summary
 
@@ -34,6 +55,21 @@ reproducing test, or documented as open:
 
 ## What reviewers should look at first
 
+Program III:
+
+1. **`worker/lanes.py`, `worker/consumer.py`:** short-first lanes with
+   aging and a long-slot cap; the held-id release in `handle()`'s `finally`.
+2. **`worker/integrations/netpolicy.py`, `http.py`:** egress address rules
+   and the connection pinned to the validated address.
+3. **`app/core/hardening.py`:** `ConcurrencyLimitMiddleware`, the request
+   gate that fixes the burst deadlock (A-P27-1), and the API security
+   headers. The web app's CSP is built in `apps/web/csp.mjs` and delivered
+   by `vite.config.ts` (build meta tag, preview headers) and `vercel.json`.
+4. **`apps/web/src/features/runs/useRunTrace.ts`:** the history re-read
+   that fixes empty traces for finished runs (A-P33-1).
+
+Programs I and II:
+
 1. **`worker/engine/run_store.py`, `worker/consumer.py`:** lease, fence,
    heartbeat, handoff. These carry the correctness claims, including the
    Phase 26 heartbeat fix (A-RC-1).
@@ -61,16 +97,22 @@ Both upgrade paths were rehearsed against isolated databases
 
 ## Verification (local; see [release-readiness.md](../release-readiness.md))
 
-- API 317, worker 401 (+1 opt-in), web 51, browser E2E 13: all pass. Lint is
-  clean.
-- `scripts/ci_local.sh` passes.
+Phase 37, on the final tree:
+- **Tests:** all pass, and lint is clean.
+  - API: 333.
+  - Worker: 456, plus 1 opt-in.
+  - Web unit: 61.
+  - Browser E2E: 26, plus 3 opt-in. The browser suite includes axe
+    accessibility checks on 7 pages.
+- **Local CI:** `scripts/ci_local.sh` passes, including both container
+  images.
 - **GitHub Actions has not run on this branch.**
-- A clean install from a fresh copy passes. It covers suites, services,
-  health, graceful drain and crash recovery.
-- The container images build and run from `.env.example`. A `docker stop`
-  mid-run drains, and the run completes.
-- Upgrade checks pass from `main` and from Program I.
-- No secrets in the diff.
+- **Clean install** from a fresh copy passes. It covers the suites,
+  services, health, graceful drain and crash recovery.
+- **Container images** run from `.env.example`. A `docker stop` mid-run
+  drains, and the run completes.
+- **Upgrades** pass from `main` and from Program I.
+- **Secrets:** none in the diff.
 
 ## Measured, with limits
 
@@ -86,6 +128,12 @@ production capacity; see
   - 10 min at 17 runs/s: all 10,422 runs completed, p99 queue wait 45 ms;
   - under kills and duplicate deliveries: 5,125/5,125 terminal, exactly one
     ticket per side-effect run.
+- **Frontend** (production build, localhost, no throttling, so best case):
+  - entry JavaScript 697.8 → 283.9 kB after code splitting;
+  - landing first paint 320 ms;
+  - 100-node canvas panning at p95 16.7 ms per frame, no long tasks.
+- **Queue lanes:** short-run p99 queue wait 25–26 s → 3–4 s past the knee,
+  and throughput +17–21%; long runs' p99 rose 7–34%.
 - **Adaptive routing on two local Qwen models:**
   - offline replay, 82 held-out synthetic tasks: the production
     (still-exploring) policy kept 95.0% of the 3B model's quality at 26%
@@ -96,22 +144,29 @@ production capacity; see
 
 ## Known limitations
 
-- Not deployed.
-- No Content-Security-Policy yet.
+- Not deployed. GitHub Actions has not run on this branch. No independent
+  penetration test.
 - Connectors are demonstrated only against local mock systems; no commercial
   integration is claimed.
 - Exactly-once holds only within Postgres. External systems get "at most
   one effect" only if they honour idempotency keys or request deadlines.
-- Open findings: A-SC-3 (queue class isolation) and A-FE-5 (UI status
-  header).
-- The ClickHouse restart mitigation (A-SC-4) is not yet shown to hold over
-  a long run.
+- Open findings:
+  - **A-P36-1:** leaving a page during a token refresh can sign the user
+    out;
+  - **A-SC-2:** the global admission lock caps run creation at about
+    205 runs/s. It was profiled and not redesigned, because run slots bind
+    about 7× earlier on every workload measured.
+- The ClickHouse memory mitigation (A-SC-4, A-P28-5) is not yet shown to
+  hold over a long run.
+- Frontend timings were measured on localhost without throttling; phone
+  networks were not measured.
 
 ## Checklist before merge
 
 - [ ] CI green on GitHub Actions
 - [ ] Reviewer read MIGRATION.md and agrees with the sign-in reset and
       claim step
-- [ ] Decision on CSP and hosting headers before any public deployment
+- [ ] Decision on the A-P36-1 trade-off (re-issue tokens inside the grace
+      window vs strict reuse detection) before a public deployment
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)

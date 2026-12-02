@@ -21,4 +21,5 @@ All inputs are synthetic. Raw results:
 ```bash
 cd apps/worker   # infra up, `ollama serve` running, models pulled
 .venv/bin/python demos/run_reference_workflows.py --cheap qwen2.5:0.5b --strong qwen2.5:3b [--only A B C]
+.venv/bin/python demos/run_reference_workflows.py --only C   # C alone: mock provider, no Ollama
 ```

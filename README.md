@@ -42,12 +42,18 @@ production or customer data; full methodology and caveats are in
   - the pre-upgrade worker completed 117/120, leaving one run stuck per kill.
 - **Branch parallelism:** **3.3× throughput** for 4 independent branches
   (mock latency).
-- **Adaptive routing on real local models** (qwen2.5 0.5B vs 3B, 82 held-out
-  tasks, offline replay of logged outputs): a UCB1-trained policy, frozen to
-  greedy for the held-out set, kept **96.3% of the 3B model's quality at 20.5%
-  lower mean latency**. A rule table did worse: 0.731 vs 0.753 quality. This
-  is not the production policy (which keeps exploring); see the
-  [audit](docs/audit/IMPLEMENTATION_AUDIT.md) and the Phase 18 online results.
+- **Adaptive routing on real local models** (qwen2.5 0.5B vs 3B on Ollama):
+  - **offline replay** (82 held-out tasks, 30 orderings): the production
+    UCB1 policy kept **95% of the 3B model's quality at 26% lower mean
+    latency**, but its **reward was lower** than always-strong (0.794 vs
+    0.817);
+  - **online** (80 steps, real inference, 3 seeds): **no learning policy
+    beat always-strong on reward**. Always-strong scored 0.844; the best
+    learner, a sliding window, scored 0.826. The c=0.5 learners were 27–34%
+    faster.
+
+  [routing.md](docs/routing.md) has the full tables. The `/routing` page
+  shows the same numbers, generated from the result files.
 - **Admission control:** 80 concurrent requests at capacity 20 → **20
   admitted, 60 × 429, 0 over-admitted**.
 - **The cost of durability:** **9.5% (1 worker) to 14% (4 workers) lower
@@ -61,6 +67,14 @@ production or customer data; full methodology and caveats are in
     runs terminal, with one ticket per side-effect run.
   
   Details: [scalability.md](docs/scalability.md).
+- **Queue lanes (Phase 28).** Mixed workload at saturation, 2 alternating A/B
+  pairs:
+  - short-run p99 queue wait **25–26 s → 3–4 s**;
+  - throughput **+17–21%**;
+  - long runs' p99 queue wait +7–34% (the stated cost).
+
+  A first round-robin design made things worse and was replaced; both are
+  in [scalability.md](docs/scalability.md#phase-28-queue-lanes-the-request-gate-and-the-admission-lock).
 
 ## Limitations
 
@@ -249,7 +263,7 @@ Endpoints:
 
 ## Frontend (apps/web)
 
-React + TypeScript + Vite + Tailwind + Zustand + React Router (Milestone 3). Node 20+.
+React + TypeScript + Vite + Tailwind + Zustand + React Router + React Flow. Node 20+.
 
 ```bash
 cd apps/web
@@ -257,28 +271,26 @@ cp .env.example .env          # sets VITE_API_BASE_URL=http://localhost:8000
 npm install
 npm run dev                   # http://localhost:5173
 npm run typecheck             # tsc --noEmit
-npm run build                 # production build to dist/
+npm test                      # unit tests (vitest)
+npm run build                 # production build to dist/ (code-split, strict CSP)
+npm run e2e                   # browser suite against an isolated stack (docs/e2e.md)
 ```
 
-Routes: `/` → `/dashboard`, `/workflows`, `/workflows/new`, `/workflows/:id/builder`,
-`/runs`, `/runs/:runId`, `/templates`, `/routing`, `/usage`, `/settings`. The dashboard
-calls `/health` and `/health/db` and shows API/DB status. `/usage` is a SaaS-style
-usage dashboard (runs, model/tool calls, tokens, cost, cost-by-model, events) with a
-**Backfill usage** button and a billing card. Billing is **test mode only** — `mock`
-when no Stripe key, `stripe_test` with a `sk_test_...` key; no real charges ever. `/templates` is the gallery —
-clone a seeded template (Basic Agent, Tool Calculator, Agent With Retry, Adaptive
-Agent) into a new editable workflow that opens in the builder. `/runs/:runId` is the run detail page (status, metrics,
-input/output, full trace timeline, and a click-through event detail panel); reach it
-from the **Runs** sidebar tab or the **Open run details** link in the builder's live
-trace panel after a run.
-The builder (`/workflows/new`, `/workflows/:id/builder`) is a React Flow canvas for
-designing Input/Agent/Tool/Router/Output nodes, with a node config panel and
-save/load wired to the `/workflows` API. Start the backend first.
+| Route | What it is |
+|---|---|
+| `/` | Landing page; animated run illustration, measured results |
+| `/dashboard` | Command center: KPIs, executions, health, queue (admin), models, routing, outcomes |
+| `/workflows`, `/workflows/:id/builder` | Builder: palette with drag and drop, live node states, versions, shortcuts (`?`), Run/Stop |
+| `/runs/:runId` | Run debugger: story, execution graph, timeline, model/tool calls, budget, recovery, I/O, evals |
+| `/runs/:a/diff/:b` | Run comparison, node by node |
+| `/routing` | Providers and models, measured policy comparison, UCB explainer (simulation), live routing store |
+| `/demos` | Four guided demonstrations (triage, crash recovery, adaptive routing, governance); no paid provider needed |
+| `/templates`, `/usage`, `/settings`, `/ops` (admin) | Template gallery, usage and test-mode billing, sessions, operations |
+| `/design-system` | Tokens, components and states (`docs/design-system.md`) |
 
-Save a workflow, then click **Run** in the builder: the frontend creates a run and
-opens a WebSocket to `/ws/runs/{run_id}`, streaming live trace events into a bottom
-panel and highlighting node status (running/completed/failed) on the canvas as the
-worker executes. Start one worker (`python -m worker.main`) for runs to execute.
+Start the API and at least one worker (`python -m worker.main`) for runs to
+execute. Screenshots of every page: [docs/release/screenshots/](docs/release/screenshots/).
+A guided tour: [docs/demo-walkthrough.md](docs/demo-walkthrough.md).
 
 ## Worker (apps/worker)
 
@@ -486,3 +498,16 @@ This project is built milestone-by-milestone (see `CLAUDE.md`).
 
   See [`docs/upgrade/PROGRESS-II.md`](./docs/upgrade/PROGRESS-II.md) and the
   [release package](./docs/release/README.md).
+- [x] **Enhancement program III (Phases 27–37)**:
+  - security remediation (CSP, connector egress, plugin sealing, session
+    bounds, a burst deadlock fix);
+  - runtime correctness (trace timestamps, legacy queue bridge, guarded
+    downgrades, queue lanes);
+  - redesigned product: design system, landing page, dashboard, builder,
+    run debugger, routing and evaluation UI, demonstrations;
+  - frontend performance and accessibility checks;
+  - release preparation.
+
+  See [`docs/upgrade/PROGRESS-III.md`](./docs/upgrade/PROGRESS-III.md) and the
+  [release package](./docs/release/README.md). Contributing:
+  [`CONTRIBUTING.md`](./CONTRIBUTING.md).

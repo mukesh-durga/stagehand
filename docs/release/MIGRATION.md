@@ -110,6 +110,9 @@ Settings that need a decision. Everything else has a safe default; see
 | `WEBHOOK_SIGNING_KEY` | Needed only to enable inbound webhooks. Rotating it invalidates every endpoint secret. |
 | `INTEGRATIONS_FILE`, `INTEGRATION_ALLOWED_HOSTS`, `TOOL_CATALOG_EXTRA`, `STAGEHAND_PLUGINS` | Optional connectors and plugins; see [docs/integrations.md](../integrations.md). |
 | `LIVE_EVENTS_TTL_SECONDS` | Expiry of Redis live trace lists. Default 900. |
+| `INTEGRATION_ALLOWED_PRIVATE_CIDRS` | Program III. Connectors refuse private addresses unless their range is listed here. Metadata, link-local and reserved addresses are always refused. Set it if a connector targets an internal host. |
+| `MAX_CONCURRENT_REQUESTS` | Program III. Caps the HTTP requests in flight, so a burst cannot deadlock the thread pool against the DB pool. `0` (the default) means `DB_POOL_SIZE + DB_MAX_OVERFLOW`. |
+| `RUN_LANES_ENABLED`, `LONG_RUN_THRESHOLD_SECONDS`, `LONG_LANE_MAX_WAIT_SECONDS`, `LONG_LANE_SLOTS` | Program III, worker. Short-first queue lanes; set `RUN_LANES_ENABLED=false` for the single FIFO stream. The API and worker must agree, because the API picks the lane. See [runbooks.md](../runbooks.md). |
 
 A blank value in `.env` (`KEY=`) now means "use the default". Before this
 release, a blank boolean stopped the API from starting.

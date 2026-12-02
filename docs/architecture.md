@@ -29,11 +29,11 @@ references:
 
 | Component | Tech | Responsibility |
 |---|---|---|
-| Web app | React 18, TypeScript, Vite, React Flow, Zustand, Tailwind | Builder (including router branches), live trace, run detail (budget, checkpoints, receipts, reconciliation), diff, evals, routing, ops dashboard |
+| Web app | React 18, TypeScript, Vite, React Flow, Zustand, Tailwind, a token-based design system ([design-system.md](design-system.md)) | Landing page, dashboard, builder (including router branches), live trace, run debugger (story, graph, calls, budget, recovery, receipts, reconciliation), diff, evals, model intelligence, demonstrations, ops. Pages are lazy-loaded; React Flow loads only with the builder or the debugger |
 | API | FastAPI, Pydantic, SQLAlchemy, Alembic | Auth + tenant isolation, workflow CRUD + validation, run admission (back-pressure), evals + routing feedback, reconciliation, traces, WebSocket, `/metrics` |
 | Worker(s) | Python processes, custom engine | Consume the run stream, hold leases, schedule the DAG in parallel, call models and tools, checkpoint, emit traces |
 | PostgreSQL | 16 | Source of truth: users, workflows/versions, runs (state machine, leases), checkpoints, tool receipts, evals, routing stats, usage; trace fallback store |
-| Redis | 7 | Run stream + consumer group + DLQ, live trace lists, rate limits, worker registry, sweeper lock |
+| Redis | 7 | Run streams (standard and long lanes) + consumer group + DLQ, live trace lists, rate limits, worker registry, sweeper lock |
 | ClickHouse | 24 | Trace history and analytics (batched inserts) |
 | Model providers | Ollama (local, free), OpenAI (optional), mock | Behind one interface with pricing, usage and error classes |
 
@@ -86,10 +86,10 @@ sequenceDiagram
   C->>A: POST /workflows/{id}/run
   A->>P: admit (advisory lock: global / workflow / user caps)
   A->>P: INSERT run (queued, dispatched_at = NULL), COMMIT
-  A->>R: XADD job
+  A->>R: XADD job (long lane if the workflow's recent median run took ≥ 2 s)
   A->>P: dispatched_at = now()
   A-->>C: 201 {run_id}  (or 429 + Retry-After)
-  W->>R: XREADGROUP
+  W->>R: XREADGROUP (standard first; long when it is empty or its oldest job is due)
   W->>P: acquire lease (conditional UPDATE, fencing_token+1)
   loop each ready step (parallel, bounded)
     W->>P: checkpoint started (fenced)
@@ -200,6 +200,7 @@ flowchart LR
 |---|---|---|
 | **Custom engine**, not LangGraph | Execution internals (leases, checkpoints, budgets, receipts, routing) are the product; they must be inspectable and testable | More code to own |
 | **Redis Streams + consumer group** for runs | Explicit ack, pending-entry reclaim, delivery counts, DLQ; Redis is already required | At-least-once delivery, so deduplication is needed (leases) |
+| **Two queue lanes, short-first with aging and a long-slot cap** (Phase 28) | Long runs no longer block short ones: short-run p99 queue wait 25–26 s → 3–4 s past the knee ([scalability.md](scalability.md)) | Long runs' p99 rose 7–34%; a weighted round-robin design measured worse and was dropped |
 | **Postgres as the outbox and lease authority** | Run state, checkpoints and receipts commit in transactions with fencing; recoverable dispatch with no extra system | Every step costs fenced commits: about 9.5–14% throughput vs the non-durable original (measured) |
 | **Fencing via `SELECT … FOR UPDATE` on (owner, token)** | A stale worker can never commit after a takeover; works with plain SQL | Writes serialize per run |
 | **Reserve → reconcile budgets** | A call starts only if its worst case fits; covers retries, fallbacks and parallel branches | Worst-case reservations can refuse calls that would have fit |
@@ -222,11 +223,12 @@ flowchart LR
 | Conditional routing | yes | 10 router tests + 37 shared vectors + diff test | |
 | Dynamic tool-calling agents | yes | 8 engine tests (allowlist, limits, invalid args, structured fallback, crash recovery); real-model probe on 3 local models ([agents.md](agents.md)) | small local models over-call tools; see probe |
 | In-flight call cancellation | yes | 9 tests incl. 3 mutation-checked; real Ollama stop measured (9 reps, [cancellation.md](cancellation.md)) | only Ollama and mock providers register aborters; side effects are not interrupted, by design |
-| Security / multi-tenancy | yes | Security, session and trace tests: IDOR probes, a route-authorization inventory, refresh rotation with an 8-way race, CSRF, revocation (REST and WebSocket), admin role, limiter failure policy, trace allowlist, log scrubbing ([security.md](security.md)) | **not independently audited**; no CSP or MFA |
+| Security / multi-tenancy | yes | Security, session and trace tests: IDOR probes, a route-authorization inventory, refresh rotation with an 8-way race, CSRF, revocation (REST and WebSocket), admin role, limiter failure policy, trace allowlist, log scrubbing ([security.md](security.md)) | **not independently audited**; strict CSP since Phase 27; no MFA |
 | Live execution view (reliable delivery, explanations, summary) | yes | Phase 22: 8 WebSocket contract tests (reset, pause/resume, offsets; mutation-checked), 29 web unit tests (stream client, trace model, feed, canvas; mutation-checked); local-stack e2e (drop → resume, recreated list, reconciliation pause → resume, parallel run); scale audit at 20k/100k events ([live-tracing.md](live-tracing.md)) | live list stays best-effort; gaps are reported and backfilled from the trace store; browser layout/paint not measured |
 | Connectors, provider plugins, inbound webhooks | yes | Phase 25: versioned connector/provider contracts; typed integration errors; per-connection timeout, retry, auth and account scope; deadline-guarded lookups (A-TL-7); HMAC webhooks with one run per event; three example connectors against local mock systems; OpenAI-compatible provider plugin tested against local Ollama ([integrations.md](integrations.md)) | mock targets only (no commercial product integrations); plugins are trusted code |
 | Sustained load and saturation experiments | yes | Phase 24: open-loop arrivals through the real API on an isolated native Postgres; saturation sweeps, 10 min sustained, worker kills + duplicate delivery + cancellation + provider stall under load, admission backpressure, parallel fan-out ([scalability.md](scalability.md)) | one laptop, mock inference, minutes not days; not production capacity |
-| Browser end-to-end tests | yes | Phase 23: 13 Playwright tests (+1 optional real-model) through the real web/API/worker on an isolated stack; recovery via a real process death; repeated 5× for timing-sensitive specs ([e2e.md](e2e.md)) | Chrome/Chromium only; CI job written, not yet run on GitHub |
+| Browser end-to-end tests | yes | Phase 23: 13 Playwright tests through the real web/API/worker on an isolated stack; recovery via a real process death; repeated 5× for timing-sensitive specs. Phase 36: 26 tests, including axe (WCAG 2.1 A/AA) on 7 pages, a 390 px phone check and reduced motion; opt-in real-model, performance and screenshot specs ([e2e.md](e2e.md)) | Chrome/Chromium only; CI job written, not yet run on GitHub |
+| Frontend performance | measured | Phase 36: load timings, bundle sizes and frame times from the production build ([performance.md](performance.md)) | localhost, no throttling: best case |
 | Observability (metrics, batched traces, ops page) | yes | tests + container end-to-end | no alerting rules shipped |
 | Adaptive routing on real models | yes | Phase 18: production policies in simulation (50 seeds), offline replay (30 orderings) and an online experiment with real inference ([routing.md](routing.md)) | small task set; one machine; few online seeds |
 | Agent-quality evaluation | measured | Phase 19: 63-task suite through the real engine on 3 local models, split-guarded (tuning/dev/held-out/adversarial), bootstrap intervals, hand review of unauthorized-tool answers; judge validity checked against constructed degradations ([eval-suite.md](eval-suite.md)) | synthetic tasks, one annotator; small models falsely claimed unauthorized actions in 5 of 36 runs (engine blocked the actions) |
