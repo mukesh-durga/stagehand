@@ -16,6 +16,7 @@ from app.api.routes import (
     templates,
     tools,
     usage,
+    webhooks,
     workflows,
     ws,
 )
@@ -88,6 +89,7 @@ def create_app() -> FastAPI:
     app.include_router(templates.router)
     app.include_router(usage.router)
     app.include_router(ws.router)
+    app.include_router(webhooks.router)
 
     return app
 

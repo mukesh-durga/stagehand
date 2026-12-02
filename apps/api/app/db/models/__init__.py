@@ -8,6 +8,7 @@ from app.db.models.tool_receipt import ToolReceipt
 from app.db.models.trace import TraceEventPg
 from app.db.models.usage import BillingCustomer, UsageEvent
 from app.db.models.user import AuthSession, RefreshToken, User
+from app.db.models.webhook import WebhookDelivery, WebhookEndpoint
 from app.db.models.workflow import Workflow, WorkflowVersion
 
 __all__ = [
@@ -26,4 +27,6 @@ __all__ = [
     "User",
     "AuthSession",
     "RefreshToken",
+    "WebhookEndpoint",
+    "WebhookDelivery",
 ]

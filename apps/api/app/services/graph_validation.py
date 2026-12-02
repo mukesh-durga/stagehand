@@ -5,11 +5,13 @@ yields HTTP 422. This module covers semantic rules and yields HTTP 400 via
 ``GraphValidationError``.
 """
 
+import uuid
+
 from app.schemas.workflow import NodeType, WorkflowGraph
 from app.services.exceptions import GraphValidationError
 
 
-def validate_graph(graph: WorkflowGraph) -> None:
+def validate_graph(graph: WorkflowGraph, owner_id: uuid.UUID | None = None) -> None:
     nodes = graph.nodes
     edges = graph.edges
 
@@ -48,7 +50,7 @@ def validate_graph(graph: WorkflowGraph) -> None:
         )
 
     _check_acyclic(node_ids, edges)
-    _check_tools(nodes)
+    _check_tools(nodes, owner_id)
     _check_agents(nodes)
     _check_routers(nodes, edges)
 
@@ -73,11 +75,13 @@ def _check_acyclic(node_ids: list[str], edges: list) -> None:
         raise GraphValidationError("Graph contains a cycle.")
 
 
-def _check_tools(nodes: list) -> None:
-    """Only registered tools may be referenced (explicit allowlist)."""
+def _check_tools(nodes: list, owner_id: uuid.UUID | None = None) -> None:
+    """Only registered tools may be referenced (explicit allowlist), and only
+    connector tools available to the workflow's owner. The worker re-checks the
+    owner before every call; this check gives the error at save time."""
     from app.services.reconciliation_service import known_tool_names
 
-    known = known_tool_names()
+    known = known_tool_names(owner_id)
     for n in nodes:
         cfg = n.config or {}
         if n.type == NodeType.tool:

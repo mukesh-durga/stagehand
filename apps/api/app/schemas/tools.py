@@ -17,6 +17,10 @@ class ToolCatalogEntry(BaseModel):
     max_retries: int
     input_schema: dict[str, Any]
     output_schema: dict[str, Any]
+    # Connector tools (Phase 25): which configured connection and contract.
+    connection: str | None = None
+    connector: str | None = None
+    contract: str | None = None
 
 
 class ToolReceiptResponse(BaseModel):

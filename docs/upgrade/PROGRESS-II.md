@@ -52,7 +52,7 @@ Disk free at start: 108 GiB.
 | 22 | Reliable event delivery & frontend UX | done (API 304, worker 332 (worker code unchanged), web 49) | see git log |
 | 23 | Browser E2E tests | done (API 305, worker 333, web 51 unit + 13 browser (+1 optional real-model)) | see git log |
 | 24 | Scalability & sustained reliability | done (API 305, worker 344, web 51) | see git log |
-| 25 | Integration boundaries (connectors) | pending | |
+| 25 | Integration boundaries (connectors) | done (API 316, worker 398 + 1 opt-in, web 51) | see git log |
 | 26 | Release candidate validation | pending | |
 
 ## Decisions (append as made)
@@ -304,6 +304,59 @@ Disk free at start: 108 GiB.
     1 of 9 consecutive API runs (message truncated, not reproduced in 8
     further runs).
 
+- E13. Phase 25:
+  - **Design:**
+    - connectors (`system@major`, contract `stagehand.connector/v1`) and
+      operator-owned connections (`INTEGRATIONS_FILE`);
+    - each operation is a normal tool `<connection>__<operation>`, so the
+      engine, receipts, retries, allowlist and traces are unchanged;
+    - provider registry + `STAGEHAND_PLUGINS` (`register(api)`), provider
+      contract `stagehand.provider/v1`.
+  - **Engine changes (generic, once):**
+    - attempt deadlines in the receipt guard;
+    - an account check in `run_tool_call`.
+  - **A-TL-7 fixed:**
+    - lookups wait for the previous attempt's deadline + skew; targets must
+      enforce `X-Request-Deadline`;
+    - reproduced without the fix (2 documents), 1 document with it.
+    - **Cost:** a lookup-class retry after an ambiguous failure waits about
+      timeout + 1 s.
+  - **HTTP client:**
+    - standard library only, no retries (one retry layer);
+    - failures are classified by "may it have been applied", each checked
+      against the target's real state.
+  - **Authentication boundaries:**
+    - secrets come from environment variables (incl. `.env`), never from
+      inputs, traces or the catalog;
+    - egress allowlist (https outside loopback, no redirects);
+    - `allowed_owners` per connection, enforced by the API at save time and
+      by the worker before every call.
+  - **Webhooks (inbound):**
+    - HMAC-signed, no stored secret, 300 s tolerance;
+    - delivery row and run in one transaction → one run per event;
+    - 429 not consumed; migration `0019_webhooks` (additive).
+  - **Mock enterprise systems** (stdlib, `demos/mock_enterprise`): helpdesk
+    (Idempotency-Key, per-tenant priority schemes), docstore (no keys,
+    lookup by external_ref), knowledge (BM25), with scripted faults and
+    signed webhooks.
+  - **Example provider plugin** (OpenAI-compatible) passed its contract
+    against real local Ollama (`qwen2.5:0.5b`, opt-in test).
+  - **Real-process demo** (`demos/enterprise_demo.py`, isolated DB
+    `stagehand_demo` dropped afterwards, Redis DB 11 flushed):
+    - one agent design adapted to two customers by configuration
+      (P2/ACME-SUP vs high/OPS);
+    - lost responses on key and lookup classes → no duplicates;
+    - webhook → run; redelivery → same run.
+  - **Bugs found and fixed while building:**
+    - plugin pricing depended on registration order;
+    - `.env` values were invisible to integrations;
+    - relaxing `MODEL_PROVIDER` validation broke an existing fail-fast test;
+      restored it instead of changing the test.
+  - **Migration applied** to Stagehand's own dev DB (`stagehand`, 0018 →
+    0019; additive).
+  - **Limitations:** mock targets only; plugins are trusted; no circuit
+    breaker; no outbound webhooks.
+
 ## Phase backlog from the audit
 
 - P15: A-DX-1..8, S-DX-1..3, A-TL-6, A-TR-2/3/5.
@@ -317,8 +370,8 @@ Disk free at start: 108 GiB.
 
 ## Next task
 
-Phase 25 (integration boundaries / connectors). Fetch the exact spec from
-the transcript (search "Phase 25").
+Phase 26 (release candidate validation). Fetch the exact spec from the
+transcript (search "Phase 26"); then the final engineering report.
 
 **Relevant open items:**
 

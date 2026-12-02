@@ -49,6 +49,8 @@ class ModelProvider:
     "openai" or "ollama".
     """
 
+    # Versioned interface; checked by contract_testing.check_provider_contract.
+    contract: str = "stagehand.provider/v1"
     kind: str = "unknown"
     # True when generate(tools=[...]) returns structured tool_calls natively.
     supports_native_tools: bool = False

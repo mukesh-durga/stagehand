@@ -134,6 +134,7 @@ def make_run(db_session: Session):
 
 # Durable-execution integration fixtures (real Redis + committed rows).
 from .durable_support import calls, created, r, settings, stream  # noqa: E402,F401
+from .integration_support import connected, mock_systems  # noqa: E402,F401
 
 
 # --- trace metadata classification (Phase 20) -------------------------------------------

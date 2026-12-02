@@ -211,6 +211,21 @@ independently audited**, and nothing here claims enterprise-grade security.
   checks as the run.
 - **Provider credentials** are read from environment variables in the worker
   only; the API and frontend never see them.
+- **Connectors (Phase 25)** add tools named `<connection>__<operation>` from
+  an operator-owned file:
+  - credentials come from environment variables;
+  - egress is limited to `INTEGRATION_ALLOWED_HOSTS` (https outside
+    loopback, no redirects);
+  - a connection can be limited to some accounts (`allowed_owners`), and the
+    worker re-checks that before every call;
+  - plugins (`STAGEHAND_PLUGINS`) are fully trusted operator code.
+  - See [integrations.md](integrations.md#authentication-boundaries).
+- **Inbound webhooks (Phase 25)** are authenticated by HMAC signature only:
+  - no stored secret;
+  - a 300 s timestamp tolerance;
+  - one run per event id;
+  - identical 401 answers for every refusal;
+  - disabled in production until `WEBHOOK_SIGNING_KEY` is set.
 
 ## Dependency review (2026-12-01)
 

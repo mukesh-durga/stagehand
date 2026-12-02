@@ -25,6 +25,7 @@ from worker.engine.errors import (
 from worker.engine.nodes.base import NodeExecutor
 from worker.engine.retry_manager import RetryManager, RetryPolicy
 from worker.engine.run_store import LeaseLostError
+from worker.integrations.policy import authorize_tool
 from worker.tools.base import ToolExecutionError, ToolInputError
 from worker.tools.receipts import invoke_side_effect
 from worker.tools.registry import ToolNotFoundError, get_tool
@@ -145,6 +146,12 @@ def run_tool_call(
     """
     emitter = context.emitter
     tool_name = tool.name
+    try:
+        authorize_tool(tool, context)  # account-restricted connections (Phase 25)
+    except ToolExecutionError as exc:
+        if emitter is not None:
+            emitter.emit_tool_failed(node_id, tool_name, str(exc))
+        raise
     max_retries = min(int(tool.max_retries if max_retries is None else max_retries), 5)
     timeout_ms = int(timeout_ms or tool.timeout_ms)
     meta = {

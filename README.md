@@ -335,6 +335,7 @@ outage logs a warning but never fails the run.
 | Worker tests (unit + durable/idempotency/scheduler on real Redis/Postgres) | `cd apps/worker && .venv/bin/python -m pytest -q` |
 | Frontend unit tests / build | `cd apps/web && npm test && npm run build` |
 | Browser end-to-end tests (isolated stack, installed Chrome) | `cd apps/web && npm run e2e` (CI subset: `npm run e2e:smoke`; see [docs/e2e.md](docs/e2e.md)) |
+| Connector demo: two customers, mock enterprise systems, webhooks (real processes) | `cd apps/worker && .venv/bin/python demos/enterprise_demo.py` (see [docs/integrations.md](docs/integrations.md)) |
 | Sustained-load / saturation experiments (isolated scratch Postgres) | `cd apps/worker && .venv/bin/python benchmarks/soak.py --list` (see [docs/scalability.md](docs/scalability.md)) |
 | Infra benchmark smoke / full matrix | `cd apps/worker && .venv/bin/python benchmarks/infra_bench.py --profile smoke` (`--profile full` ≈ 15 min) |
 | Local-model routing evaluation (Ollama) | see [docs/experiments.md](docs/experiments.md#local-model-routing-evaluation-real-inference) |

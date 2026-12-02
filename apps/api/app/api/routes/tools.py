@@ -42,7 +42,7 @@ def _404() -> HTTPException:
 
 @router.get("/tools", response_model=list[ToolCatalogEntry])
 def list_tools(user: CurrentUser) -> list[ToolCatalogEntry]:
-    return svc.list_tools()
+    return svc.list_tools(user.id)
 
 
 @router.get("/runs/{run_id}/tool-receipts", response_model=list[ToolReceiptResponse])

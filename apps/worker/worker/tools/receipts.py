@@ -14,7 +14,11 @@ Guarantees by tool class (see ``tools.base``):
 * key — the stable key is sent to the target, which deduplicates; repeats after
   an unknown outcome are safe by the target's contract.
 * lookup — an unknown outcome is resolved by asking the target
-  (``tool.reconcile``) before deciding to execute again.
+  (``tool.reconcile``) before deciding to execute again. Every attempt records
+  a deadline that the target enforces (``ToolContext.deadline_ms``); a lookup
+  is only trusted after the previous attempt's deadline plus a clock-skew
+  margin, because before that the attempt may still be in flight and a
+  negative answer would be premature (audit A-TL-7).
 * none — an unknown outcome (crash mid-call, lost response, timeout) is NOT
   retried. The receipt becomes ``unknown`` / reconciliation ``required`` and the
   run moves to ``needs_reconciliation`` until a human resolves it.
@@ -24,6 +28,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 from datetime import datetime, timezone
 from typing import Any
 
@@ -33,7 +38,9 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from worker.engine.errors import IdempotencyConflictError, ReconciliationRequiredError
+from worker.config import get_settings
 from worker.engine.run_store import Lease, RunStore
+from worker.integrations.errors import InFlightAttemptError
 from worker.models import ToolReceipt
 from worker.tools.base import (
     Tool,
@@ -89,7 +96,8 @@ def _lock_receipt(
     return row, inserted is not None
 
 
-def _attempt(row: ToolReceipt, lease: Lease, status: str, error: str | None = None) -> None:
+def _attempt(row: ToolReceipt, lease: Lease, status: str, error: str | None = None,
+             deadline_ms: int | None = None) -> None:
     entry = {
         "at": _now_iso(),
         "worker_id": lease.worker_id,
@@ -98,8 +106,31 @@ def _attempt(row: ToolReceipt, lease: Lease, status: str, error: str | None = No
     }
     if error:
         entry["error"] = error[:500]
+    if deadline_ms is not None:
+        entry["deadline_ms"] = deadline_ms
     row.attempts_json = [*(row.attempts_json or []), entry]
     row.fencing_token = lease.fencing_token
+
+
+def _now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+def _new_deadline(tool: Tool) -> int:
+    return _now_ms() + int(tool.request_timeout_ms or tool.timeout_ms)
+
+
+def _in_flight_until(row: ToolReceipt, tool: Tool) -> int:
+    """Latest time (epoch ms) a previous attempt could still reach the target."""
+    latest = 0
+    for entry in row.attempts_json or []:
+        if entry.get("deadline_ms"):
+            latest = max(latest, int(entry["deadline_ms"]))
+        elif entry.get("status") == "started" and entry.get("at"):
+            # Recorded before deadlines existed: assume the full timeout.
+            started = datetime.fromisoformat(entry["at"]).timestamp() * 1000
+            latest = max(latest, int(started) + int(tool.timeout_ms))
+    return latest
 
 
 def _require_reconciliation(row: ToolReceipt, reason: str) -> None:
@@ -140,6 +171,7 @@ def invoke_side_effect(
         invocation_id=key.removeprefix("stagehand:"),
         idempotency_key=key,
         fencing_token=lease.fencing_token,
+        input=tool_input,
     )
     if tool.idempotency == "transactional":
         return _transactional(tool, tool_input, ctx, store, lease, fp)
@@ -205,16 +237,21 @@ def _external(
             # New, or a previous attempt definitely had no effect (incl. an
             # operator resolving it as failed): safe to execute.
             row.state = "started"
-            _attempt(row, lease, "started")
-            return "execute", rid
+            deadline = _new_deadline(tool)
+            _attempt(row, lease, "started", deadline_ms=deadline)
+            return "execute", (rid, deadline)
         # state started/unknown: a previous attempt's outcome is unknown.
         if row.input_fingerprint != fp:
             _require_reconciliation(row, "input changed while a prior attempt's outcome is unknown")
             return "blocked", (rid, row.error_message)
         if tool.idempotency == "key":
-            _attempt(row, lease, "started")
-            return "execute", rid  # target deduplicates by our key
+            deadline = _new_deadline(tool)
+            _attempt(row, lease, "started", deadline_ms=deadline)
+            return "execute", (rid, deadline)  # target deduplicates by our key
         if tool.reconciliation == "lookup":
+            wait_ms = _in_flight_until(row, tool) + get_settings().integration_clock_skew_ms - _now_ms()
+            if wait_ms > 0:
+                return "wait", (rid, wait_ms)
             return "lookup", rid
         _require_reconciliation(
             row, "a previous attempt may have performed this side effect (outcome unknown)"
@@ -231,14 +268,23 @@ def _external(
         raise ReconciliationRequiredError(
             f"{tool.name}: {reason}", receipt_id=rid, tool_name=tool.name
         )
-    rid = payload
+    if action == "wait":
+        rid, wait_ms = payload
+        raise InFlightAttemptError(
+            f"{tool.name}: a previous attempt may still reach the target for {wait_ms} ms; "
+            "looking up after its deadline", retry_after_s=wait_ms / 1000)
 
     if action == "lookup":
+        rid = payload
         found = tool.reconcile(ctx)
         if found is not None:
             _settle(store, lease, ctx.idempotency_key, "succeeded", result=found)
             return GuardResult(found, reused=True, receipt_id=rid)
-        _settle(store, lease, ctx.idempotency_key, "started")
+        deadline = _new_deadline(tool)
+        _settle(store, lease, ctx.idempotency_key, "started", deadline_ms=deadline)
+    else:
+        rid, deadline = payload
+    ctx.deadline_ms = deadline
 
     # Phase B: perform the external call outside any DB transaction.
     try:
@@ -277,6 +323,7 @@ def _settle(
     result: dict[str, Any] | None = None,
     error: str | None = None,
     reconcile: bool = False,
+    deadline_ms: int | None = None,
 ) -> None:
     def tx(db: Session) -> None:
         row = db.scalar(
@@ -289,6 +336,6 @@ def _settle(
             row.error_message = error[:1000]
         if reconcile:
             row.reconciliation_state = "required"
-        _attempt(row, lease, state, error)
+        _attempt(row, lease, state, error, deadline_ms=deadline_ms)
 
     store.run_fenced(lease, tx)

@@ -70,6 +70,11 @@ class ToolContext:
     fencing_token: int
     # Callable that runs ``fn(session)`` inside the run's fenced transaction.
     transaction: Any = None
+    # External effects: epoch ms after which the target must not apply this
+    # attempt (sent as X-Request-Deadline by connectors; audit A-TL-7).
+    deadline_ms: int | None = None
+    # The validated tool input (for lookups that search by a field of it).
+    input: dict[str, Any] | None = None
 
 
 class Tool:
@@ -82,6 +87,9 @@ class Tool:
     reconciliation: ClassVar[str] = "not_needed"
     timeout_ms: ClassVar[int] = 15000
     max_retries: ClassVar[int] = 1
+    # How long one attempt may take to reach the target (its deadline).
+    # Connectors set it below ``timeout_ms``; None means ``timeout_ms``.
+    request_timeout_ms: ClassVar[int | None] = None
 
     # Lightweight human-readable schemas (kept for the API/UI listing).
     input_schema: ClassVar[dict[str, Any]] = {}

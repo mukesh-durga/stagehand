@@ -42,7 +42,7 @@ def _current_version(
 def create_workflow(
     db: Session, data: WorkflowCreate, owner_id: uuid.UUID | None = None
 ) -> WorkflowResponse:
-    validate_graph(data.graph)
+    validate_graph(data.graph, owner_id)
     repo = WorkflowRepository(db)
 
     workflow = Workflow(name=data.name, description=data.description, owner_id=owner_id)
@@ -97,7 +97,7 @@ def update_workflow(
     version = _current_version(repo, workflow)
 
     if data.graph is not None:
-        validate_graph(data.graph)
+        validate_graph(data.graph, workflow.owner_id)
         next_number = (repo.max_version_number(workflow_id) or 0) + 1
         version = WorkflowVersion(
             workflow_id=workflow.id,

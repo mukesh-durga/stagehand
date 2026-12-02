@@ -2,7 +2,10 @@
 
 import logging
 
+from worker.ai.model_router import get_provider
+from worker.config import get_settings
 from worker.consumer import Worker
+from worker.integrations.loader import load_integrations
 from worker.metrics import start_metrics_server
 from worker.security.redaction import install_log_scrubbing
 
@@ -14,6 +17,11 @@ def main() -> None:
         format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
     )
     logger = logging.getLogger(__name__)
+    # Plugins and connections are validated before consuming anything: a bad
+    # integrations file or an unknown MODEL_PROVIDER stops the worker here.
+    settings = get_settings()
+    load_integrations(settings)
+    get_provider(settings)
     worker = Worker()
     worker.install_signal_handlers()
     start_metrics_server(worker.settings.worker_metrics_port)

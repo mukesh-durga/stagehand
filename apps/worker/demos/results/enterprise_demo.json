@@ -1,0 +1,132 @@
+{
+  "ingestion": [
+    {
+      "customer": "acme",
+      "title": "Refund policy",
+      "status": "completed"
+    },
+    {
+      "customer": "acme",
+      "title": "Chargebacks",
+      "status": "completed"
+    },
+    {
+      "customer": "globex",
+      "title": "Database failover",
+      "status": "completed"
+    },
+    {
+      "customer": "globex",
+      "title": "Disk pressure",
+      "status": "completed"
+    }
+  ],
+  "documents_per_customer": {
+    "acme": 2,
+    "globex": 2
+  },
+  "agent_runs": {
+    "acme": {
+      "status": "completed",
+      "error": null,
+      "tools_called": [
+        "acme_kb__search",
+        "acme_desk__create_ticket",
+        "acme_desk__create_ticket"
+      ],
+      "retries": 1,
+      "receipts_reused": 0
+    },
+    "globex": {
+      "status": "completed",
+      "error": null,
+      "tools_called": [
+        "globex_kb__search",
+        "globex_desk__create_ticket"
+      ],
+      "retries": 0,
+      "receipts_reused": 0
+    }
+  },
+  "tickets": [
+    {
+      "tenant": "acme",
+      "subject": "Follow-up: Is an annual plan refundable after two weeks?",
+      "priority": "P2",
+      "queue": "ACME-SUP",
+      "tags": [
+        "acme"
+      ]
+    },
+    {
+      "tenant": "globex",
+      "subject": "Follow-up: What do we do when replication lag is high during failover?",
+      "priority": "high",
+      "queue": "OPS",
+      "tags": [
+        "globex"
+      ]
+    },
+    {
+      "tenant": "acme",
+      "subject": "Customer asks about chargebacks",
+      "priority": "P3",
+      "queue": "ACME-SUP",
+      "tags": []
+    }
+  ],
+  "target_log": [
+    {
+      "tenant": "acme",
+      "op": "ingest_document",
+      "outcome": "applied"
+    },
+    {
+      "tenant": "acme",
+      "op": "ingest_document",
+      "outcome": "applied"
+    },
+    {
+      "tenant": "globex",
+      "op": "ingest_document",
+      "outcome": "applied"
+    },
+    {
+      "tenant": "globex",
+      "op": "ingest_document",
+      "outcome": "applied"
+    },
+    {
+      "tenant": "acme",
+      "op": "create_ticket",
+      "outcome": "applied"
+    },
+    {
+      "tenant": "acme",
+      "op": "create_ticket",
+      "outcome": "replayed"
+    },
+    {
+      "tenant": "globex",
+      "op": "create_ticket",
+      "outcome": "applied"
+    },
+    {
+      "tenant": "acme",
+      "op": "create_ticket",
+      "outcome": "applied"
+    }
+  ],
+  "webhook": {
+    "delivery_status": [
+      202
+    ],
+    "run_status": "completed",
+    "top_passage": "Chargebacks",
+    "redelivery": {
+      "run_id": "6abc72e3-297f-45b2-afe7-079e88cb4dd4",
+      "duplicate": true
+    },
+    "runs_for_workflow": 1
+  }
+}

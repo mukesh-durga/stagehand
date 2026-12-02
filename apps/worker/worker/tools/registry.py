@@ -24,6 +24,25 @@ _TOOLS: dict[str, Tool] = {
         MockSendNotificationTool(),
     )
 }
+_BUILTIN = frozenset(_TOOLS)
+
+
+def register_tool(tool: Tool) -> None:
+    """Add a tool (connector operations, plugins). Names are never replaced."""
+    if tool.name in _TOOLS:
+        raise ValueError(f"tool {tool.name!r} is already registered")
+    _TOOLS[tool.name] = tool
+
+
+def unregister_tool(name: str) -> None:
+    """Remove a dynamically registered tool (tests). Built-ins stay."""
+    if name in _BUILTIN:
+        raise ValueError(f"{name!r} is a built-in tool")
+    _TOOLS.pop(name, None)
+
+
+def builtin_tool_names() -> list[str]:
+    return sorted(_BUILTIN)
 
 
 def get_tool(name: str) -> Tool:
@@ -37,5 +56,5 @@ def list_tools() -> list[str]:
     return list(_TOOLS)
 
 
-def describe_tools() -> list[dict]:
-    return [t.describe() for t in _TOOLS.values()]
+def describe_tools(*, builtin_only: bool = False) -> list[dict]:
+    return [t.describe() for name, t in _TOOLS.items() if not builtin_only or name in _BUILTIN]

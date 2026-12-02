@@ -407,6 +407,7 @@ _PUBLIC = {
     ("POST", "/auth/signup"), ("POST", "/auth/signin"),
     ("POST", "/auth/refresh"), ("POST", "/auth/logout"),  # cookie + CSRF token, checked in the handler
     ("GET", "/metrics"),  # scrape token or admin, checked in the handler
+    ("POST", "/hooks/{endpoint_id}"),  # HMAC signature, checked in the handler (tests/test_webhooks.py)
     ("GET", "/openapi.json"), ("GET", "/docs"), ("GET", "/docs/oauth2-redirect"), ("GET", "/redoc"),
 }
 _ADMIN = {("GET", "/ops/queue"), ("GET", "/ops/workers")}

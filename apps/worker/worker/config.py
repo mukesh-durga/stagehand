@@ -86,8 +86,13 @@ class Settings(BaseSettings):
             problems.append("VISIBILITY_TIMEOUT_MS must exceed HEARTBEAT_INTERVAL_SECONDS")
         if self.max_deliveries < 1:
             problems.append("MAX_DELIVERIES must be >= 1")
-        if self.model_provider not in ("auto", "mock", "ollama", "openai"):
-            problems.append("MODEL_PROVIDER must be auto|mock|ollama|openai")
+        # A plugin provider (STAGEHAND_PLUGINS) registers later; get_provider
+        # rejects it at start-up if no plugin installed it. Without plugins an
+        # unknown name fails here, immediately.
+        builtin = ("auto", "mock", "ollama", "openai")
+        if self.model_provider not in builtin and not (
+                self.stagehand_plugins and self.model_provider.replace("_", "").isalnum()):
+            problems.append("MODEL_PROVIDER must be auto|mock|ollama|openai, or a provider from STAGEHAND_PLUGINS")
         if self.model_provider == "openai" and not self.openai_api_key:
             problems.append("MODEL_PROVIDER=openai requires OPENAI_API_KEY")
         if problems:
@@ -132,6 +137,12 @@ class Settings(BaseSettings):
     # Without ClickHouse, persist traces to Postgres (trace_events_pg) so the API,
     # diff, evals and routing feedback still see them.
     trace_pg_fallback: bool = True
+    # Connectors (Phase 25): JSON file of configured connections, plugin
+    # modules to import, and the clock-skew margin added to an attempt's
+    # deadline before a lookup is trusted (docs/integrations.md).
+    integrations_file: str = ""
+    stagehand_plugins: str = ""
+    integration_clock_skew_ms: int = 1000
     # Lifetime of a run's live event list after it ends (see trace_sinks).
     live_events_ttl_seconds: int = 15 * 60
     worker_registry_ttl_seconds: int = 30

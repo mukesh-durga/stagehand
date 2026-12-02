@@ -56,7 +56,7 @@ registry. There are no shell, network or code-execution tools.
 |---|---|---|
 | transactional | Receipt row locked `FOR UPDATE`, effect performed, receipt marked `succeeded`, all in **one fenced transaction** | Exactly one effect per logical invocation within Postgres. A crash before commit leaves neither row; after commit the stored result is reused. Concurrent executors serialize on the row lock. A stale worker (lost lease) cannot commit |
 | key | The same key is re-sent; the target deduplicates | As strong as the target's deduplication contract |
-| lookup | Unknown outcome → ask the target (`reconcile`) before re-executing | As strong as the target's lookup |
+| lookup | Unknown outcome → after the previous attempt's deadline (+ clock skew), ask the target (`reconcile`); reuse what it found, else re-execute | As strong as the target's lookup, **and** its enforcement of `X-Request-Deadline` (A-TL-7, Phase 25: [integrations.md](integrations.md#deadlines-and-why-lookups-wait-a-tl-7)) |
 | none | Unknown outcome → **not retried**; receipt `unknown`, reconciliation `required`, run → `needs_reconciliation` | No duplicate *automatic* retry. A human decides; no exactly-once claim |
 
 An outcome is "unknown" when any of these happens:

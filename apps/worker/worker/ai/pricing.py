@@ -16,6 +16,7 @@ Prices are USD per 1K tokens: (input, output).
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from worker.ai.providers.base import Message
@@ -73,12 +74,24 @@ def _match(model: str, table: dict[str, tuple[float, float]]) -> tuple[float, fl
     return None
 
 
+_PLUGIN_PRICING: dict[str, Callable[[str], Price]] = {}
+
+
+def register_pricing(provider_kind: str, fn: Callable[[str], Price]) -> None:
+    """Pricing for a plugin provider (see ``model_router.register_provider``)."""
+    _PLUGIN_PRICING[provider_kind] = fn
+
+
 def price_for(provider_kind: str, model: str) -> Price:
     """Return the price used to reserve and reconcile a call.
 
     Unknown paid-provider models get the most expensive known price, so an
     unpriced model can never slip under a budget.
     """
+    if provider_kind in _PLUGIN_PRICING:
+        price = _PLUGIN_PRICING[provider_kind](model)
+        if isinstance(price, Price):
+            return price
     if provider_kind == "ollama":
         return ZERO_LOCAL
     if provider_kind == "mock":

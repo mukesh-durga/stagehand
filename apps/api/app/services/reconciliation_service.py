@@ -23,6 +23,7 @@ from jsonschema import Draft202012Validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.db.models.run import WorkflowRun
 from app.db.models.workflow import Workflow
 from app.db.models.tool_receipt import ToolReceipt
@@ -44,11 +45,26 @@ _CATALOG = Path(__file__).resolve().parents[1] / "data" / "tool_catalog.json"
 
 @lru_cache
 def _catalog() -> list[dict[str, Any]]:
-    return json.loads(_CATALOG.read_text())["tools"]
+    """Built-in tools, plus this deployment's connector tools when
+    TOOL_CATALOG_EXTRA names a catalog exported by the worker from the same
+    integrations file (``python -m worker.tools.export_catalog --integrations``)."""
+    tools = json.loads(_CATALOG.read_text())["tools"]
+    extra = get_settings().tool_catalog_extra
+    if extra:
+        names = {t["name"] for t in tools}
+        tools = tools + [t for t in json.loads(Path(extra).read_text())["tools"] if t["name"] not in names]
+    return tools
 
 
-def list_tools() -> list[ToolCatalogEntry]:
-    return [ToolCatalogEntry(**t) for t in _catalog()]
+def _usable_by(entry: dict[str, Any], owner_id: uuid.UUID | None) -> bool:
+    """Connector tools may be restricted to some accounts (``allowed_owners``)."""
+    allowed = entry.get("allowed_owners")
+    return allowed is None or (owner_id is not None and str(owner_id) in allowed)
+
+
+def list_tools(owner_id: uuid.UUID | None = None) -> list[ToolCatalogEntry]:
+    # allowed_owners itself is not part of the response (other accounts' ids).
+    return [ToolCatalogEntry(**t) for t in _catalog() if _usable_by(t, owner_id)]
 
 
 def _output_schema(tool_name: str) -> dict[str, Any] | None:
@@ -72,8 +88,8 @@ def _check_observed_result(tool_name: str, result: dict[str, Any] | None) -> Non
         )
 
 
-def known_tool_names() -> set[str]:
-    return {t["name"] for t in _catalog()}
+def known_tool_names(owner_id: uuid.UUID | None = None) -> set[str]:
+    return {t["name"] for t in _catalog() if _usable_by(t, owner_id)}
 
 
 def _to_response(r: ToolReceipt) -> ToolReceiptResponse:

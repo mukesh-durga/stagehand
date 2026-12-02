@@ -198,6 +198,17 @@ class Settings(BaseSettings):
     # Rate-limit scopes that refuse requests (503) when Redis is unavailable.
     rate_limit_fail_closed_scopes: str = "auth,refresh"
 
+    # Connector tools of this deployment (Phase 25): a catalog file exported by
+    # the worker from INTEGRATIONS_FILE, so workflows may reference them.
+    tool_catalog_extra: str = ""
+    # Inbound webhooks (Phase 25). Signing secrets are derived from this key and
+    # never stored. Empty: derived from JWT_SECRET_KEY outside production;
+    # in production webhooks are disabled until it is set (>= 32 chars).
+    webhook_signing_key: str = ""
+    webhook_tolerance_seconds: int = 300
+    webhook_max_body_bytes: int = 65_536
+    webhook_rate_limit_per_minute: int = 120
+
     _DEV_JWT_SECRET = "dev-insecure-jwt-secret-change-me"
 
     @model_validator(mode="after")

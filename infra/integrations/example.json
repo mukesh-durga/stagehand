@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "connections": [
+    {
+      "name": "acme_desk",
+      "connector": "helpdesk@1",
+      "description": "Acme's helpdesk (P1-P4 priorities)",
+      "base_url": "http://127.0.0.1:8090/acme/helpdesk",
+      "auth": {"type": "bearer", "token_env": "ACME_HELPDESK_TOKEN"},
+      "timeout_ms": 3000,
+      "max_retries": 2,
+      "options": {
+        "priority_map": {"low": "P4", "medium": "P3", "high": "P2", "critical": "P1"},
+        "queue": "ACME-SUP",
+        "default_tags": ["acme"]
+      }
+    },
+    {
+      "name": "acme_docs",
+      "connector": "docstore@1",
+      "base_url": "http://127.0.0.1:8090/acme/docstore",
+      "auth": {"type": "bearer", "token_env": "ACME_DOCSTORE_TOKEN"},
+      "options": {"collection": "acme-handbook"}
+    },
+    {
+      "name": "acme_kb",
+      "connector": "knowledge@1",
+      "base_url": "http://127.0.0.1:8090/acme/knowledge",
+      "auth": {"type": "bearer", "token_env": "ACME_KNOWLEDGE_TOKEN"},
+      "options": {"collection": "acme-handbook", "max_top_k": 3}
+    },
+    {
+      "name": "globex_desk",
+      "connector": "helpdesk@1",
+      "description": "Globex's helpdesk (low/normal/high/urgent)",
+      "base_url": "http://127.0.0.1:8090/globex/helpdesk",
+      "auth": {"type": "bearer", "token_env": "GLOBEX_HELPDESK_TOKEN"},
+      "options": {"queue": "OPS", "default_tags": ["globex"]}
+    },
+    {
+      "name": "globex_docs",
+      "connector": "docstore@1",
+      "base_url": "http://127.0.0.1:8090/globex/docstore",
+      "auth": {"type": "bearer", "token_env": "GLOBEX_DOCSTORE_TOKEN"},
+      "options": {"collection": "globex-runbooks"}
+    },
+    {
+      "name": "globex_kb",
+      "connector": "knowledge@1",
+      "base_url": "http://127.0.0.1:8090/globex/knowledge",
+      "auth": {"type": "bearer", "token_env": "GLOBEX_KNOWLEDGE_TOKEN"},
+      "options": {"collection": "globex-runbooks"}
+    }
+  ]
+}
