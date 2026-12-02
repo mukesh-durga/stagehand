@@ -10,6 +10,7 @@ import type { ModelPolicy, WorkflowNodeConfig } from "@/types";
 import type { BuilderNode } from "./graph";
 import { NODE_META } from "./nodeMeta";
 import { AgentToolsEditor } from "./AgentToolsEditor";
+import { RoutingPolicyEditor } from "./RoutingPolicyEditor";
 import { RouterEditor } from "./RouterEditor";
 
 interface NodeConfigPanelProps {
@@ -100,6 +101,9 @@ export function NodeConfigPanel({ node, onChange, onDelete }: NodeConfigPanelPro
               <option value="adaptive">adaptive</option>
             </Select>
           </Field>
+          {(config.modelPolicy ?? "adaptive") === "adaptive" && (
+            <RoutingPolicyEditor config={config} onChange={onChange} />
+          )}
           <AgentToolsEditor config={config} onChange={onChange} />
           <Field label="Max retries">
             <Input

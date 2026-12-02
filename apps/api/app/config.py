@@ -146,6 +146,7 @@ class Settings(BaseSettings):
     # Routing reward normalization (see docs/evals.md).
     reward_latency_ref_ms: float = 8000.0
     reward_token_ref: float = 1000.0
+    reward_cost_ref_usd: float = 0.01
 
     # Admission control (back-pressure): queued + running runs allowed at once,
     # globally and per workflow (fairness). Excess requests get HTTP 429.

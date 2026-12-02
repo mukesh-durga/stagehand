@@ -28,3 +28,26 @@ describe("agentSummary", () => {
     expect(agentSummary(ev("model_completed", {}))).toBeNull();
   });
 });
+
+describe("routing decisions", () => {
+  const ev = (meta: Record<string, unknown>) =>
+    ({ event_type: "routing_decision", metadata_json: meta }) as unknown as TraceEvent;
+
+  it("names the policy, the pick and why", () => {
+    expect(
+      agentSummary(ev({ policy: "ucb1", selected_model: "qwen2.5:3b", reason: "UCB (explore): highest exploration-adjusted reward" })),
+    ).toBe("routing: ucb1 → qwen2.5:3b (explore)");
+    expect(agentSummary(ev({ policy: "rule", selected_model: "m", reason: "rule: #1 matched" }))).toBe(
+      "routing: rule → m (rule)",
+    );
+    expect(
+      agentSummary(
+        ev({ policy: "ucb1", selected_model: "b", reason: "UCB (exploit): x (skipped unavailable: a)" }),
+      ),
+    ).toBe("routing: ucb1 → b (exploit, skipped an unavailable model)");
+    expect(agentSummary(ev({ policy: "ucb1", selected_model: "a", reason: "recovered: reusing the recorded decision" }))).toBe(
+      "routing: ucb1 → a (recovered)",
+    );
+  });
+});
+

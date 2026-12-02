@@ -67,6 +67,20 @@ class ExecutionContext:
             return self.store.use(fn)
         return fn(self.db)
 
+    def db_write(self, fn: Callable[[Any], Any]) -> Any:
+        """Run a small write ``fn(session)`` and commit it.
+
+        Under a lease the write is fenced (it commits only while this worker
+        owns the run). Without a store it uses ``db`` directly; with neither
+        it is a no-op that returns None."""
+        if self.store is not None and self.lease is not None:
+            return self.store.run_fenced(self.lease, fn)
+        if self.store is not None:
+            return self.store.use(lambda db: _commit_after(db, fn))
+        if self.db is not None:
+            return _commit_after(self.db, fn)
+        return None
+
     def node_progress(self, node_id: str, key: str) -> Any:
         """Progress saved by an earlier attempt of this step (recovery), or None."""
         cp = (self.checkpoints or {}).get(node_id)
@@ -93,3 +107,13 @@ class ExecutionContext:
             u["output_tokens"] += output_tokens
             u["cost_usd"] += cost_usd
             u["calls"] += 1
+
+
+def _commit_after(db: Any, fn: Callable[[Any], Any]) -> Any:
+    try:
+        result = fn(db)
+        db.commit()
+        return result
+    except Exception:
+        db.rollback()
+        raise

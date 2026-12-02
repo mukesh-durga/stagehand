@@ -72,8 +72,11 @@ export function RoutingPage() {
                 <tr className="border-b border-border">
                   <th className="py-1 pr-3">route key</th>
                   <th className="py-1 pr-3">node</th>
+                  <th className="py-1 pr-3">policy</th>
                   <th className="py-1 pr-3">model</th>
-                  <th className="py-1 pr-3">pulls</th>
+                  <th className="py-1 pr-3">observed</th>
+                  <th className="py-1 pr-3">pending</th>
+                  <th className="py-1 pr-3">failed / unavail.</th>
                   <th className="py-1 pr-3">avg reward</th>
                   <th className="py-1 pr-3">avg latency</th>
                   <th className="py-1 pr-3">avg cost</th>
@@ -85,8 +88,13 @@ export function RoutingPage() {
                   <tr key={s.id} className="border-b border-border/50">
                     <td className="py-1 pr-3 text-muted-foreground">{s.route_key}</td>
                     <td className="py-1 pr-3">{s.node_id ?? "—"}</td>
+                    <td className="py-1 pr-3">{s.policy ?? "ucb1"}</td>
                     <td className="py-1 pr-3 text-violet-400">{s.model_name}</td>
                     <td className="py-1 pr-3">{s.pulls}</td>
+                    <td className="py-1 pr-3">{s.pending ?? 0}</td>
+                    <td className="py-1 pr-3">
+                      {s.failures ?? 0} / {s.unavailable ?? 0}
+                    </td>
                     <td className="py-1 pr-3">{s.average_reward.toFixed(3)}</td>
                     <td className="py-1 pr-3">{Math.round(s.average_latency_ms)} ms</td>
                     <td className="py-1 pr-3">${s.average_cost_usd.toFixed(6)}</td>

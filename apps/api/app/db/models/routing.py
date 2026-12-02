@@ -1,4 +1,8 @@
-"""ModelRoutingStats ORM model (UCB bandit statistics per route + model)."""
+"""Routing ORM models.
+
+RoutingDecision (Phase 18) is the source of routing statistics.
+ModelRoutingStats is the pre-Phase-18 aggregate table: no longer written.
+"""
 
 import uuid
 from datetime import datetime
@@ -10,8 +14,9 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     func,
+    text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.postgres import Base
@@ -55,3 +60,40 @@ class ModelRoutingStats(Base):
         onupdate=func.now(),
         nullable=False,
     )
+
+
+class RoutingDecision(Base):
+    """One adaptive routing decision and, once known, its observed outcome.
+
+    Written by the worker (decision + outcome); the API adds quality and
+    reward when the run is evaluated. Migration 0017. Statistics for routing
+    are computed from these rows per (route_key, policy)."""
+
+    __tablename__ = "routing_decisions"
+    __table_args__ = (UniqueConstraint("run_id", "node_id", name="uq_routing_decision_run_node"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    run_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    node_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    workflow_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    workflow_version_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    route_key: Mapped[str] = mapped_column(String(512), nullable=False)
+    policy: Mapped[str] = mapped_column(String(32), nullable=False)
+    policy_params: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    candidates: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    selected_model: Mapped[str] = mapped_column(String(255), nullable=False)
+    reason: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    scores: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    outcome: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    answered_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    latency_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    input_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cost_usd: Mapped[float | None] = mapped_column(Float, nullable=True)
+    quality: Mapped[float | None] = mapped_column(Float, nullable=True)
+    reward: Mapped[float | None] = mapped_column(Float, nullable=True)
+    decided_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("clock_timestamp()"), nullable=False
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    observed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

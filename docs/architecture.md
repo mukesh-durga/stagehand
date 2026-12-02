@@ -162,15 +162,18 @@ flowchart TD
 
 ## 6. Adaptive model routing feedback loop
 
+Details: [routing.md](routing.md).
+
 ```mermaid
 flowchart LR
-  N[adaptive agent step] --> U["UCB1 over [cheap, strong]<br/>per route key workflow:version:node"]
-  U -- routing_decision trace --> CALL[model call]
-  CALL --> RUN[run completes]
-  RUN --> EVAL["POST /runs/{id}/eval<br/>reference-based quality first"]
-  EVAL --> RW["reward = 0.7·quality + 0.2·(1−latency/8s) + 0.1·(1−tokens/1000)"]
-  RW --> STATS[(model_routing_stats)]
-  STATS --> U
+  N[adaptive agent step] --> P["policy per step: ucb1 / sliding-window / discounted / rule / fixed<br/>stats per (route key, policy)"]
+  P -- "decision row (pending)<br/>+ routing_decision trace" --> CALL[model call]
+  CALL -- "failed: reward 0 now<br/>unavailable: cooldown, no reward" --> LOG[(routing_decisions)]
+  CALL -- completed: step latency, tokens --> LOG
+  LOG --> EVAL["POST /runs/{id}/eval<br/>reference-based quality first"]
+  EVAL --> RW["reward = 0.7·quality + 0.2·(1−step latency/8s) + 0.1·(1−step tokens/1000)<br/>once per decision (WHERE reward IS NULL)"]
+  RW --> LOG
+  LOG --> P
   EVAL -. no quality eval .-> NOUP[no update: missing ≠ neutral]
 ```
 
@@ -200,7 +203,7 @@ flowchart LR
 | **Receipts with classes (transactional / key / lookup / none)** | Exactly-once where the target allows it; honest human reconciliation where it doesn't | Non-idempotent tools can pause runs |
 | **Thread pool per run + global semaphores** | Model and tool calls are I/O-bound; easy cancellation and bounded resources | Python threads can't be killed; abandoned calls finish in the background |
 | **Declarative router conditions (JSON DSL)** | No `eval`, validated at save and run time, shared test vectors | Less expressive than code |
-| **UCB1 per route key, reward from reference evals** | Simple, deterministic exploration, explains itself in traces | Slow to react after long stable periods (measured; discounted UCB documented) |
+| **UCB1 (c = 0.5) per route key by default; policies pluggable; reward per step from reference evals** | Simple, deterministic exploration, explains itself in traces; c = 0.5 beat 1.0 in simulation and replay | UCB1 is slow to react after long stable periods. Sliding-window UCB is available for shifting workloads (measured trade-off in routing.md) |
 | **Local inference via Ollama** | Free, reproducible evaluation on a laptop | Small models; one generation at a time on one GPU |
 | **ClickHouse for history, Postgres fallback** | Analytics-friendly storage; the free tier still works | The Postgres fallback costs about 21% throughput (measured) |
 | **Ownership on workflows; 404 for foreign ids** | One authorization chain covers every child resource | Legacy rows need a manual claim |
@@ -218,7 +221,7 @@ flowchart LR
 | In-flight call cancellation | yes | 9 tests incl. 3 mutation-checked; real Ollama stop measured (9 reps, [cancellation.md](cancellation.md)) | only Ollama and mock providers register aborters; side effects are not interrupted, by design |
 | Security / multi-tenancy | yes | 29 security tests (IDOR probes, tokens, limits) | **not independently audited** |
 | Observability (metrics, batched traces, ops page) | yes | tests + container end-to-end | no alerting rules shipped |
-| Adaptive routing on real models | yes | offline replay over real Ollama outputs (202 tasks, 30 seeds); online loop with real processes (30 runs) | small dataset; replay is full-information |
+| Adaptive routing on real models | yes | Phase 18: production policies in simulation (50 seeds), offline replay (30 orderings) and an online experiment with real inference ([routing.md](routing.md)) | small task set; one machine; few online seeds |
 | Infra scaling numbers | measured | `infra_bench.py`, 3 repetitions, one laptop | mock latency; **not** production capacity |
 | Original "−50% cost" routing benchmark | **simulated** | `routing_benchmark.py` | modeled outcomes; kept for history only |
 | CI on GitHub | written | executed locally via `scripts/ci_local.sh` | **not yet run on GitHub** |

@@ -1,4 +1,7 @@
-"""UCB bandit model selection for adaptive agent nodes.
+"""LEGACY (pre-Phase 18) UCB1 selection over model_routing_stats.
+
+Production routing is ``worker.ai.routing`` (Phase 18). This module is kept
+only for the historical simulation ``benchmarks/routing_benchmark.py``.
 
 Reads per-(route_key, model) statistics from Postgres and selects a candidate
 using the UCB1 formula. Untried candidates are selected first (cheap before

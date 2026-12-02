@@ -45,7 +45,7 @@ Disk free at start: 108 GiB.
 | 15 | Distributed correctness & advanced fault injection | done (API 236, worker 258) | see git log |
 | 16 | Dynamic agent execution & tool calling | done (API 243, worker 268, web 10) | see git log |
 | 17 | Cancellation-aware provider execution | done (API 243, worker 278, web 10) | see git log |
-| 18 | Live adaptive routing & nonstationary learning | pending | |
+| 18 | Live adaptive routing & nonstationary learning | done (API 254, worker 306 + P19 drafts, web 11) | see git log |
 | 19 | Evaluation framework expansion | pending | |
 | 20 | Auth, sessions, tenant isolation | pending | |
 | 21 | Durability overhead & DB performance | pending | |
@@ -112,6 +112,19 @@ Disk free at start: 108 GiB.
   (restarted 2026-12-02 once load was ~4); this session's Ollama models were
   unloaded while another project's eval shared the server. Invariants I24-I25.
 
+- E6. Phase 18: routing state = append-only `routing_decisions` log (unique
+  run,node), not counters; stats per (route_key, policy) computed from it
+  (all / sliding window / discounted views via one shared `aggregate`). Reward
+  per step with fixed refs (worker + API copies pinned by
+  infra/reward_vectors.json). Failure = reward 0 at once (credited to the routed
+  model even if a fallback answered); unavailable/aborted = no reward;
+  unavailable models skipped for a cooldown (global per model). Pending
+  decisions count in the exploration bonus (delayed feedback, cold bursts).
+  Default exploration 1.0 -> 0.5 (simulation, all scenarios; confirmed on the
+  replay tuning split). UCB1 stays the default; sliding window documented for
+  shifting workloads. No algorithms beyond the five required. Evidence kept in
+  three labelled kinds: simulated / offline replay / online (real Ollama).
+
 ## Phase backlog from the audit
 
 - P15: A-DX-1..8, S-DX-1..3, A-TL-6, A-TR-2/3/5.
@@ -125,12 +138,22 @@ Disk free at start: 108 GiB.
 
 ## Next task
 
-Phase 18 (live adaptive routing & nonstationary learning). Start by reading
-audit findings A-EV-1, -3, -5, -6, -7 (docs/audit/IMPLEMENTATION_AUDIT.md),
-docs/router.md and the router code; reproduce reported findings with failing
-tests before fixing.
+Phase 19 (evaluation framework expansion). Apply
+`scratchpad/p19_splits_patch.py` equivalent: dataset.py explore -> tuning/dev
+(heldout unchanged) and routing_experiment.py via splits.tasks_for (rerun replay
+to confirm identical numbers). Expand sparse suite categories, run suite
+(qwen2.5 0.5b/3b, llama3.2:3b; structured + native) and judge investigation
+(llama3.2:3b, qwen2.5:3b), write docs/eval-suite.md, update evals.md /
+audit A-EV-3/-4/-5(scorer gap). Online routing result: no learner beat
+always-strong/rule at 80 steps; sliding window best learner (docs/routing.md).
 
-Machine notes: the Colima VM (2 CPU / 3 GiB) is shared with Veylattice and
-onboard; another project's eval may be using the shared `ollama serve`
-(:11434, background task of this session). Check `uptime` and Redis PING
-before integration tests/benchmarks; record contention in any latency figure.
+Phase 19 drafted early (NOT part of the Phase 18 commit; stage selectively):
+new evals/suite.py (52 agent-quality tasks, real engine, deterministic
+references, recovery via in-memory progress + injected crash), evals/splits.py
+(tuning/dev/heldout/adversarial + tasks_for guard), tests/test_eval_suite.py,
+evals/scorers.py strict schema_valid (finding: worker venv has no jsonschema,
+so the JSON scorer only checked keys), apps/api/benchmarks/judge_investigation.py
+(constructed degradations with known order). Still to do after the Phase 18
+commit: dataset.py split explore -> tuning/dev (heldout unchanged) and
+routing_experiment.py to use splits.tasks_for; rescore logged json tasks with
+the strict validator; run suite + judge investigation; docs/eval-suite.md.

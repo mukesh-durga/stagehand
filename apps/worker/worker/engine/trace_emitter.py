@@ -340,6 +340,8 @@ class TraceEmitter:
         ucb_scores: dict[str, float] | None = None,
         reason: str = "",
         exploration_weight: float = 1.0,
+        policy_params: dict[str, Any] | None = None,
+        arms: dict[str, Any] | None = None,
     ) -> TraceEvent:
         return self.emit(
             "routing_decision",
@@ -354,6 +356,8 @@ class TraceEmitter:
                 "ucb_scores": ucb_scores or {},
                 "reason": reason,
                 "exploration_weight": exploration_weight,
+                "policy_params": policy_params or {},
+                "arms": arms or {},
             },
         )
 

@@ -36,6 +36,21 @@ export function agentSummary(e: TraceEvent): string | null {
     case "tool_called":
     case "tool_completed":
       return m.agent_call ? `call #${m.call_index ?? 0}` : null;
+    case "routing_decision": {
+      // Phase 18: policy, pick, and why (explore / exploit / untried / unavailable / recovered)
+      const reason = String(m.reason ?? "");
+      const why = /recovered/.test(reason)
+        ? "recovered"
+        : /untried/.test(reason)
+          ? "untried"
+          : /\(explore\)/.test(reason)
+            ? "explore"
+            : /\(exploit\)/.test(reason)
+              ? "exploit"
+              : reason.split(":")[0] || "";
+      const skipped = /unavailable/.test(reason) ? ", skipped an unavailable model" : "";
+      return `routing: ${m.policy ?? "?"} → ${m.selected_model ?? "?"}${why ? ` (${why}${skipped})` : ""}`;
+    }
     default:
       return null;
   }

@@ -1,7 +1,7 @@
 """ORM models. Importing here registers them on Base.metadata."""
 
 from app.db.models.eval import EvalResult
-from app.db.models.routing import ModelRoutingStats
+from app.db.models.routing import ModelRoutingStats, RoutingDecision
 from app.db.models.run import NodeExecution, WorkflowRun
 from app.db.models.template import Template
 from app.db.models.tool_receipt import ToolReceipt
@@ -17,6 +17,7 @@ __all__ = [
     "NodeExecution",
     "EvalResult",
     "ModelRoutingStats",
+    "RoutingDecision",
     "Template",
     "ToolReceipt",
     "TraceEventPg",

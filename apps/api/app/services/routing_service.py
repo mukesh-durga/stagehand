@@ -1,14 +1,28 @@
-"""Routing stats: reward computation, stats updates from evals, and queries."""
+"""Routing feedback and statistics (Phase 18).
+
+The worker records each adaptive routing decision in ``routing_decisions``,
+together with its step's latency, tokens, cost and outcome. When a run is
+evaluated, this module attaches the run's quality to its completed decisions
+and computes their reward. Routing statistics are aggregates of those rows.
+
+Before Phase 18, the whole-run reward was added to a per-model counter row. The
+audit found three problems with that:
+- the selected model was credited even when the fallback answered (A-EV-6);
+- whole-run latency and cost relative to the run's budget were used (A-EV-5);
+- the read-then-write counter update could double-count or lose updates (A-EV-7).
+"""
+
+from __future__ import annotations
 
 import uuid
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import String, case, delete, func, select, text
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db.models.eval import EvalResult
-from app.db.models.routing import ModelRoutingStats
+from app.db.models.routing import ModelRoutingStats, RoutingDecision
 from app.db.models.run import WorkflowRun
 from app.schemas.routing import RoutingStatResponse
 
@@ -28,137 +42,64 @@ def _clamp(value: float) -> float:
     return max(0.0, min(1.0, value))
 
 
-def compute_reward(eval_rows: list[EvalResult], run: WorkflowRun) -> tuple[float, float] | None:
-    """Return (reward, quality), or None when no quality was measured.
+def compute_quality(eval_rows: list[EvalResult]) -> float | None:
+    """Mean of the quality-bearing evaluators, or None if none ran.
 
-    All terms are normalized to [0, 1] before weighting:
-      quality  = mean of quality-bearing evaluators (reference-based preferred;
-                 the LLM judge is used only when no reference-based score exists)
-      latency  = 1 - min(1, latency_ms / REWARD_LATENCY_REF_MS)
-      resource = 1 - min(1, cost / run budget)   when the run had a price,
-                 1 - min(1, tokens / REWARD_TOKEN_REF) for $0 (local) runs.
-    reward = 0.7 * quality + 0.2 * latency + 0.1 * resource
-    """
-    settings = get_settings()
+    Reference-based scores are preferred; the LLM judge is used only when no
+    reference-based score exists (its agreement with references is weak, see
+    docs/evals.md)."""
     quality_rows = [r for r in eval_rows if r.eval_type in QUALITY_TYPES]
     reference = [r for r in quality_rows if r.eval_type != "llm_as_judge"]
     chosen = reference or quality_rows
     if not chosen:
         return None
-    quality = _clamp(
+    return _clamp(
         sum((r.quality_score if r.quality_score is not None else r.success_score) for r in chosen)
         / len(chosen)
     )
 
-    latency_ms = float(run.total_latency_ms or 0)
-    latency = 1 - min(1.0, latency_ms / settings.reward_latency_ref_ms)
 
-    cost = float(run.estimated_cost_usd or 0.0)
-    budget = float((run.run_config_json or {}).get("max_cost_usd") or 0.0)
-    if cost > 0 and budget > 0:
-        resource = 1 - min(1.0, cost / budget)
+def step_reward(quality: float, latency_ms: float, tokens: float, cost_usd: float = 0.0) -> float:
+    """Reward of one routed step. Same definition as worker.ai.routing.reward
+    (both are checked against infra/reward_vectors.json)."""
+    s = get_settings()
+    latency = 1 - min(1.0, max(0.0, latency_ms) / s.reward_latency_ref_ms)
+    if cost_usd and cost_usd > 0:
+        resource = 1 - min(1.0, cost_usd / s.reward_cost_ref_usd)
     else:
-        tokens = float((run.total_input_tokens or 0) + (run.total_output_tokens or 0))
-        resource = 1 - min(1.0, tokens / settings.reward_token_ref)
-
-    reward = _clamp(W_QUALITY * quality + W_LATENCY * latency + W_RESOURCE * resource)
-    return round(reward, 6), round(quality, 6)
+        resource = 1 - min(1.0, max(0.0, tokens) / s.reward_token_ref)
+    reward = W_QUALITY * _clamp(quality) + W_LATENCY * latency + W_RESOURCE * resource
+    return round(_clamp(reward), 6)
 
 
-def _upsert(
-    db: Session,
-    *,
-    run: WorkflowRun,
-    route_key: str,
-    model_name: str,
-    node_id: str,
-    reward: float,
-    quality: float,
-) -> None:
-    row = db.scalar(
-        select(ModelRoutingStats).where(
-            ModelRoutingStats.route_key == route_key,
-            ModelRoutingStats.model_name == model_name,
-        )
-    )
-    if row is None:
-        row = ModelRoutingStats(
-            workflow_id=run.workflow_id,
-            workflow_version_id=run.workflow_version_id,
-            node_id=node_id or None,
-            model_name=model_name,
-            route_key=route_key,
-            pulls=0,
-            total_reward=0.0,
-            average_reward=0.0,
-            total_latency_ms=0,
-            average_latency_ms=0.0,
-            total_cost_usd=0.0,
-            average_cost_usd=0.0,
-            total_quality_score=0.0,
-            average_quality_score=0.0,
-        )
-        db.add(row)
+def update_routing_from_eval(db: Session, run: WorkflowRun, eval_rows: list[EvalResult]) -> int:
+    """Give the run's completed, still-unrewarded decisions their quality and reward.
 
-    latency_ms = int(run.total_latency_ms or 0)
-    cost = float(run.estimated_cost_usd or 0.0)
-
-    row.pulls += 1
-    row.total_reward += reward
-    row.average_reward = row.total_reward / row.pulls
-    row.total_latency_ms += latency_ms
-    row.average_latency_ms = row.total_latency_ms / row.pulls
-    row.total_cost_usd += cost
-    row.average_cost_usd = row.total_cost_usd / row.pulls
-    row.total_quality_score += quality
-    row.average_quality_score = row.total_quality_score / row.pulls
-
-
-def update_routing_stats_from_run(
-    db: Session,
-    run: WorkflowRun,
-    eval_rows: list[EvalResult],
-    events: list[dict[str, Any]],
-) -> int:
-    """Update routing stats for each routing_decision in the run's trace.
-
-    Returns the number of routing decisions counted. Caller ensures this runs
-    only once per run (on the first eval) to avoid double-counting.
-    """
-    decisions = [e for e in events if e.get("event_type") == "routing_decision"]
-    if not decisions:
-        return 0
-
-    scored = compute_reward(eval_rows, run)
-    if scored is None:
-        return 0  # no quality signal: don't update the router
-    reward, quality = scored
+    Idempotent: a decision that already has a reward is never updated again,
+    so repeated or concurrent evals count each decision once. Failed steps
+    already carry reward 0, and steps whose model was unavailable or that
+    were aborted get none. Returns the number of decisions rewarded."""
+    quality = compute_quality(eval_rows)
+    if quality is None:
+        return 0  # latency/cost alone are not a quality signal
+    rows = db.execute(
+        select(RoutingDecision.id, RoutingDecision.latency_ms, RoutingDecision.input_tokens,
+               RoutingDecision.output_tokens, RoutingDecision.cost_usd)
+        .where(RoutingDecision.run_id == run.id, RoutingDecision.outcome == "completed",
+               RoutingDecision.reward.is_(None))
+    ).all()
     counted = 0
-    for d in decisions:
-        meta = d.get("metadata_json") or {}
-        route_key = meta.get("route_key") or ""
-        selected = meta.get("selected_model") or d.get("model_name") or ""
-        node_id = d.get("node_id") or meta.get("node_id") or ""
-        if not route_key or not selected:
-            continue
-        _upsert(
-            db,
-            run=run,
-            route_key=route_key,
-            model_name=selected,
-            node_id=node_id,
-            reward=reward,
-            quality=quality,
-        )
-        counted += 1
+    for rid, lat, it, ot, cost in rows:
+        reward = step_reward(quality, lat or 0, (it or 0) + (ot or 0), cost or 0.0)
+        counted += db.execute(
+            text("UPDATE routing_decisions SET quality = :q, reward = :r, observed_at = clock_timestamp() "
+                 "WHERE id = :id AND reward IS NULL"),
+            {"q": round(quality, 6), "r": reward, "id": rid},
+        ).rowcount
     return counted
 
 
 # --- queries ---
-
-
-def _to_response(row: ModelRoutingStats) -> RoutingStatResponse:
-    return RoutingStatResponse.model_validate(row, from_attributes=True)
 
 
 def list_stats(
@@ -170,21 +111,64 @@ def list_stats(
     route_key: str | None = None,
     workflow_ids: Any = None,
 ) -> list[RoutingStatResponse]:
-    stmt = select(ModelRoutingStats)
+    """Per (route, policy, model) aggregates of the decision log.
+
+    ``pulls`` counts observations (decisions with a reward); averages are over
+    those observations. ``pending`` and ``unavailable`` count the other
+    decisions."""
+    d = RoutingDecision
+    observed = d.reward.isnot(None)
+
+    def avg_obs(col):  # average over observed decisions only
+        return func.avg(case((observed, col)))
+
+    stmt = select(
+        d.route_key, d.policy, d.selected_model,
+        func.min(d.workflow_id.cast(String)).label("workflow_id"),
+        func.min(d.workflow_version_id.cast(String)).label("workflow_version_id"),
+        func.min(d.node_id).label("node_id"),
+        func.count(case((observed, 1))).label("pulls"),
+        func.coalesce(func.sum(d.reward), 0.0).label("total_reward"),
+        func.coalesce(func.avg(d.reward), 0.0).label("average_reward"),
+        func.coalesce(func.sum(case((observed, d.latency_ms))), 0).label("total_latency_ms"),
+        func.coalesce(avg_obs(d.latency_ms), 0.0).label("average_latency_ms"),
+        func.coalesce(func.sum(case((observed, d.cost_usd))), 0.0).label("total_cost_usd"),
+        func.coalesce(avg_obs(d.cost_usd), 0.0).label("average_cost_usd"),
+        func.coalesce(func.sum(d.quality), 0.0).label("total_quality_score"),
+        func.coalesce(func.avg(d.quality), 0.0).label("average_quality_score"),
+        func.count(case((d.reward.is_(None) & d.outcome.in_(("pending", "completed")), 1))).label("pending"),
+        func.count(case((d.outcome == "failed", 1))).label("failures"),
+        func.count(case((d.outcome == "unavailable", 1))).label("unavailable"),
+        func.min(d.decided_at).label("created_at"),
+        func.max(func.coalesce(d.observed_at, d.decided_at)).label("updated_at"),
+    ).group_by(d.route_key, d.policy, d.selected_model)
     if workflow_ids is not None:  # owner scope (a subquery of owned workflow ids)
-        stmt = stmt.where(ModelRoutingStats.workflow_id.in_(workflow_ids))
+        stmt = stmt.where(d.workflow_id.in_(workflow_ids))
     if workflow_id is not None:
-        stmt = stmt.where(ModelRoutingStats.workflow_id == workflow_id)
+        stmt = stmt.where(d.workflow_id == workflow_id)
     if workflow_version_id is not None:
-        stmt = stmt.where(ModelRoutingStats.workflow_version_id == workflow_version_id)
+        stmt = stmt.where(d.workflow_version_id == workflow_version_id)
     if node_id is not None:
-        stmt = stmt.where(ModelRoutingStats.node_id == node_id)
+        stmt = stmt.where(d.node_id == node_id)
     if route_key is not None:
-        stmt = stmt.where(ModelRoutingStats.route_key == route_key)
-    stmt = stmt.order_by(
-        ModelRoutingStats.route_key, ModelRoutingStats.average_reward.desc()
-    )
-    return [_to_response(r) for r in db.scalars(stmt)]
+        stmt = stmt.where(d.route_key == route_key)
+    stmt = stmt.order_by(d.route_key, d.policy, text("average_reward DESC"))
+    out = []
+    for r in db.execute(stmt).mappings():
+        out.append(RoutingStatResponse(
+            id=uuid.uuid5(uuid.NAMESPACE_URL, f"{r['route_key']}|{r['policy']}|{r['selected_model']}"),
+            workflow_id=r["workflow_id"], workflow_version_id=r["workflow_version_id"],
+            node_id=r["node_id"], model_name=r["selected_model"], route_key=r["route_key"],
+            policy=r["policy"], pulls=r["pulls"], total_reward=float(r["total_reward"]),
+            average_reward=float(r["average_reward"]), total_latency_ms=int(r["total_latency_ms"]),
+            average_latency_ms=float(r["average_latency_ms"]), total_cost_usd=float(r["total_cost_usd"]),
+            average_cost_usd=float(r["average_cost_usd"]),
+            total_quality_score=float(r["total_quality_score"]),
+            average_quality_score=float(r["average_quality_score"]), pending=r["pending"],
+            failures=r["failures"], unavailable=r["unavailable"],
+            created_at=r["created_at"], updated_at=r["updated_at"],
+        ))
+    return out
 
 
 def get_stats_for_route(
@@ -194,9 +178,13 @@ def get_stats_for_route(
 
 
 def reset_stats(db: Session, workflow_ids: Any = None) -> int:
-    stmt = delete(ModelRoutingStats)
-    if workflow_ids is not None:
-        stmt = stmt.where(ModelRoutingStats.workflow_id.in_(workflow_ids))
-    result = db.execute(stmt)
+    """Delete the routing history (decision log and legacy aggregates)."""
+    deleted = 0
+    for model in (RoutingDecision, ModelRoutingStats):
+        stmt = delete(model)
+        if workflow_ids is not None:
+            stmt = stmt.where(model.workflow_id.in_(workflow_ids))
+        deleted += db.execute(stmt).rowcount or 0
     db.commit()
-    return result.rowcount or 0
+    return deleted
+

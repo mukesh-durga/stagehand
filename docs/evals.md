@@ -36,61 +36,37 @@ For these reasons Stagehand:
 - records both samples and their spread;
 - keeps the rubric in `apps/api/app/services/judge.py`.
 
-## Routing reward (`apps/api/app/services/routing_service.py`)
+## Routing reward and policies
 
-All terms are normalized to [0, 1] before weighting:
+**Phase 18 rewrote this part. See [routing.md](routing.md).** In short:
 
-```
-quality  = mean of reference-based quality evaluators (judge only if none ran)
-latency  = 1 - min(1, run_latency_ms / REWARD_LATENCY_REF_MS)        # 8000 ms
-resource = 1 - min(1, cost / run budget)           if the run had a price
-           1 - min(1, total_tokens / REWARD_TOKEN_REF)  for $0 local runs   # 1000
-reward   = 0.7 * quality + 0.2 * latency + 0.1 * resource
-```
+- The reward is computed **per routed step**, from that step's latency and
+  tokens (or cost), with fixed normalization constants. It is no longer based
+  on whole-run latency or cost relative to the run's budget (audit A-EV-5).
+  Worker and API implementations share `infra/reward_vectors.json`.
+- Feedback goes to the model that was routed. A failed call is reward 0 at
+  once, even if a fallback answered (A-EV-6). An unavailable model gets no
+  reward, and the router skips it for a cooldown.
+- Rewards live in the idempotent `routing_decisions` log, so repeated or
+  concurrent evals cannot double-count (A-EV-7).
+- Policies: `ucb1` (default, exploration 0.5; was 1.0), `sliding_window_ucb`,
+  `discounted_ucb`, `rule`, `always_cheap`, `always_strong`. Each keeps its
+  own statistics.
 
-**Fixes to the original reward:**
+**Still true from before:**
 
-- **Mixed units.** When no quality evaluator ran, the old code averaged latency
-  and cost scores into "quality".
-- **Neutral default.** With no evals at all, quality defaulted to 0.5.
-- **Saturating cost.** `cost_score = min(1, $0.05 / cost)` saturated at 1.0
-  for any run under $0.05, so the cost term carried no signal for cheap runs.
-  For local models the cost is always $0, so that term is replaced by a token
-  (compute) term.
+- Quality is the mean of reference-based evaluators; the judge is used only
+  if none ran.
+- Latency or cost evals alone never update the router.
+- Missing feedback is never treated as a neutral reward.
 
-**Feedback semantics:**
+**Measured property of UCB1 vs discounting**, from `tests/test_evals.py`.
+These tests now drive the production policy classes, at c = 1:
 
-- The router is updated **once per run**, when the run first receives a
-  *quality* evaluation.
-- Runs that are never evaluated, or only have latency/cost evals, **never
-  update the router**. Missing feedback is not treated as a neutral reward.
-- Feedback may arrive late; delayed evaluations still update the router when
-  they arrive.
-
-## Routing policies
-
-- **Production (worker):** `worker/ai/ucb_router.py`. UCB1 over
-  `[cheap, strong]` per route key (`workflow:version:node`). Untried arms are
-  tried first (cheap before strong), then
-  `avg_reward + c·sqrt(ln(N+1)/n)` with c = 1.0. Every decision emits a
-  `routing_decision` trace event with the scores and the reason.
-- **Experiment policies** (`apps/worker/evals/routing_experiment.py`):
-  - always-cheap and always-strong;
-  - rule-based (category table fixed **before** results were seen);
-  - UCB1, using the production scoring function `compute_ucb_score`;
-  - discounted UCB, γ = 0.99 (non-stationary variant);
-  - a hindsight oracle, used only as the regret reference.
-
-**Measured property of the two UCB variants**, from `tests/test_evals.py` on
-synthetic outcomes:
-
-- UCB1's time to react to a model breaking grows linearly with how long the
-  system was stable: about 167 steps after 300 stable steps, about 3,134 after
-  10,000. Its counts never decay.
+- UCB1's time to react to a model breaking grows with how long the system was
+  stable: about 167 steps after 300 stable steps, about 3,134 after 10,000.
 - Discounted UCB with γ = 0.99 reacts in about 130 steps regardless of history.
 - γ = 0.95 over-explores and never settles.
-- The cost: discounted UCB keeps sampling the worse arm more often during
-  stationary periods.
 
 ## Dataset (`apps/worker/evals/dataset.py`)
 

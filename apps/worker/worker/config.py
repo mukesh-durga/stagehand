@@ -157,8 +157,15 @@ class Settings(BaseSettings):
     strong_model_name: str = ""
     default_eval_model_name: str = ""
 
-    # UCB adaptive routing
-    ucb_exploration_weight: float = 1.0
+    # Adaptive model routing (docs/routing.md)
+    ucb_exploration_weight: float = 0.5  # Phase 18: 0.5 beat 1.0 in every simulated scenario and in replay (docs/routing.md)
+    routing_policy: str = "ucb1"  # default for adaptive steps without routingPolicy.type
+    routing_pending_ttl_s: float = 900.0  # a decision awaiting its reward longer than this stops counting as pending
+    routing_unavailable_cooldown_s: float = 60.0  # skip a model this long after it reported unavailable
+    # Reward normalization; the API reads the same variables.
+    reward_latency_ref_ms: float = 8000.0
+    reward_token_ref: float = 1000.0
+    reward_cost_ref_usd: float = 0.01
 
     # Billing mode (the worker only reads this; the API owns billing endpoints).
     billing_mode: str = "mock"

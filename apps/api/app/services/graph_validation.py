@@ -103,6 +103,8 @@ def _check_agents(nodes: list) -> None:
         if n.type != NodeType.agent:
             continue
         cfg = n.config or {}
+        if cfg.get("routingPolicy") is not None:
+            _check_routing_policy(n.id, cfg["routingPolicy"])
         mode = cfg.get("executionMode") or "single"
         if mode not in ("single", "tools"):
             raise GraphValidationError(f"Agent '{n.id}': unknown executionMode {mode!r}.")
@@ -121,6 +123,41 @@ def _check_agents(nodes: list) -> None:
                 continue
             if not isinstance(value, int) or isinstance(value, bool) or not lo <= value <= hi:
                 raise GraphValidationError(f"Agent '{n.id}': {key} must be an integer in [{lo}, {hi}].")
+
+
+_ROUTING_TYPES = ("ucb1", "discounted_ucb", "sliding_window_ucb", "rule", "always_cheap", "always_strong")
+_ROUTING_BOUNDS = {"exploration": (0.0, 10.0), "gamma": (0.5, 0.9999), "window": (2, 10_000)}
+
+
+def _check_routing_policy(node_id: str, policy: object) -> None:
+    """Same rules as worker.ai.routing.policies.build_policy (re-checked at run time)."""
+    from app.services.conditions import ConditionError, validate
+
+    def bad(msg: str) -> GraphValidationError:
+        return GraphValidationError(f"Agent '{node_id}': routingPolicy {msg}")
+
+    if not isinstance(policy, dict):
+        raise bad("must be an object.")
+    kind = policy.get("type", "ucb1")
+    if kind not in _ROUTING_TYPES:
+        raise bad(f"type must be one of {', '.join(_ROUTING_TYPES)}.")
+    for key, (lo, hi) in _ROUTING_BOUNDS.items():
+        value = policy.get(key)
+        if value is None:
+            continue
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not lo <= value <= hi:
+            raise bad(f"{key} must be a number in [{lo}, {hi}].")
+    if kind == "rule":
+        rules = policy.get("rules") or []
+        if not isinstance(rules, list) or len(rules) > 20:
+            raise bad("rules must be a list of at most 20.")
+        for rule in rules:
+            if not isinstance(rule, dict) or "when" not in rule or not isinstance(rule.get("model"), str):
+                raise bad("rules need 'when' (a condition) and 'model'.")
+            try:
+                validate(rule["when"])
+            except ConditionError as exc:
+                raise bad(f"rule condition is invalid: {exc}") from exc
 
 
 def _check_routers(nodes: list, edges: list) -> None:

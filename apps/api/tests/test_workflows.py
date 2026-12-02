@@ -208,3 +208,30 @@ def test_valid_dynamic_agent_is_saved(client) -> None:
     graph = _agent_graph(executionMode="tools", allowedTools=["kb_search", "order_lookup"],
                          maxIterations=4, maxToolCalls=3, onLimit="fail", toolCallMode="auto")
     assert client.post("/workflows", json={"name": "a", "graph": graph}).status_code == 201
+
+
+@pytest.mark.parametrize(
+    "policy,needle",
+    [
+        ("ucb1", "must be an object"),
+        ({"type": "thompson"}, "type must be"),
+        ({"type": "discounted_ucb", "gamma": 1.0}, "gamma"),
+        ({"type": "sliding_window_ucb", "window": 1}, "window"),
+        ({"type": "ucb1", "exploration": True}, "exploration"),
+        ({"type": "rule", "rules": [{"model": "strong"}]}, "rules need"),
+        ({"type": "rule", "rules": [{"when": {"field": "x", "op": "matches", "value": 1}, "model": "strong"}]},
+         "condition is invalid"),
+    ],
+)
+def test_invalid_routing_policies_are_rejected(client, policy, needle) -> None:
+    resp = client.post("/workflows", json={"name": "a", "graph": _agent_graph(routingPolicy=policy)})
+    assert resp.status_code == 400 and needle in resp.json()["detail"]
+
+
+def test_valid_routing_policies_are_saved(client) -> None:
+    for policy in ({"type": "discounted_ucb", "gamma": 0.9, "exploration": 0.5},
+                   {"type": "sliding_window_ucb", "window": 20},
+                   {"type": "rule", "default": "cheap", "rules": [
+                       {"when": {"field": "task_type", "op": "eq", "value": "reasoning"}, "model": "strong"}]}):
+        graph = _agent_graph(routingPolicy=policy)
+        assert client.post("/workflows", json={"name": "a", "graph": graph}).status_code == 201

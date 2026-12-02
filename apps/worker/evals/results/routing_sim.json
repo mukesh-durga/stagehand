@@ -1,0 +1,3700 @@
+{
+  "kind": "SIMULATED (no model calls; known outcome distributions)",
+  "steps": 400,
+  "seeds": 50,
+  "matched_steps": 60,
+  "matched_seeds": 200,
+  "matched_workload": {
+    "easy": {
+      "quality": {
+        "cheap": 0.94,
+        "strong": 0.93
+      },
+      "latency_ms": {
+        "cheap": 210.0,
+        "strong": 660.0
+      }
+    },
+    "hard": {
+      "quality": {
+        "cheap": 0.16,
+        "strong": 0.74
+      },
+      "latency_ms": {
+        "cheap": 100.0,
+        "strong": 1500.0
+      }
+    }
+  },
+  "measured_at": "2026-12-02T09:07:36+00:00",
+  "reward": "0.7*q + 0.2*(1-lat/8000) + 0.1*(1-tokens/1000); unavailable step = 0",
+  "model_costs": {
+    "latency_ms": {
+      "cheap": 300.0,
+      "strong": 1500.0
+    },
+    "tokens": {
+      "cheap": 150.0,
+      "strong": 180.0
+    }
+  },
+  "cooldown_steps": 10,
+  "ci": "mean +- 1.96*sd/sqrt(seeds) (normal approximation)",
+  "results": {
+    "matched": {
+      "always_cheap": {
+        "reward_mean": {
+          "mean": 0.6672,
+          "ci95": 0.004
+        },
+        "regret": {
+          "mean": 11.04,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.5,
+          "ci95": 0.0
+        },
+        "adaptation_steps": null,
+        "never_adapted": 200
+      },
+      "always_strong": {
+        "reward_mean": {
+          "mean": 0.843,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 0.6375,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 1.0,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.5,
+          "ci95": 0.0
+        },
+        "adaptation_steps": {
+          "mean": 20,
+          "ci95": 0.0
+        },
+        "never_adapted": 0
+      },
+      "ucb1_c0.5": {
+        "reward_mean": {
+          "mean": 0.8002,
+          "ci95": 0.0057
+        },
+        "regret": {
+          "mean": 3.1603,
+          "ci95": 0.1474
+        },
+        "strong_share": {
+          "mean": 0.5958,
+          "ci95": 0.0154
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.356,
+          "ci95": 0.0074
+        },
+        "adaptation_steps": {
+          "mean": 22.0565,
+          "ci95": 0.527
+        },
+        "never_adapted": 76
+      },
+      "discounted_g0.8_c0.5": {
+        "reward_mean": {
+          "mean": 0.7959,
+          "ci95": 0.0048
+        },
+        "regret": {
+          "mean": 3.4119,
+          "ci95": 0.0838
+        },
+        "strong_share": {
+          "mean": 0.6069,
+          "ci95": 0.0059
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3874,
+          "ci95": 0.005
+        },
+        "adaptation_steps": {
+          "mean": 23.0976,
+          "ci95": 0.5451
+        },
+        "never_adapted": 77
+      },
+      "discounted_g0.9_c0.5": {
+        "reward_mean": {
+          "mean": 0.802,
+          "ci95": 0.0052
+        },
+        "regret": {
+          "mean": 2.985,
+          "ci95": 0.098
+        },
+        "strong_share": {
+          "mean": 0.6202,
+          "ci95": 0.0078
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3627,
+          "ci95": 0.0058
+        },
+        "adaptation_steps": {
+          "mean": 22.2099,
+          "ci95": 0.423
+        },
+        "never_adapted": 38
+      },
+      "discounted_g0.95_c0.5": {
+        "reward_mean": {
+          "mean": 0.805,
+          "ci95": 0.0049
+        },
+        "regret": {
+          "mean": 2.8863,
+          "ci95": 0.0963
+        },
+        "strong_share": {
+          "mean": 0.6206,
+          "ci95": 0.0088
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3546,
+          "ci95": 0.0062
+        },
+        "adaptation_steps": {
+          "mean": 22.4198,
+          "ci95": 0.4365
+        },
+        "never_adapted": 38
+      },
+      "sliding_w10_c0.5": {
+        "reward_mean": {
+          "mean": 0.8046,
+          "ci95": 0.0049
+        },
+        "regret": {
+          "mean": 2.9026,
+          "ci95": 0.1045
+        },
+        "strong_share": {
+          "mean": 0.6151,
+          "ci95": 0.0088
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3511,
+          "ci95": 0.0083
+        },
+        "adaptation_steps": {
+          "mean": 21.4327,
+          "ci95": 0.3595
+        },
+        "never_adapted": 29
+      },
+      "sliding_w20_c0.5": {
+        "reward_mean": {
+          "mean": 0.8109,
+          "ci95": 0.0051
+        },
+        "regret": {
+          "mean": 2.5283,
+          "ci95": 0.1153
+        },
+        "strong_share": {
+          "mean": 0.6252,
+          "ci95": 0.0116
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3281,
+          "ci95": 0.0086
+        },
+        "adaptation_steps": {
+          "mean": 21.4973,
+          "ci95": 0.363
+        },
+        "never_adapted": 13
+      },
+      "sliding_w30_c0.5": {
+        "reward_mean": {
+          "mean": 0.8109,
+          "ci95": 0.0052
+        },
+        "regret": {
+          "mean": 2.4721,
+          "ci95": 0.127
+        },
+        "strong_share": {
+          "mean": 0.627,
+          "ci95": 0.0132
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3248,
+          "ci95": 0.0093
+        },
+        "adaptation_steps": {
+          "mean": 22.4444,
+          "ci95": 0.4393
+        },
+        "never_adapted": 20
+      },
+      "ucb1_c1": {
+        "reward_mean": {
+          "mean": 0.7931,
+          "ci95": 0.0054
+        },
+        "regret": {
+          "mean": 3.5271,
+          "ci95": 0.1108
+        },
+        "strong_share": {
+          "mean": 0.5935,
+          "ci95": 0.0084
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3853,
+          "ci95": 0.005
+        },
+        "adaptation_steps": {
+          "mean": 24.0667,
+          "ci95": 0.6423
+        },
+        "never_adapted": 95
+      },
+      "discounted_g0.8_c1": {
+        "reward_mean": {
+          "mean": 0.7808,
+          "ci95": 0.0047
+        },
+        "regret": {
+          "mean": 4.2705,
+          "ci95": 0.0634
+        },
+        "strong_share": {
+          "mean": 0.5644,
+          "ci95": 0.0037
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.4231,
+          "ci95": 0.0035
+        },
+        "adaptation_steps": null,
+        "never_adapted": 200
+      },
+      "discounted_g0.9_c1": {
+        "reward_mean": {
+          "mean": 0.788,
+          "ci95": 0.0047
+        },
+        "regret": {
+          "mean": 3.9114,
+          "ci95": 0.0715
+        },
+        "strong_share": {
+          "mean": 0.582,
+          "ci95": 0.0047
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.408,
+          "ci95": 0.004
+        },
+        "adaptation_steps": {
+          "mean": 25.619,
+          "ci95": 0.906
+        },
+        "never_adapted": 158
+      },
+      "discounted_g0.95_c1": {
+        "reward_mean": {
+          "mean": 0.7907,
+          "ci95": 0.0049
+        },
+        "regret": {
+          "mean": 3.6442,
+          "ci95": 0.0815
+        },
+        "strong_share": {
+          "mean": 0.5907,
+          "ci95": 0.0053
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3928,
+          "ci95": 0.0047
+        },
+        "adaptation_steps": {
+          "mean": 24.8434,
+          "ci95": 0.6898
+        },
+        "never_adapted": 117
+      },
+      "sliding_w10_c1": {
+        "reward_mean": {
+          "mean": 0.7886,
+          "ci95": 0.005
+        },
+        "regret": {
+          "mean": 3.7701,
+          "ci95": 0.0867
+        },
+        "strong_share": {
+          "mean": 0.5811,
+          "ci95": 0.0054
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3951,
+          "ci95": 0.0053
+        },
+        "adaptation_steps": {
+          "mean": 23.029,
+          "ci95": 0.7067
+        },
+        "never_adapted": 131
+      },
+      "sliding_w20_c1": {
+        "reward_mean": {
+          "mean": 0.7981,
+          "ci95": 0.0047
+        },
+        "regret": {
+          "mean": 3.3329,
+          "ci95": 0.086
+        },
+        "strong_share": {
+          "mean": 0.6015,
+          "ci95": 0.0061
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3758,
+          "ci95": 0.0054
+        },
+        "adaptation_steps": {
+          "mean": 22.44,
+          "ci95": 0.4641
+        },
+        "never_adapted": 50
+      },
+      "sliding_w30_c1": {
+        "reward_mean": {
+          "mean": 0.8039,
+          "ci95": 0.005
+        },
+        "regret": {
+          "mean": 2.9622,
+          "ci95": 0.093
+        },
+        "strong_share": {
+          "mean": 0.6191,
+          "ci95": 0.0069
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3598,
+          "ci95": 0.0055
+        },
+        "adaptation_steps": {
+          "mean": 23.5569,
+          "ci95": 0.5125
+        },
+        "never_adapted": 33
+      },
+      "rule": {
+        "reward_mean": {
+          "mean": 0.853,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 0.5,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "adaptation_steps": {
+          "mean": 20,
+          "ci95": 0.0
+        },
+        "never_adapted": 0
+      }
+    },
+    "stationary": {
+      "always_cheap": {
+        "reward_mean": {
+          "mean": 0.7009,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 56.8,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 1.0,
+          "ci95": 0.0
+        }
+      },
+      "always_strong": {
+        "reward_mean": {
+          "mean": 0.8417,
+          "ci95": 0.0037
+        },
+        "regret": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 1.0,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.0,
+          "ci95": 0.0
+        }
+      },
+      "ucb1_c0.25": {
+        "reward_mean": {
+          "mean": 0.8304,
+          "ci95": 0.0082
+        },
+        "regret": {
+          "mean": 4.8876,
+          "ci95": 3.072
+        },
+        "strong_share": {
+          "mean": 0.914,
+          "ci95": 0.0541
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.0861,
+          "ci95": 0.0541
+        }
+      },
+      "ucb1_c0.5": {
+        "reward_mean": {
+          "mean": 0.8305,
+          "ci95": 0.004
+        },
+        "regret": {
+          "mean": 4.757,
+          "ci95": 0.9452
+        },
+        "strong_share": {
+          "mean": 0.9163,
+          "ci95": 0.0166
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.0838,
+          "ci95": 0.0166
+        }
+      },
+      "ucb1_c1": {
+        "reward_mean": {
+          "mean": 0.8141,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 11.414,
+          "ci95": 0.8341
+        },
+        "strong_share": {
+          "mean": 0.7991,
+          "ci95": 0.0147
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2009,
+          "ci95": 0.0147
+        }
+      },
+      "discounted_g0.95_c0.5": {
+        "reward_mean": {
+          "mean": 0.7995,
+          "ci95": 0.004
+        },
+        "regret": {
+          "mean": 16.5402,
+          "ci95": 0.5455
+        },
+        "strong_share": {
+          "mean": 0.7088,
+          "ci95": 0.0096
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2912,
+          "ci95": 0.0096
+        }
+      },
+      "discounted_g0.98_c0.5": {
+        "reward_mean": {
+          "mean": 0.8092,
+          "ci95": 0.0041
+        },
+        "regret": {
+          "mean": 13.6064,
+          "ci95": 0.6942
+        },
+        "strong_share": {
+          "mean": 0.7604,
+          "ci95": 0.0122
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2396,
+          "ci95": 0.0122
+        }
+      },
+      "discounted_g0.99_c0.5": {
+        "reward_mean": {
+          "mean": 0.8148,
+          "ci95": 0.0041
+        },
+        "regret": {
+          "mean": 10.9823,
+          "ci95": 0.8649
+        },
+        "strong_share": {
+          "mean": 0.8066,
+          "ci95": 0.0152
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.1933,
+          "ci95": 0.0152
+        }
+      },
+      "sliding_w50_c0.5": {
+        "reward_mean": {
+          "mean": 0.8092,
+          "ci95": 0.0041
+        },
+        "regret": {
+          "mean": 12.9816,
+          "ci95": 0.7877
+        },
+        "strong_share": {
+          "mean": 0.7714,
+          "ci95": 0.0139
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2286,
+          "ci95": 0.0139
+        }
+      },
+      "sliding_w100_c0.5": {
+        "reward_mean": {
+          "mean": 0.8167,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 10.5392,
+          "ci95": 0.9291
+        },
+        "strong_share": {
+          "mean": 0.8145,
+          "ci95": 0.0164
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.1855,
+          "ci95": 0.0164
+        }
+      },
+      "sliding_w200_c0.5": {
+        "reward_mean": {
+          "mean": 0.8232,
+          "ci95": 0.0042
+        },
+        "regret": {
+          "mean": 7.4294,
+          "ci95": 0.9057
+        },
+        "strong_share": {
+          "mean": 0.8692,
+          "ci95": 0.0159
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.1308,
+          "ci95": 0.0159
+        }
+      },
+      "discounted_g0.95_c1": {
+        "reward_mean": {
+          "mean": 0.7871,
+          "ci95": 0.004
+        },
+        "regret": {
+          "mean": 22.0782,
+          "ci95": 0.358
+        },
+        "strong_share": {
+          "mean": 0.6113,
+          "ci95": 0.0063
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3887,
+          "ci95": 0.0063
+        }
+      },
+      "discounted_g0.98_c1": {
+        "reward_mean": {
+          "mean": 0.7933,
+          "ci95": 0.0041
+        },
+        "regret": {
+          "mean": 19.6074,
+          "ci95": 0.5136
+        },
+        "strong_share": {
+          "mean": 0.6548,
+          "ci95": 0.009
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3452,
+          "ci95": 0.009
+        }
+      },
+      "discounted_g0.99_c1": {
+        "reward_mean": {
+          "mean": 0.7989,
+          "ci95": 0.0042
+        },
+        "regret": {
+          "mean": 17.5682,
+          "ci95": 0.6207
+        },
+        "strong_share": {
+          "mean": 0.6907,
+          "ci95": 0.0109
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3093,
+          "ci95": 0.0109
+        }
+      },
+      "sliding_w50_c1": {
+        "reward_mean": {
+          "mean": 0.7932,
+          "ci95": 0.0041
+        },
+        "regret": {
+          "mean": 19.2637,
+          "ci95": 0.5776
+        },
+        "strong_share": {
+          "mean": 0.6609,
+          "ci95": 0.0102
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3392,
+          "ci95": 0.0102
+        }
+      },
+      "sliding_w100_c1": {
+        "reward_mean": {
+          "mean": 0.7991,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 16.6509,
+          "ci95": 0.5732
+        },
+        "strong_share": {
+          "mean": 0.7068,
+          "ci95": 0.0101
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2932,
+          "ci95": 0.0101
+        }
+      },
+      "sliding_w200_c1": {
+        "reward_mean": {
+          "mean": 0.807,
+          "ci95": 0.0044
+        },
+        "regret": {
+          "mean": 13.9614,
+          "ci95": 0.6649
+        },
+        "strong_share": {
+          "mean": 0.7542,
+          "ci95": 0.0117
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2458,
+          "ci95": 0.0117
+        }
+      }
+    },
+    "shift": {
+      "always_cheap": {
+        "reward_mean": {
+          "mean": 0.6974,
+          "ci95": 0.004
+        },
+        "regret": {
+          "mean": 77.4,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.5,
+          "ci95": 0.0
+        },
+        "adaptation_steps": null,
+        "never_adapted": 50
+      },
+      "always_strong": {
+        "reward_mean": {
+          "mean": 0.8773,
+          "ci95": 0.0032
+        },
+        "regret": {
+          "mean": 6.6,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 1.0,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.5,
+          "ci95": 0.0
+        },
+        "adaptation_steps": {
+          "mean": 20,
+          "ci95": 0.0
+        },
+        "never_adapted": 0
+      },
+      "ucb1_c0.25": {
+        "reward_mean": {
+          "mean": 0.8654,
+          "ci95": 0.0057
+        },
+        "regret": {
+          "mean": 11.54,
+          "ci95": 1.9964
+        },
+        "strong_share": {
+          "mean": 0.6227,
+          "ci95": 0.0599
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2408,
+          "ci95": 0.0392
+        },
+        "adaptation_steps": {
+          "mean": 38.12,
+          "ci95": 6.8952
+        },
+        "never_adapted": 0
+      },
+      "ucb1_c0.5": {
+        "reward_mean": {
+          "mean": 0.8669,
+          "ci95": 0.0032
+        },
+        "regret": {
+          "mean": 10.9172,
+          "ci95": 0.7627
+        },
+        "strong_share": {
+          "mean": 0.6181,
+          "ci95": 0.0246
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2296,
+          "ci95": 0.0176
+        },
+        "adaptation_steps": {
+          "mean": 24.86,
+          "ci95": 2.2665
+        },
+        "never_adapted": 0
+      },
+      "ucb1_c1": {
+        "reward_mean": {
+          "mean": 0.8579,
+          "ci95": 0.0035
+        },
+        "regret": {
+          "mean": 14.0952,
+          "ci95": 0.6322
+        },
+        "strong_share": {
+          "mean": 0.64,
+          "ci95": 0.0097
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2858,
+          "ci95": 0.0075
+        },
+        "adaptation_steps": {
+          "mean": 25.48,
+          "ci95": 2.4379
+        },
+        "never_adapted": 0
+      },
+      "discounted_g0.95_c0.5": {
+        "reward_mean": {
+          "mean": 0.8584,
+          "ci95": 0.0033
+        },
+        "regret": {
+          "mean": 13.8319,
+          "ci95": 0.4845
+        },
+        "strong_share": {
+          "mean": 0.6551,
+          "ci95": 0.0076
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2954,
+          "ci95": 0.0068
+        },
+        "adaptation_steps": {
+          "mean": 22.26,
+          "ci95": 1.3874
+        },
+        "never_adapted": 0
+      },
+      "discounted_g0.98_c0.5": {
+        "reward_mean": {
+          "mean": 0.865,
+          "ci95": 0.0032
+        },
+        "regret": {
+          "mean": 11.4157,
+          "ci95": 0.4891
+        },
+        "strong_share": {
+          "mean": 0.6591,
+          "ci95": 0.009
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.27,
+          "ci95": 0.0084
+        },
+        "adaptation_steps": {
+          "mean": 22.66,
+          "ci95": 1.7157
+        },
+        "never_adapted": 0
+      },
+      "discounted_g0.99_c0.5": {
+        "reward_mean": {
+          "mean": 0.867,
+          "ci95": 0.0033
+        },
+        "regret": {
+          "mean": 10.4793,
+          "ci95": 0.4881
+        },
+        "strong_share": {
+          "mean": 0.6562,
+          "ci95": 0.0127
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2565,
+          "ci95": 0.0101
+        },
+        "adaptation_steps": {
+          "mean": 22.82,
+          "ci95": 1.835
+        },
+        "never_adapted": 0
+      },
+      "sliding_w50_c0.5": {
+        "reward_mean": {
+          "mean": 0.8688,
+          "ci95": 0.0034
+        },
+        "regret": {
+          "mean": 9.9296,
+          "ci95": 0.6359
+        },
+        "strong_share": {
+          "mean": 0.6687,
+          "ci95": 0.0109
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2604,
+          "ci95": 0.0103
+        },
+        "adaptation_steps": {
+          "mean": 22.4,
+          "ci95": 1.2484
+        },
+        "never_adapted": 0
+      },
+      "sliding_w100_c0.5": {
+        "reward_mean": {
+          "mean": 0.8727,
+          "ci95": 0.0034
+        },
+        "regret": {
+          "mean": 8.3665,
+          "ci95": 0.4898
+        },
+        "strong_share": {
+          "mean": 0.6661,
+          "ci95": 0.0144
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2396,
+          "ci95": 0.0137
+        },
+        "adaptation_steps": {
+          "mean": 23.78,
+          "ci95": 2.1312
+        },
+        "never_adapted": 0
+      },
+      "sliding_w200_c0.5": {
+        "reward_mean": {
+          "mean": 0.8734,
+          "ci95": 0.0035
+        },
+        "regret": {
+          "mean": 8.0534,
+          "ci95": 0.5237
+        },
+        "strong_share": {
+          "mean": 0.6367,
+          "ci95": 0.0226
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.211,
+          "ci95": 0.0192
+        },
+        "adaptation_steps": {
+          "mean": 24.18,
+          "ci95": 2.4117
+        },
+        "never_adapted": 0
+      },
+      "discounted_g0.95_c1": {
+        "reward_mean": {
+          "mean": 0.8376,
+          "ci95": 0.0033
+        },
+        "regret": {
+          "mean": 22.2626,
+          "ci95": 0.4365
+        },
+        "strong_share": {
+          "mean": 0.6122,
+          "ci95": 0.0047
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3596,
+          "ci95": 0.0042
+        },
+        "adaptation_steps": {
+          "mean": 32.48,
+          "ci95": 3.3141
+        },
+        "never_adapted": 0
+      },
+      "discounted_g0.98_c1": {
+        "reward_mean": {
+          "mean": 0.8481,
+          "ci95": 0.0032
+        },
+        "regret": {
+          "mean": 17.8266,
+          "ci95": 0.5536
+        },
+        "strong_share": {
+          "mean": 0.6395,
+          "ci95": 0.0056
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3298,
+          "ci95": 0.0056
+        },
+        "adaptation_steps": {
+          "mean": 26.24,
+          "ci95": 2.3188
+        },
+        "never_adapted": 0
+      },
+      "discounted_g0.99_c1": {
+        "reward_mean": {
+          "mean": 0.8523,
+          "ci95": 0.0032
+        },
+        "regret": {
+          "mean": 15.9653,
+          "ci95": 0.4651
+        },
+        "strong_share": {
+          "mean": 0.643,
+          "ci95": 0.0058
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3105,
+          "ci95": 0.0056
+        },
+        "adaptation_steps": {
+          "mean": 26.4,
+          "ci95": 2.9179
+        },
+        "never_adapted": 0
+      },
+      "sliding_w50_c1": {
+        "reward_mean": {
+          "mean": 0.8513,
+          "ci95": 0.0032
+        },
+        "regret": {
+          "mean": 17.1984,
+          "ci95": 0.6667
+        },
+        "strong_share": {
+          "mean": 0.639,
+          "ci95": 0.0057
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3219,
+          "ci95": 0.0071
+        },
+        "adaptation_steps": {
+          "mean": 24.66,
+          "ci95": 1.7986
+        },
+        "never_adapted": 0
+      },
+      "sliding_w100_c1": {
+        "reward_mean": {
+          "mean": 0.8598,
+          "ci95": 0.0033
+        },
+        "regret": {
+          "mean": 13.4128,
+          "ci95": 0.5979
+        },
+        "strong_share": {
+          "mean": 0.6539,
+          "ci95": 0.0061
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2893,
+          "ci95": 0.0074
+        },
+        "adaptation_steps": {
+          "mean": 24.46,
+          "ci95": 2.0123
+        },
+        "never_adapted": 0
+      },
+      "sliding_w200_c1": {
+        "reward_mean": {
+          "mean": 0.8654,
+          "ci95": 0.0033
+        },
+        "regret": {
+          "mean": 11.4481,
+          "ci95": 0.4595
+        },
+        "strong_share": {
+          "mean": 0.6571,
+          "ci95": 0.0083
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2687,
+          "ci95": 0.0079
+        },
+        "adaptation_steps": {
+          "mean": 24.16,
+          "ci95": 2.195
+        },
+        "never_adapted": 0
+      },
+      "rule": {
+        "reward_mean": {
+          "mean": 0.8938,
+          "ci95": 0.0032
+        },
+        "regret": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 0.5,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "adaptation_steps": {
+          "mean": 20,
+          "ci95": 0.0
+        },
+        "never_adapted": 0
+      }
+    },
+    "late_shift": {
+      "always_cheap": {
+        "reward_mean": {
+          "mean": 0.7826,
+          "ci95": 0.0019
+        },
+        "regret": {
+          "mean": 116.1,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3,
+          "ci95": 0.0
+        },
+        "adaptation_steps": null,
+        "never_adapted": 50
+      },
+      "always_strong": {
+        "reward_mean": {
+          "mean": 0.8752,
+          "ci95": 0.002
+        },
+        "regret": {
+          "mean": 23.1,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 1.0,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.7,
+          "ci95": 0.0
+        },
+        "adaptation_steps": {
+          "mean": 20,
+          "ci95": 0.0
+        },
+        "never_adapted": 0
+      },
+      "ucb1_c0.25": {
+        "reward_mean": {
+          "mean": 0.8721,
+          "ci95": 0.0038
+        },
+        "regret": {
+          "mean": 26.4258,
+          "ci95": 2.8272
+        },
+        "strong_share": {
+          "mean": 0.4326,
+          "ci95": 0.0626
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2376,
+          "ci95": 0.0509
+        },
+        "adaptation_steps": {
+          "mean": 56.22,
+          "ci95": 8.8967
+        },
+        "never_adapted": 0
+      },
+      "ucb1_c0.5": {
+        "reward_mean": {
+          "mean": 0.8759,
+          "ci95": 0.0026
+        },
+        "regret": {
+          "mean": 22.6639,
+          "ci95": 1.5052
+        },
+        "strong_share": {
+          "mean": 0.468,
+          "ci95": 0.0242
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2495,
+          "ci95": 0.0183
+        },
+        "adaptation_steps": {
+          "mean": 32.68,
+          "ci95": 5.543
+        },
+        "never_adapted": 0
+      },
+      "ucb1_c1": {
+        "reward_mean": {
+          "mean": 0.8721,
+          "ci95": 0.0022
+        },
+        "regret": {
+          "mean": 26.6309,
+          "ci95": 0.877
+        },
+        "strong_share": {
+          "mean": 0.5236,
+          "ci95": 0.0091
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3153,
+          "ci95": 0.008
+        },
+        "adaptation_steps": {
+          "mean": 26.5,
+          "ci95": 2.8616
+        },
+        "never_adapted": 0
+      },
+      "discounted_g0.95_c0.5": {
+        "reward_mean": {
+          "mean": 0.8718,
+          "ci95": 0.0019
+        },
+        "regret": {
+          "mean": 26.6122,
+          "ci95": 0.5749
+        },
+        "strong_share": {
+          "mean": 0.5739,
+          "ci95": 0.0046
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3576,
+          "ci95": 0.0048
+        },
+        "adaptation_steps": {
+          "mean": 22.66,
+          "ci95": 1.6217
+        },
+        "never_adapted": 0
+      },
+      "discounted_g0.98_c0.5": {
+        "reward_mean": {
+          "mean": 0.8769,
+          "ci95": 0.0021
+        },
+        "regret": {
+          "mean": 21.2464,
+          "ci95": 0.528
+        },
+        "strong_share": {
+          "mean": 0.5625,
+          "ci95": 0.0063
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3224,
+          "ci95": 0.0058
+        },
+        "adaptation_steps": {
+          "mean": 24.22,
+          "ci95": 2.0053
+        },
+        "never_adapted": 0
+      },
+      "discounted_g0.99_c0.5": {
+        "reward_mean": {
+          "mean": 0.8785,
+          "ci95": 0.002
+        },
+        "regret": {
+          "mean": 20.0333,
+          "ci95": 0.512
+        },
+        "strong_share": {
+          "mean": 0.5576,
+          "ci95": 0.0089
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3125,
+          "ci95": 0.008
+        },
+        "adaptation_steps": {
+          "mean": 24.08,
+          "ci95": 2.4753
+        },
+        "never_adapted": 0
+      },
+      "sliding_w50_c0.5": {
+        "reward_mean": {
+          "mean": 0.8785,
+          "ci95": 0.0021
+        },
+        "regret": {
+          "mean": 19.7094,
+          "ci95": 0.6705
+        },
+        "strong_share": {
+          "mean": 0.5722,
+          "ci95": 0.0089
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3233,
+          "ci95": 0.0078
+        },
+        "adaptation_steps": {
+          "mean": 22.68,
+          "ci95": 1.4072
+        },
+        "never_adapted": 0
+      },
+      "sliding_w100_c0.5": {
+        "reward_mean": {
+          "mean": 0.8805,
+          "ci95": 0.002
+        },
+        "regret": {
+          "mean": 17.7703,
+          "ci95": 0.5165
+        },
+        "strong_share": {
+          "mean": 0.5638,
+          "ci95": 0.0115
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.307,
+          "ci95": 0.0108
+        },
+        "adaptation_steps": {
+          "mean": 24.44,
+          "ci95": 1.7198
+        },
+        "never_adapted": 0
+      },
+      "sliding_w200_c0.5": {
+        "reward_mean": {
+          "mean": 0.8818,
+          "ci95": 0.0021
+        },
+        "regret": {
+          "mean": 16.2525,
+          "ci95": 0.6216
+        },
+        "strong_share": {
+          "mean": 0.5405,
+          "ci95": 0.0144
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2801,
+          "ci95": 0.0134
+        },
+        "adaptation_steps": {
+          "mean": 26.3,
+          "ci95": 3.1351
+        },
+        "never_adapted": 0
+      },
+      "discounted_g0.95_c1": {
+        "reward_mean": {
+          "mean": 0.8592,
+          "ci95": 0.0021
+        },
+        "regret": {
+          "mean": 39.4164,
+          "ci95": 0.5566
+        },
+        "strong_share": {
+          "mean": 0.5572,
+          "ci95": 0.0025
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.4045,
+          "ci95": 0.0023
+        },
+        "adaptation_steps": {
+          "mean": 34.74,
+          "ci95": 4.4282
+        },
+        "never_adapted": 0
+      },
+      "discounted_g0.98_c1": {
+        "reward_mean": {
+          "mean": 0.8661,
+          "ci95": 0.002
+        },
+        "regret": {
+          "mean": 32.2638,
+          "ci95": 0.5917
+        },
+        "strong_share": {
+          "mean": 0.567,
+          "ci95": 0.0044
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3787,
+          "ci95": 0.0041
+        },
+        "adaptation_steps": {
+          "mean": 28.68,
+          "ci95": 3.3424
+        },
+        "never_adapted": 0
+      },
+      "discounted_g0.99_c1": {
+        "reward_mean": {
+          "mean": 0.8698,
+          "ci95": 0.0021
+        },
+        "regret": {
+          "mean": 28.7366,
+          "ci95": 0.5776
+        },
+        "strong_share": {
+          "mean": 0.5663,
+          "ci95": 0.0047
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3613,
+          "ci95": 0.0047
+        },
+        "adaptation_steps": {
+          "mean": 25.68,
+          "ci95": 2.7505
+        },
+        "never_adapted": 0
+      },
+      "sliding_w50_c1": {
+        "reward_mean": {
+          "mean": 0.8672,
+          "ci95": 0.0019
+        },
+        "regret": {
+          "mean": 30.7906,
+          "ci95": 0.6144
+        },
+        "strong_share": {
+          "mean": 0.5689,
+          "ci95": 0.0038
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3733,
+          "ci95": 0.0036
+        },
+        "adaptation_steps": {
+          "mean": 25.86,
+          "ci95": 1.9294
+        },
+        "never_adapted": 0
+      },
+      "sliding_w100_c1": {
+        "reward_mean": {
+          "mean": 0.8722,
+          "ci95": 0.002
+        },
+        "regret": {
+          "mean": 26.2953,
+          "ci95": 0.6522
+        },
+        "strong_share": {
+          "mean": 0.5717,
+          "ci95": 0.0056
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3542,
+          "ci95": 0.0058
+        },
+        "adaptation_steps": {
+          "mean": 26.96,
+          "ci95": 2.6266
+        },
+        "never_adapted": 0
+      },
+      "sliding_w200_c1": {
+        "reward_mean": {
+          "mean": 0.8748,
+          "ci95": 0.0021
+        },
+        "regret": {
+          "mean": 23.9233,
+          "ci95": 0.7931
+        },
+        "strong_share": {
+          "mean": 0.5642,
+          "ci95": 0.0067
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3366,
+          "ci95": 0.007
+        },
+        "adaptation_steps": {
+          "mean": 28.92,
+          "ci95": 3.1404
+        },
+        "never_adapted": 0
+      },
+      "rule": {
+        "reward_mean": {
+          "mean": 0.8983,
+          "ci95": 0.002
+        },
+        "regret": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 0.3,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "adaptation_steps": {
+          "mean": 20,
+          "ci95": 0.0
+        },
+        "never_adapted": 0
+      }
+    },
+    "drift": {
+      "always_cheap": {
+        "reward_mean": {
+          "mean": 0.699,
+          "ci95": 0.0043
+        },
+        "regret": {
+          "mean": 47.6934,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.7525,
+          "ci95": 0.0
+        },
+        "adaptation_steps": null,
+        "never_adapted": 50
+      },
+      "always_strong": {
+        "reward_mean": {
+          "mean": 0.8063,
+          "ci95": 0.0041
+        },
+        "regret": {
+          "mean": 5.1035,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 1.0,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2475,
+          "ci95": 0.0
+        },
+        "adaptation_steps": {
+          "mean": 20,
+          "ci95": 0.0
+        },
+        "never_adapted": 0
+      },
+      "ucb1_c0.25": {
+        "reward_mean": {
+          "mean": 0.7867,
+          "ci95": 0.009
+        },
+        "regret": {
+          "mean": 13.2557,
+          "ci95": 3.2821
+        },
+        "strong_share": {
+          "mean": 0.5777,
+          "ci95": 0.0817
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3446,
+          "ci95": 0.0458
+        },
+        "adaptation_steps": {
+          "mean": 99.5106,
+          "ci95": 24.2602
+        },
+        "never_adapted": 3
+      },
+      "ucb1_c0.5": {
+        "reward_mean": {
+          "mean": 0.7936,
+          "ci95": 0.0049
+        },
+        "regret": {
+          "mean": 9.5254,
+          "ci95": 0.9585
+        },
+        "strong_share": {
+          "mean": 0.6391,
+          "ci95": 0.0294
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2767,
+          "ci95": 0.021
+        },
+        "adaptation_steps": {
+          "mean": 67.44,
+          "ci95": 11.9995
+        },
+        "never_adapted": 0
+      },
+      "ucb1_c1": {
+        "reward_mean": {
+          "mean": 0.7864,
+          "ci95": 0.0044
+        },
+        "regret": {
+          "mean": 12.4744,
+          "ci95": 0.7374
+        },
+        "strong_share": {
+          "mean": 0.6431,
+          "ci95": 0.0172
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3241,
+          "ci95": 0.0116
+        },
+        "adaptation_steps": {
+          "mean": 75.52,
+          "ci95": 11.862
+        },
+        "never_adapted": 0
+      },
+      "discounted_g0.95_c0.5": {
+        "reward_mean": {
+          "mean": 0.7844,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 13.6417,
+          "ci95": 0.5379
+        },
+        "strong_share": {
+          "mean": 0.6383,
+          "ci95": 0.0117
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.328,
+          "ci95": 0.0097
+        },
+        "adaptation_steps": {
+          "mean": 62.76,
+          "ci95": 9.4706
+        },
+        "never_adapted": 0
+      },
+      "discounted_g0.98_c0.5": {
+        "reward_mean": {
+          "mean": 0.7909,
+          "ci95": 0.0043
+        },
+        "regret": {
+          "mean": 10.8861,
+          "ci95": 0.6702
+        },
+        "strong_share": {
+          "mean": 0.6571,
+          "ci95": 0.0167
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2963,
+          "ci95": 0.0139
+        },
+        "adaptation_steps": {
+          "mean": 59.5,
+          "ci95": 8.7545
+        },
+        "never_adapted": 0
+      },
+      "discounted_g0.99_c0.5": {
+        "reward_mean": {
+          "mean": 0.7938,
+          "ci95": 0.0042
+        },
+        "regret": {
+          "mean": 9.8799,
+          "ci95": 0.6482
+        },
+        "strong_share": {
+          "mean": 0.6531,
+          "ci95": 0.0187
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2763,
+          "ci95": 0.0148
+        },
+        "adaptation_steps": {
+          "mean": 59.52,
+          "ci95": 9.5692
+        },
+        "never_adapted": 0
+      },
+      "sliding_w50_c0.5": {
+        "reward_mean": {
+          "mean": 0.7927,
+          "ci95": 0.0044
+        },
+        "regret": {
+          "mean": 10.4731,
+          "ci95": 0.7077
+        },
+        "strong_share": {
+          "mean": 0.6556,
+          "ci95": 0.0184
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2758,
+          "ci95": 0.0143
+        },
+        "adaptation_steps": {
+          "mean": 41.82,
+          "ci95": 5.3358
+        },
+        "never_adapted": 0
+      },
+      "sliding_w100_c0.5": {
+        "reward_mean": {
+          "mean": 0.7955,
+          "ci95": 0.0049
+        },
+        "regret": {
+          "mean": 9.511,
+          "ci95": 0.8353
+        },
+        "strong_share": {
+          "mean": 0.652,
+          "ci95": 0.0253
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2638,
+          "ci95": 0.0179
+        },
+        "adaptation_steps": {
+          "mean": 58.54,
+          "ci95": 10.9378
+        },
+        "never_adapted": 0
+      },
+      "sliding_w200_c0.5": {
+        "reward_mean": {
+          "mean": 0.7983,
+          "ci95": 0.0047
+        },
+        "regret": {
+          "mean": 7.7099,
+          "ci95": 0.8866
+        },
+        "strong_share": {
+          "mean": 0.6651,
+          "ci95": 0.0253
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2507,
+          "ci95": 0.0212
+        },
+        "adaptation_steps": {
+          "mean": 67.2,
+          "ci95": 11.9108
+        },
+        "never_adapted": 0
+      },
+      "discounted_g0.95_c1": {
+        "reward_mean": {
+          "mean": 0.7716,
+          "ci95": 0.0043
+        },
+        "regret": {
+          "mean": 18.6048,
+          "ci95": 0.3529
+        },
+        "strong_share": {
+          "mean": 0.5782,
+          "ci95": 0.0059
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3997,
+          "ci95": 0.0064
+        },
+        "adaptation_steps": {
+          "mean": 146.68,
+          "ci95": 16.1357
+        },
+        "never_adapted": 0
+      },
+      "discounted_g0.98_c1": {
+        "reward_mean": {
+          "mean": 0.7783,
+          "ci95": 0.0047
+        },
+        "regret": {
+          "mean": 16.1252,
+          "ci95": 0.437
+        },
+        "strong_share": {
+          "mean": 0.6065,
+          "ci95": 0.0097
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.37,
+          "ci95": 0.0066
+        },
+        "adaptation_steps": {
+          "mean": 98.66,
+          "ci95": 13.3838
+        },
+        "never_adapted": 0
+      },
+      "discounted_g0.99_c1": {
+        "reward_mean": {
+          "mean": 0.7822,
+          "ci95": 0.0042
+        },
+        "regret": {
+          "mean": 14.6663,
+          "ci95": 0.567
+        },
+        "strong_share": {
+          "mean": 0.6224,
+          "ci95": 0.0112
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3484,
+          "ci95": 0.0091
+        },
+        "adaptation_steps": {
+          "mean": 86.72,
+          "ci95": 11.1937
+        },
+        "never_adapted": 0
+      },
+      "sliding_w50_c1": {
+        "reward_mean": {
+          "mean": 0.7777,
+          "ci95": 0.0046
+        },
+        "regret": {
+          "mean": 15.8387,
+          "ci95": 0.5706
+        },
+        "strong_share": {
+          "mean": 0.6098,
+          "ci95": 0.0098
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3628,
+          "ci95": 0.0098
+        },
+        "adaptation_steps": {
+          "mean": 70.04,
+          "ci95": 9.6985
+        },
+        "never_adapted": 0
+      },
+      "sliding_w100_c1": {
+        "reward_mean": {
+          "mean": 0.7834,
+          "ci95": 0.0046
+        },
+        "regret": {
+          "mean": 13.8818,
+          "ci95": 0.6127
+        },
+        "strong_share": {
+          "mean": 0.637,
+          "ci95": 0.0093
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3301,
+          "ci95": 0.0103
+        },
+        "adaptation_steps": {
+          "mean": 57.84,
+          "ci95": 9.536
+        },
+        "never_adapted": 0
+      },
+      "sliding_w200_c1": {
+        "reward_mean": {
+          "mean": 0.7884,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 11.7186,
+          "ci95": 0.5441
+        },
+        "strong_share": {
+          "mean": 0.6546,
+          "ci95": 0.0141
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3125,
+          "ci95": 0.0103
+        },
+        "adaptation_steps": {
+          "mean": 72.5,
+          "ci95": 10.5584
+        },
+        "never_adapted": 0
+      }
+    },
+    "outage": {
+      "always_cheap": {
+        "reward_mean": {
+          "mean": 0.7009,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 45.582,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.8025,
+          "ci95": 0.0
+        },
+        "outage_failed_calls": {
+          "mean": 0,
+          "ci95": 0.0
+        }
+      },
+      "always_strong": {
+        "reward_mean": {
+          "mean": 0.6764,
+          "ci95": 0.0033
+        },
+        "regret": {
+          "mean": 55.1025,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 1.0,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.1975,
+          "ci95": 0.0
+        },
+        "outage_failed_calls": {
+          "mean": 79,
+          "ci95": 0.0
+        }
+      },
+      "ucb1_c0.25": {
+        "reward_mean": {
+          "mean": 0.7901,
+          "ci95": 0.0064
+        },
+        "regret": {
+          "mean": 9.4451,
+          "ci95": 2.2168
+        },
+        "strong_share": {
+          "mean": 0.748,
+          "ci95": 0.045
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.0924,
+          "ci95": 0.043
+        },
+        "outage_failed_calls": {
+          "mean": 7.56,
+          "ci95": 0.4555
+        }
+      },
+      "ucb1_c0.5": {
+        "reward_mean": {
+          "mean": 0.7917,
+          "ci95": 0.0043
+        },
+        "regret": {
+          "mean": 8.7313,
+          "ci95": 0.5624
+        },
+        "strong_share": {
+          "mean": 0.765,
+          "ci95": 0.0098
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.0769,
+          "ci95": 0.0098
+        },
+        "outage_failed_calls": {
+          "mean": 7.86,
+          "ci95": 0.1253
+        }
+      },
+      "ucb1_c1": {
+        "reward_mean": {
+          "mean": 0.7852,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 11.585,
+          "ci95": 0.3977
+        },
+        "strong_share": {
+          "mean": 0.7153,
+          "ci95": 0.0068
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.1267,
+          "ci95": 0.0068
+        },
+        "outage_failed_calls": {
+          "mean": 7.9,
+          "ci95": 0.101
+        }
+      },
+      "discounted_g0.95_c0.5": {
+        "reward_mean": {
+          "mean": 0.7684,
+          "ci95": 0.0043
+        },
+        "regret": {
+          "mean": 18.3946,
+          "ci95": 0.4791
+        },
+        "strong_share": {
+          "mean": 0.5963,
+          "ci95": 0.0083
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.246,
+          "ci95": 0.0084
+        },
+        "outage_failed_calls": {
+          "mean": 7.96,
+          "ci95": 0.0549
+        }
+      },
+      "discounted_g0.98_c0.5": {
+        "reward_mean": {
+          "mean": 0.7777,
+          "ci95": 0.0044
+        },
+        "regret": {
+          "mean": 14.6119,
+          "ci95": 0.5897
+        },
+        "strong_share": {
+          "mean": 0.6626,
+          "ci95": 0.0103
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.1796,
+          "ci95": 0.0103
+        },
+        "outage_failed_calls": {
+          "mean": 7.94,
+          "ci95": 0.0869
+        }
+      },
+      "discounted_g0.99_c0.5": {
+        "reward_mean": {
+          "mean": 0.7849,
+          "ci95": 0.0043
+        },
+        "regret": {
+          "mean": 11.4691,
+          "ci95": 0.6569
+        },
+        "strong_share": {
+          "mean": 0.7167,
+          "ci95": 0.0115
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.125,
+          "ci95": 0.0115
+        },
+        "outage_failed_calls": {
+          "mean": 7.86,
+          "ci95": 0.1373
+        }
+      },
+      "sliding_w50_c0.5": {
+        "reward_mean": {
+          "mean": 0.7747,
+          "ci95": 0.0043
+        },
+        "regret": {
+          "mean": 15.7748,
+          "ci95": 0.7743
+        },
+        "strong_share": {
+          "mean": 0.6407,
+          "ci95": 0.0137
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2011,
+          "ci95": 0.0136
+        },
+        "outage_failed_calls": {
+          "mean": 7.84,
+          "ci95": 0.1169
+        }
+      },
+      "sliding_w100_c0.5": {
+        "reward_mean": {
+          "mean": 0.7819,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 12.5459,
+          "ci95": 0.6322
+        },
+        "strong_share": {
+          "mean": 0.6972,
+          "ci95": 0.0109
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.1444,
+          "ci95": 0.0109
+        },
+        "outage_failed_calls": {
+          "mean": 7.82,
+          "ci95": 0.1448
+        }
+      },
+      "sliding_w200_c0.5": {
+        "reward_mean": {
+          "mean": 0.7909,
+          "ci95": 0.0044
+        },
+        "regret": {
+          "mean": 9.0749,
+          "ci95": 0.6051
+        },
+        "strong_share": {
+          "mean": 0.7589,
+          "ci95": 0.0106
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.0829,
+          "ci95": 0.0106
+        },
+        "outage_failed_calls": {
+          "mean": 7.86,
+          "ci95": 0.1253
+        }
+      },
+      "discounted_g0.95_c1": {
+        "reward_mean": {
+          "mean": 0.7583,
+          "ci95": 0.0043
+        },
+        "regret": {
+          "mean": 22.4098,
+          "ci95": 0.3416
+        },
+        "strong_share": {
+          "mean": 0.5262,
+          "ci95": 0.006
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3163,
+          "ci95": 0.006
+        },
+        "outage_failed_calls": {
+          "mean": 8,
+          "ci95": 0.0
+        }
+      },
+      "discounted_g0.98_c1": {
+        "reward_mean": {
+          "mean": 0.7658,
+          "ci95": 0.0044
+        },
+        "regret": {
+          "mean": 19.5133,
+          "ci95": 0.412
+        },
+        "strong_share": {
+          "mean": 0.5769,
+          "ci95": 0.007
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2655,
+          "ci95": 0.0071
+        },
+        "outage_failed_calls": {
+          "mean": 7.98,
+          "ci95": 0.0392
+        }
+      },
+      "discounted_g0.99_c1": {
+        "reward_mean": {
+          "mean": 0.773,
+          "ci95": 0.0043
+        },
+        "regret": {
+          "mean": 16.5426,
+          "ci95": 0.464
+        },
+        "strong_share": {
+          "mean": 0.6292,
+          "ci95": 0.0081
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2132,
+          "ci95": 0.0081
+        },
+        "outage_failed_calls": {
+          "mean": 7.98,
+          "ci95": 0.0392
+        }
+      },
+      "sliding_w50_c1": {
+        "reward_mean": {
+          "mean": 0.7627,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 20.5814,
+          "ci95": 0.5334
+        },
+        "strong_share": {
+          "mean": 0.5578,
+          "ci95": 0.0094
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2845,
+          "ci95": 0.0094
+        },
+        "outage_failed_calls": {
+          "mean": 7.96,
+          "ci95": 0.0549
+        }
+      },
+      "sliding_w100_c1": {
+        "reward_mean": {
+          "mean": 0.7712,
+          "ci95": 0.0048
+        },
+        "regret": {
+          "mean": 17.1542,
+          "ci95": 0.5426
+        },
+        "strong_share": {
+          "mean": 0.6172,
+          "ci95": 0.0091
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2248,
+          "ci95": 0.0092
+        },
+        "outage_failed_calls": {
+          "mean": 7.9,
+          "ci95": 0.101
+        }
+      },
+      "sliding_w200_c1": {
+        "reward_mean": {
+          "mean": 0.7806,
+          "ci95": 0.0047
+        },
+        "regret": {
+          "mean": 13.2918,
+          "ci95": 0.4511
+        },
+        "strong_share": {
+          "mean": 0.6853,
+          "ci95": 0.0078
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.1568,
+          "ci95": 0.0078
+        },
+        "outage_failed_calls": {
+          "mean": 7.9,
+          "ci95": 0.101
+        }
+      }
+    },
+    "delayed_d20": {
+      "always_cheap": {
+        "reward_mean": {
+          "mean": 0.7009,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 56.8,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 1.0,
+          "ci95": 0.0
+        }
+      },
+      "always_strong": {
+        "reward_mean": {
+          "mean": 0.8417,
+          "ci95": 0.0037
+        },
+        "regret": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 1.0,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.0,
+          "ci95": 0.0
+        }
+      },
+      "ucb1_c0.25": {
+        "reward_mean": {
+          "mean": 0.8327,
+          "ci95": 0.0044
+        },
+        "regret": {
+          "mean": 3.4307,
+          "ci95": 0.631
+        },
+        "strong_share": {
+          "mean": 0.9396,
+          "ci95": 0.0111
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.0604,
+          "ci95": 0.0111
+        }
+      },
+      "ucb1_c0.5": {
+        "reward_mean": {
+          "mean": 0.8284,
+          "ci95": 0.0044
+        },
+        "regret": {
+          "mean": 5.2455,
+          "ci95": 0.7266
+        },
+        "strong_share": {
+          "mean": 0.9076,
+          "ci95": 0.0128
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.0924,
+          "ci95": 0.0128
+        }
+      },
+      "ucb1_c1": {
+        "reward_mean": {
+          "mean": 0.8131,
+          "ci95": 0.0048
+        },
+        "regret": {
+          "mean": 10.809,
+          "ci95": 0.8817
+        },
+        "strong_share": {
+          "mean": 0.8097,
+          "ci95": 0.0155
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.1903,
+          "ci95": 0.0155
+        }
+      },
+      "discounted_g0.95_c0.5": {
+        "reward_mean": {
+          "mean": 0.7989,
+          "ci95": 0.0041
+        },
+        "regret": {
+          "mean": 16.7333,
+          "ci95": 0.6005
+        },
+        "strong_share": {
+          "mean": 0.7054,
+          "ci95": 0.0106
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2946,
+          "ci95": 0.0106
+        }
+      },
+      "discounted_g0.98_c0.5": {
+        "reward_mean": {
+          "mean": 0.8075,
+          "ci95": 0.0042
+        },
+        "regret": {
+          "mean": 13.0725,
+          "ci95": 0.8231
+        },
+        "strong_share": {
+          "mean": 0.7699,
+          "ci95": 0.0145
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2301,
+          "ci95": 0.0145
+        }
+      },
+      "discounted_g0.99_c0.5": {
+        "reward_mean": {
+          "mean": 0.8134,
+          "ci95": 0.0041
+        },
+        "regret": {
+          "mean": 10.7551,
+          "ci95": 0.7837
+        },
+        "strong_share": {
+          "mean": 0.8106,
+          "ci95": 0.0138
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.1893,
+          "ci95": 0.0138
+        }
+      },
+      "sliding_w50_c0.5": {
+        "reward_mean": {
+          "mean": 0.8017,
+          "ci95": 0.0039
+        },
+        "regret": {
+          "mean": 16.2704,
+          "ci95": 0.6236
+        },
+        "strong_share": {
+          "mean": 0.7136,
+          "ci95": 0.011
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2864,
+          "ci95": 0.011
+        }
+      },
+      "sliding_w100_c0.5": {
+        "reward_mean": {
+          "mean": 0.8103,
+          "ci95": 0.0043
+        },
+        "regret": {
+          "mean": 12.4704,
+          "ci95": 0.7048
+        },
+        "strong_share": {
+          "mean": 0.7804,
+          "ci95": 0.0124
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2195,
+          "ci95": 0.0124
+        }
+      },
+      "sliding_w200_c0.5": {
+        "reward_mean": {
+          "mean": 0.8183,
+          "ci95": 0.0043
+        },
+        "regret": {
+          "mean": 9.1618,
+          "ci95": 0.9562
+        },
+        "strong_share": {
+          "mean": 0.8387,
+          "ci95": 0.0168
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.1613,
+          "ci95": 0.0168
+        }
+      },
+      "discounted_g0.95_c1": {
+        "reward_mean": {
+          "mean": 0.7885,
+          "ci95": 0.0041
+        },
+        "regret": {
+          "mean": 20.962,
+          "ci95": 0.3692
+        },
+        "strong_share": {
+          "mean": 0.631,
+          "ci95": 0.0065
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.369,
+          "ci95": 0.0065
+        }
+      },
+      "discounted_g0.98_c1": {
+        "reward_mean": {
+          "mean": 0.7934,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 18.3833,
+          "ci95": 0.4796
+        },
+        "strong_share": {
+          "mean": 0.6764,
+          "ci95": 0.0084
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3236,
+          "ci95": 0.0084
+        }
+      },
+      "discounted_g0.99_c1": {
+        "reward_mean": {
+          "mean": 0.7983,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 17.0627,
+          "ci95": 0.6112
+        },
+        "strong_share": {
+          "mean": 0.6996,
+          "ci95": 0.0108
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3004,
+          "ci95": 0.0108
+        }
+      },
+      "sliding_w50_c1": {
+        "reward_mean": {
+          "mean": 0.7919,
+          "ci95": 0.0042
+        },
+        "regret": {
+          "mean": 19.4142,
+          "ci95": 0.6477
+        },
+        "strong_share": {
+          "mean": 0.6582,
+          "ci95": 0.0114
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3418,
+          "ci95": 0.0114
+        }
+      },
+      "sliding_w100_c1": {
+        "reward_mean": {
+          "mean": 0.799,
+          "ci95": 0.0039
+        },
+        "regret": {
+          "mean": 16.81,
+          "ci95": 0.6522
+        },
+        "strong_share": {
+          "mean": 0.704,
+          "ci95": 0.0115
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2959,
+          "ci95": 0.0115
+        }
+      },
+      "sliding_w200_c1": {
+        "reward_mean": {
+          "mean": 0.8059,
+          "ci95": 0.0044
+        },
+        "regret": {
+          "mean": 14.1517,
+          "ci95": 0.8975
+        },
+        "strong_share": {
+          "mean": 0.7509,
+          "ci95": 0.0158
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2492,
+          "ci95": 0.0158
+        }
+      }
+    },
+    "delayed_d20_no_pending": {
+      "always_cheap": {
+        "reward_mean": {
+          "mean": 0.7009,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 56.8,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 1.0,
+          "ci95": 0.0
+        }
+      },
+      "always_strong": {
+        "reward_mean": {
+          "mean": 0.8417,
+          "ci95": 0.0037
+        },
+        "regret": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 1.0,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.0,
+          "ci95": 0.0
+        }
+      },
+      "ucb1_c0.25": {
+        "reward_mean": {
+          "mean": 0.8309,
+          "ci95": 0.0039
+        },
+        "regret": {
+          "mean": 4.2572,
+          "ci95": 0.6659
+        },
+        "strong_share": {
+          "mean": 0.925,
+          "ci95": 0.0117
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.075,
+          "ci95": 0.0117
+        }
+      },
+      "ucb1_c0.5": {
+        "reward_mean": {
+          "mean": 0.8247,
+          "ci95": 0.0037
+        },
+        "regret": {
+          "mean": 6.6399,
+          "ci95": 0.7693
+        },
+        "strong_share": {
+          "mean": 0.8831,
+          "ci95": 0.0135
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.1169,
+          "ci95": 0.0135
+        }
+      },
+      "ucb1_c1": {
+        "reward_mean": {
+          "mean": 0.8104,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 12.1041,
+          "ci95": 0.8085
+        },
+        "strong_share": {
+          "mean": 0.7869,
+          "ci95": 0.0142
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2131,
+          "ci95": 0.0142
+        }
+      },
+      "discounted_g0.95_c0.5": {
+        "reward_mean": {
+          "mean": 0.7845,
+          "ci95": 0.0041
+        },
+        "regret": {
+          "mean": 22.9756,
+          "ci95": 0.4253
+        },
+        "strong_share": {
+          "mean": 0.5955,
+          "ci95": 0.0075
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.4045,
+          "ci95": 0.0075
+        }
+      },
+      "discounted_g0.98_c0.5": {
+        "reward_mean": {
+          "mean": 0.7938,
+          "ci95": 0.0038
+        },
+        "regret": {
+          "mean": 18.4004,
+          "ci95": 0.5775
+        },
+        "strong_share": {
+          "mean": 0.6761,
+          "ci95": 0.0102
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.324,
+          "ci95": 0.0102
+        }
+      },
+      "discounted_g0.99_c0.5": {
+        "reward_mean": {
+          "mean": 0.8053,
+          "ci95": 0.004
+        },
+        "regret": {
+          "mean": 14.5635,
+          "ci95": 0.7937
+        },
+        "strong_share": {
+          "mean": 0.7436,
+          "ci95": 0.014
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2564,
+          "ci95": 0.014
+        }
+      },
+      "sliding_w50_c0.5": {
+        "reward_mean": {
+          "mean": 0.7893,
+          "ci95": 0.004
+        },
+        "regret": {
+          "mean": 20.5304,
+          "ci95": 0.465
+        },
+        "strong_share": {
+          "mean": 0.6385,
+          "ci95": 0.0082
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3614,
+          "ci95": 0.0082
+        }
+      },
+      "sliding_w100_c0.5": {
+        "reward_mean": {
+          "mean": 0.8041,
+          "ci95": 0.004
+        },
+        "regret": {
+          "mean": 15.2707,
+          "ci95": 0.6825
+        },
+        "strong_share": {
+          "mean": 0.7311,
+          "ci95": 0.012
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2688,
+          "ci95": 0.012
+        }
+      },
+      "sliding_w200_c0.5": {
+        "reward_mean": {
+          "mean": 0.813,
+          "ci95": 0.0039
+        },
+        "regret": {
+          "mean": 11.2265,
+          "ci95": 0.7891
+        },
+        "strong_share": {
+          "mean": 0.8024,
+          "ci95": 0.0139
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.1976,
+          "ci95": 0.0139
+        }
+      },
+      "discounted_g0.95_c1": {
+        "reward_mean": {
+          "mean": 0.7782,
+          "ci95": 0.0042
+        },
+        "regret": {
+          "mean": 25.2703,
+          "ci95": 0.2618
+        },
+        "strong_share": {
+          "mean": 0.5551,
+          "ci95": 0.0046
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.4449,
+          "ci95": 0.0046
+        }
+      },
+      "discounted_g0.98_c1": {
+        "reward_mean": {
+          "mean": 0.7841,
+          "ci95": 0.0041
+        },
+        "regret": {
+          "mean": 22.6462,
+          "ci95": 0.3445
+        },
+        "strong_share": {
+          "mean": 0.6013,
+          "ci95": 0.0061
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3987,
+          "ci95": 0.0061
+        }
+      },
+      "discounted_g0.99_c1": {
+        "reward_mean": {
+          "mean": 0.791,
+          "ci95": 0.0038
+        },
+        "regret": {
+          "mean": 19.7096,
+          "ci95": 0.4669
+        },
+        "strong_share": {
+          "mean": 0.653,
+          "ci95": 0.0082
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.347,
+          "ci95": 0.0082
+        }
+      },
+      "sliding_w50_c1": {
+        "reward_mean": {
+          "mean": 0.783,
+          "ci95": 0.004
+        },
+        "regret": {
+          "mean": 23.2482,
+          "ci95": 0.2988
+        },
+        "strong_share": {
+          "mean": 0.5907,
+          "ci95": 0.0053
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.4093,
+          "ci95": 0.0053
+        }
+      },
+      "sliding_w100_c1": {
+        "reward_mean": {
+          "mean": 0.7925,
+          "ci95": 0.004
+        },
+        "regret": {
+          "mean": 19.9169,
+          "ci95": 0.6284
+        },
+        "strong_share": {
+          "mean": 0.6493,
+          "ci95": 0.0111
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3507,
+          "ci95": 0.0111
+        }
+      },
+      "sliding_w200_c1": {
+        "reward_mean": {
+          "mean": 0.7993,
+          "ci95": 0.004
+        },
+        "regret": {
+          "mean": 16.1255,
+          "ci95": 0.6242
+        },
+        "strong_share": {
+          "mean": 0.7161,
+          "ci95": 0.011
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2839,
+          "ci95": 0.011
+        }
+      }
+    },
+    "cold_burst_16": {
+      "always_cheap": {
+        "reward_mean": {
+          "mean": 0.7009,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 56.8,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 1.0,
+          "ci95": 0.0
+        },
+        "burst_strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        }
+      },
+      "always_strong": {
+        "reward_mean": {
+          "mean": 0.8417,
+          "ci95": 0.0037
+        },
+        "regret": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 1.0,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "burst_strong_share": {
+          "mean": 1.0,
+          "ci95": 0.0
+        }
+      },
+      "ucb1_c0.25": {
+        "reward_mean": {
+          "mean": 0.8332,
+          "ci95": 0.006
+        },
+        "regret": {
+          "mean": 3.1723,
+          "ci95": 1.5655
+        },
+        "strong_share": {
+          "mean": 0.9442,
+          "ci95": 0.0276
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.0559,
+          "ci95": 0.0276
+        },
+        "burst_strong_share": {
+          "mean": 0.5,
+          "ci95": 0.0
+        }
+      },
+      "ucb1_c0.5": {
+        "reward_mean": {
+          "mean": 0.8294,
+          "ci95": 0.004
+        },
+        "regret": {
+          "mean": 4.9785,
+          "ci95": 0.829
+        },
+        "strong_share": {
+          "mean": 0.9123,
+          "ci95": 0.0146
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.0877,
+          "ci95": 0.0146
+        },
+        "burst_strong_share": {
+          "mean": 0.5,
+          "ci95": 0.0
+        }
+      },
+      "ucb1_c1": {
+        "reward_mean": {
+          "mean": 0.8135,
+          "ci95": 0.0044
+        },
+        "regret": {
+          "mean": 10.5875,
+          "ci95": 0.8155
+        },
+        "strong_share": {
+          "mean": 0.8136,
+          "ci95": 0.0144
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.1864,
+          "ci95": 0.0144
+        },
+        "burst_strong_share": {
+          "mean": 0.5,
+          "ci95": 0.0
+        }
+      },
+      "discounted_g0.95_c0.5": {
+        "reward_mean": {
+          "mean": 0.799,
+          "ci95": 0.0042
+        },
+        "regret": {
+          "mean": 16.9008,
+          "ci95": 0.5546
+        },
+        "strong_share": {
+          "mean": 0.7025,
+          "ci95": 0.0098
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2975,
+          "ci95": 0.0098
+        },
+        "burst_strong_share": {
+          "mean": 0.5,
+          "ci95": 0.0
+        }
+      },
+      "discounted_g0.98_c0.5": {
+        "reward_mean": {
+          "mean": 0.8078,
+          "ci95": 0.004
+        },
+        "regret": {
+          "mean": 13.7002,
+          "ci95": 0.7174
+        },
+        "strong_share": {
+          "mean": 0.7588,
+          "ci95": 0.0126
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2412,
+          "ci95": 0.0126
+        },
+        "burst_strong_share": {
+          "mean": 0.5,
+          "ci95": 0.0
+        }
+      },
+      "discounted_g0.99_c0.5": {
+        "reward_mean": {
+          "mean": 0.8152,
+          "ci95": 0.0044
+        },
+        "regret": {
+          "mean": 10.4285,
+          "ci95": 0.7264
+        },
+        "strong_share": {
+          "mean": 0.8164,
+          "ci95": 0.0128
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.1836,
+          "ci95": 0.0128
+        },
+        "burst_strong_share": {
+          "mean": 0.5,
+          "ci95": 0.0
+        }
+      },
+      "sliding_w50_c0.5": {
+        "reward_mean": {
+          "mean": 0.8082,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 13.544,
+          "ci95": 0.817
+        },
+        "strong_share": {
+          "mean": 0.7615,
+          "ci95": 0.0144
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2384,
+          "ci95": 0.0144
+        },
+        "burst_strong_share": {
+          "mean": 0.5,
+          "ci95": 0.0
+        }
+      },
+      "sliding_w100_c0.5": {
+        "reward_mean": {
+          "mean": 0.8146,
+          "ci95": 0.0043
+        },
+        "regret": {
+          "mean": 10.8658,
+          "ci95": 0.7883
+        },
+        "strong_share": {
+          "mean": 0.8087,
+          "ci95": 0.0139
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.1913,
+          "ci95": 0.0139
+        },
+        "burst_strong_share": {
+          "mean": 0.5,
+          "ci95": 0.0
+        }
+      },
+      "sliding_w200_c0.5": {
+        "reward_mean": {
+          "mean": 0.8228,
+          "ci95": 0.0043
+        },
+        "regret": {
+          "mean": 7.4209,
+          "ci95": 0.7829
+        },
+        "strong_share": {
+          "mean": 0.8693,
+          "ci95": 0.0138
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.1306,
+          "ci95": 0.0138
+        },
+        "burst_strong_share": {
+          "mean": 0.5,
+          "ci95": 0.0
+        }
+      },
+      "discounted_g0.95_c1": {
+        "reward_mean": {
+          "mean": 0.7864,
+          "ci95": 0.0041
+        },
+        "regret": {
+          "mean": 22.2684,
+          "ci95": 0.3523
+        },
+        "strong_share": {
+          "mean": 0.6079,
+          "ci95": 0.0062
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3921,
+          "ci95": 0.0062
+        },
+        "burst_strong_share": {
+          "mean": 0.5,
+          "ci95": 0.0
+        }
+      },
+      "discounted_g0.98_c1": {
+        "reward_mean": {
+          "mean": 0.7936,
+          "ci95": 0.0042
+        },
+        "regret": {
+          "mean": 19.6017,
+          "ci95": 0.5121
+        },
+        "strong_share": {
+          "mean": 0.6549,
+          "ci95": 0.009
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3451,
+          "ci95": 0.009
+        },
+        "burst_strong_share": {
+          "mean": 0.5,
+          "ci95": 0.0
+        }
+      },
+      "discounted_g0.99_c1": {
+        "reward_mean": {
+          "mean": 0.7976,
+          "ci95": 0.0044
+        },
+        "regret": {
+          "mean": 17.5768,
+          "ci95": 0.5673
+        },
+        "strong_share": {
+          "mean": 0.6905,
+          "ci95": 0.01
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3095,
+          "ci95": 0.01
+        },
+        "burst_strong_share": {
+          "mean": 0.5,
+          "ci95": 0.0
+        }
+      },
+      "sliding_w50_c1": {
+        "reward_mean": {
+          "mean": 0.7928,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 19.5676,
+          "ci95": 0.5331
+        },
+        "strong_share": {
+          "mean": 0.6555,
+          "ci95": 0.0094
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3445,
+          "ci95": 0.0094
+        },
+        "burst_strong_share": {
+          "mean": 0.5,
+          "ci95": 0.0
+        }
+      },
+      "sliding_w100_c1": {
+        "reward_mean": {
+          "mean": 0.7997,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 16.7134,
+          "ci95": 0.6525
+        },
+        "strong_share": {
+          "mean": 0.7057,
+          "ci95": 0.0115
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2943,
+          "ci95": 0.0115
+        },
+        "burst_strong_share": {
+          "mean": 0.5,
+          "ci95": 0.0
+        }
+      },
+      "sliding_w200_c1": {
+        "reward_mean": {
+          "mean": 0.8057,
+          "ci95": 0.0043
+        },
+        "regret": {
+          "mean": 13.7797,
+          "ci95": 0.6922
+        },
+        "strong_share": {
+          "mean": 0.7574,
+          "ci95": 0.0122
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2426,
+          "ci95": 0.0122
+        },
+        "burst_strong_share": {
+          "mean": 0.5,
+          "ci95": 0.0
+        }
+      }
+    },
+    "cold_burst_16_no_pending": {
+      "always_cheap": {
+        "reward_mean": {
+          "mean": 0.7009,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 56.8,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 1.0,
+          "ci95": 0.0
+        },
+        "burst_strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        }
+      },
+      "always_strong": {
+        "reward_mean": {
+          "mean": 0.8417,
+          "ci95": 0.0037
+        },
+        "regret": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "strong_share": {
+          "mean": 1.0,
+          "ci95": 0.0
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.0,
+          "ci95": 0.0
+        },
+        "burst_strong_share": {
+          "mean": 1.0,
+          "ci95": 0.0
+        }
+      },
+      "ucb1_c0.25": {
+        "reward_mean": {
+          "mean": 0.8262,
+          "ci95": 0.0079
+        },
+        "regret": {
+          "mean": 6.3758,
+          "ci95": 2.9812
+        },
+        "strong_share": {
+          "mean": 0.8878,
+          "ci95": 0.0525
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.1123,
+          "ci95": 0.0525
+        },
+        "burst_strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        }
+      },
+      "ucb1_c0.5": {
+        "reward_mean": {
+          "mean": 0.8289,
+          "ci95": 0.0039
+        },
+        "regret": {
+          "mean": 5.1972,
+          "ci95": 0.7034
+        },
+        "strong_share": {
+          "mean": 0.9085,
+          "ci95": 0.0124
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.0915,
+          "ci95": 0.0124
+        },
+        "burst_strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        }
+      },
+      "ucb1_c1": {
+        "reward_mean": {
+          "mean": 0.8146,
+          "ci95": 0.0042
+        },
+        "regret": {
+          "mean": 11.1953,
+          "ci95": 0.8215
+        },
+        "strong_share": {
+          "mean": 0.8029,
+          "ci95": 0.0145
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.1971,
+          "ci95": 0.0145
+        },
+        "burst_strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        }
+      },
+      "discounted_g0.95_c0.5": {
+        "reward_mean": {
+          "mean": 0.7968,
+          "ci95": 0.004
+        },
+        "regret": {
+          "mean": 17.8295,
+          "ci95": 0.5398
+        },
+        "strong_share": {
+          "mean": 0.6861,
+          "ci95": 0.0095
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3139,
+          "ci95": 0.0095
+        },
+        "burst_strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        }
+      },
+      "discounted_g0.98_c0.5": {
+        "reward_mean": {
+          "mean": 0.8069,
+          "ci95": 0.0041
+        },
+        "regret": {
+          "mean": 14.1744,
+          "ci95": 0.8164
+        },
+        "strong_share": {
+          "mean": 0.7504,
+          "ci95": 0.0144
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2495,
+          "ci95": 0.0144
+        },
+        "burst_strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        }
+      },
+      "discounted_g0.99_c0.5": {
+        "reward_mean": {
+          "mean": 0.8134,
+          "ci95": 0.0041
+        },
+        "regret": {
+          "mean": 11.3259,
+          "ci95": 0.7587
+        },
+        "strong_share": {
+          "mean": 0.8006,
+          "ci95": 0.0134
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.1994,
+          "ci95": 0.0134
+        },
+        "burst_strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        }
+      },
+      "sliding_w50_c0.5": {
+        "reward_mean": {
+          "mean": 0.8046,
+          "ci95": 0.0046
+        },
+        "regret": {
+          "mean": 15.4098,
+          "ci95": 0.8287
+        },
+        "strong_share": {
+          "mean": 0.7287,
+          "ci95": 0.0146
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2713,
+          "ci95": 0.0146
+        },
+        "burst_strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        }
+      },
+      "sliding_w100_c0.5": {
+        "reward_mean": {
+          "mean": 0.813,
+          "ci95": 0.0046
+        },
+        "regret": {
+          "mean": 11.485,
+          "ci95": 0.7253
+        },
+        "strong_share": {
+          "mean": 0.7978,
+          "ci95": 0.0128
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.2022,
+          "ci95": 0.0128
+        },
+        "burst_strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        }
+      },
+      "sliding_w200_c0.5": {
+        "reward_mean": {
+          "mean": 0.8214,
+          "ci95": 0.0042
+        },
+        "regret": {
+          "mean": 7.9548,
+          "ci95": 0.7748
+        },
+        "strong_share": {
+          "mean": 0.8599,
+          "ci95": 0.0136
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.1401,
+          "ci95": 0.0136
+        },
+        "burst_strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        }
+      },
+      "discounted_g0.95_c1": {
+        "reward_mean": {
+          "mean": 0.7851,
+          "ci95": 0.0042
+        },
+        "regret": {
+          "mean": 22.6802,
+          "ci95": 0.3776
+        },
+        "strong_share": {
+          "mean": 0.6007,
+          "ci95": 0.0066
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3993,
+          "ci95": 0.0066
+        },
+        "burst_strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        }
+      },
+      "discounted_g0.98_c1": {
+        "reward_mean": {
+          "mean": 0.793,
+          "ci95": 0.0043
+        },
+        "regret": {
+          "mean": 20.1214,
+          "ci95": 0.4753
+        },
+        "strong_share": {
+          "mean": 0.6458,
+          "ci95": 0.0084
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3543,
+          "ci95": 0.0084
+        },
+        "burst_strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        }
+      },
+      "discounted_g0.99_c1": {
+        "reward_mean": {
+          "mean": 0.7978,
+          "ci95": 0.0041
+        },
+        "regret": {
+          "mean": 17.7954,
+          "ci95": 0.594
+        },
+        "strong_share": {
+          "mean": 0.6867,
+          "ci95": 0.0105
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3133,
+          "ci95": 0.0105
+        },
+        "burst_strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        }
+      },
+      "sliding_w50_c1": {
+        "reward_mean": {
+          "mean": 0.7924,
+          "ci95": 0.0042
+        },
+        "regret": {
+          "mean": 20.0731,
+          "ci95": 0.4223
+        },
+        "strong_share": {
+          "mean": 0.6466,
+          "ci95": 0.0074
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3534,
+          "ci95": 0.0074
+        },
+        "burst_strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        }
+      },
+      "sliding_w100_c1": {
+        "reward_mean": {
+          "mean": 0.7998,
+          "ci95": 0.0045
+        },
+        "regret": {
+          "mean": 17.111,
+          "ci95": 0.5867
+        },
+        "strong_share": {
+          "mean": 0.6987,
+          "ci95": 0.0103
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.3013,
+          "ci95": 0.0103
+        },
+        "burst_strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        }
+      },
+      "sliding_w200_c1": {
+        "reward_mean": {
+          "mean": 0.8074,
+          "ci95": 0.0041
+        },
+        "regret": {
+          "mean": 14.2596,
+          "ci95": 0.6886
+        },
+        "strong_share": {
+          "mean": 0.749,
+          "ci95": 0.0121
+        },
+        "suboptimal_pick_rate": {
+          "mean": 0.251,
+          "ci95": 0.0121
+        },
+        "burst_strong_share": {
+          "mean": 0.0,
+          "ci95": 0.0
+        }
+      }
+    }
+  }
+}

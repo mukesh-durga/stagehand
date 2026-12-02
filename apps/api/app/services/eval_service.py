@@ -12,7 +12,7 @@ import uuid
 from collections.abc import Callable
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.models.eval import EvalResult
@@ -308,16 +308,7 @@ def run_eval(
     if unknown:
         raise UnknownEvalTypeError(", ".join(unknown))
 
-    # Routing stats are updated once per run, when it first receives a
-    # QUALITY evaluation. Runs without a quality signal never update the router
-    # (missing feedback is not treated as a neutral reward).
-    prior_quality = db.scalar(
-        select(func.count())
-        .select_from(EvalResult)
-        .where(EvalResult.run_id == run_id, EvalResult.eval_type.in_(QUALITY_EVAL_TYPES))
-    )
-
-    # Trace events are needed for tool_usage and for routing-stats updates.
+    # Trace events are needed for tool_usage.
     store.ensure_ready()
     events = _rows_to_dicts(store.get_events_by_run_id(run_id))
 
@@ -338,8 +329,10 @@ def run_eval(
     for row in rows:
         db.refresh(row)
 
-    if not prior_quality and any(r.eval_type in QUALITY_EVAL_TYPES for r in rows):
-        routing_service.update_routing_stats_from_run(db, run, rows, events)
+    # Idempotent: decisions that already have a reward are not touched, so a
+    # later eval never re-counts (the first quality-bearing eval decides).
+    if any(r.eval_type in QUALITY_EVAL_TYPES for r in rows):
+        routing_service.update_routing_from_eval(db, run, rows)
         db.commit()
 
     return [_to_response(r) for r in rows]

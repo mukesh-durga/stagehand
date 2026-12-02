@@ -14,7 +14,7 @@ from starlette.websockets import WebSocketDisconnect
 from app.config import Settings, get_settings
 from app.core import hardening
 from app.db.models.eval import EvalResult
-from app.db.models.routing import ModelRoutingStats
+from app.db.models.routing import RoutingDecision
 from app.db.models.run import NodeExecution, WorkflowRun
 from app.db.models.tool_receipt import ToolReceipt
 from app.db.models.usage import UsageEvent
@@ -48,8 +48,9 @@ def victim(client: TestClient, fake_redis: FakeRedis, db_session: Session) -> di
                    eval_type="latency", success_score=1.0, passed=True, metadata_json={}),
         UsageEvent(run_id=run.id, workflow_id=run.workflow_id, workflow_version_id=run.workflow_version_id,
                    event_type="run_completed", quantity=1, metadata_json={}),
-        ModelRoutingStats(workflow_id=run.workflow_id, route_key=f"{wf['id']}:v:a", model_name="m",
-                          pulls=1, total_reward=1.0, average_reward=1.0),
+        # Phase 18: routing statistics are aggregates of the decision log
+        RoutingDecision(run_id=run.id, node_id="a", workflow_id=run.workflow_id, route_key=f"{wf['id']}:v:a",
+                        policy="ucb1", selected_model="m", outcome="completed", reward=1.0, quality=1.0),
     ])
     db_session.commit()
     return {"wf": wf["id"], "run": run_id, "receipt": str(rec.id), "route_key": f"{wf['id']}:v:a"}

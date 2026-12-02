@@ -4,6 +4,24 @@ export type WorkflowNodeType = "input" | "agent" | "tool" | "router" | "output";
 
 export type ModelPolicy = "cheap" | "strong" | "adaptive";
 
+// How an adaptive agent step picks its model (Phase 18; docs/routing.md).
+export type RoutingPolicyType =
+  | "ucb1"
+  | "sliding_window_ucb"
+  | "discounted_ucb"
+  | "rule"
+  | "always_cheap"
+  | "always_strong";
+
+export interface RoutingPolicyConfig {
+  type?: RoutingPolicyType;
+  exploration?: number;
+  window?: number;
+  gamma?: number;
+  rules?: unknown[];
+  default?: string;
+}
+
 /** A declarative branch condition (validated server-side; never evaluated as code). */
 export type RouterCondition =
   | { all: RouterCondition[] }
@@ -22,6 +40,8 @@ export interface WorkflowNodeConfig {
   // agent
   prompt?: string;
   modelPolicy?: ModelPolicy;
+  routingPolicy?: RoutingPolicyConfig;
+  inputTemplate?: string;
   allowedTools?: string[];
   // dynamic tool use (Phase 16; see docs/agents.md)
   executionMode?: "single" | "tools";
@@ -430,6 +450,7 @@ export interface RoutingStat {
   node_id: string | null;
   model_name: string;
   route_key: string;
+  policy?: string;
   pulls: number;
   total_reward: number;
   average_reward: number;
@@ -439,6 +460,9 @@ export interface RoutingStat {
   average_cost_usd: number;
   total_quality_score: number;
   average_quality_score: number;
+  pending?: number;
+  failures?: number;
+  unavailable?: number;
   created_at: string;
   updated_at: string;
 }

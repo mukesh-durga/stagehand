@@ -6,12 +6,13 @@ from typing import Any
 from worker.ai.model_router import get_provider, resolve_model_name
 from worker.ai.providers.base import ModelResponse
 from worker.ai.providers.mock_provider import MockModelProvider
-from worker.ai.ucb_router import select_model
+from worker.ai import routing
 from worker.config import get_settings
 from worker.engine.context import ExecutionContext
 from worker.engine.errors import BudgetExceededError, RunCancelledError
 from worker.engine.metering import MeteredResult, metered_generate
 from worker.engine.nodes.base import NodeExecutor
+from worker.engine.nodes.tool_node import render
 from worker.engine.retry_manager import RetryManager, RetryPolicy
 from worker.ai.providers.ollama_provider import ModelNotAvailableError
 from worker.engine.run_store import LeaseLostError
@@ -64,6 +65,45 @@ class AgentNode(NodeExecutor):
         config = node.get("config") or {}
         node_id = node["id"]
         policy = config.get("modelPolicy") or config.get("model_policy") or "adaptive"
+        settings = get_settings()
+        if policy != "adaptive":
+            return self._run(node, context, node_input, resolve_model_name(policy, settings), {})
+
+        choice = routing.choose(context, node_id, config, node_input, settings,
+                                resolve_model_name("cheap", settings),
+                                resolve_model_name("strong", settings))
+        if context.emitter is not None:
+            context.emitter.emit_routing_decision(
+                node_id,
+                route_key=choice.route_key,
+                policy=choice.policy.name,
+                selected_model=choice.model,
+                candidate_models=choice.candidates,
+                ucb_scores=choice.decision.scores,
+                reason="recovered: reusing the recorded decision" if choice.reused else choice.decision.reason,
+                exploration_weight=float(choice.policy.params().get("exploration", 0.0)),
+                policy_params=choice.policy.params(),
+                arms={m: {"n": round(a.n, 4), "mean": round(a.mean, 4), "pending": a.pending,
+                          "unavailable": a.unavailable} for m, a in choice.arms.items()},
+            )
+        state: dict[str, Any] = {}
+        try:
+            output = self._run(node, context, node_input, choice.model, state)
+        except BaseException as exc:
+            routing.finish(context, node_id, choice, routing.classify_failure(exc), None)
+            raise
+        primary_error = state.get("primary_error")
+        outcome = routing.classify_failure(primary_error) if primary_error else "completed"
+        routing.finish(context, node_id, choice, outcome, output.get("model"))
+        return output
+
+    def _run(
+        self, node: dict[str, Any], context: ExecutionContext, node_input: Any,
+        model_name: str, state: dict[str, Any],
+    ) -> Any:
+        config = node.get("config") or {}
+        node_id = node["id"]
+        policy = config.get("modelPolicy") or config.get("model_policy") or "adaptive"
         prompt = config.get("prompt") or "You are a helpful agent."
         temperature = float(config.get("temperature", 0.2))
         max_tokens = int(config.get("maxTokens") or config.get("max_tokens") or 512)
@@ -77,31 +117,6 @@ class AgentNode(NodeExecutor):
         settings = get_settings()
         emitter = context.emitter
         provider = get_provider(settings)
-
-        if policy == "adaptive":
-            cheap = resolve_model_name("cheap", settings)
-            strong = resolve_model_name("strong", settings)
-            route_key = (
-                f"{context.workflow_id}:{context.workflow_version_id}:{node_id}"
-            )
-            model_name, ucb_scores, reason = context.db_call(
-                lambda db: select_model(
-                    db, route_key, [cheap, strong], settings.ucb_exploration_weight
-                )
-            )
-            if emitter is not None:
-                emitter.emit_routing_decision(
-                    node_id,
-                    route_key=route_key,
-                    policy=policy,
-                    selected_model=model_name,
-                    candidate_models=[cheap, strong],
-                    ucb_scores=ucb_scores,
-                    reason=reason,
-                    exploration_weight=settings.ucb_exploration_weight,
-                )
-        else:
-            model_name = resolve_model_name(policy, settings)
 
         # Test-only deterministic failure triggers (mock provider only).
         if isinstance(provider, MockModelProvider):
@@ -189,6 +204,7 @@ class AgentNode(NodeExecutor):
             except Exception as primary_exc:
                 if not fallback_model:
                     raise
+                state.setdefault("primary_error", primary_exc)  # the routed model did not answer
                 fb_provider, fb_model = _resolve_fallback(str(fallback_model), settings)
                 if isinstance(fb_provider, MockModelProvider):
                     fb_provider.plan = list(config.get("mockPlan") or [])
@@ -259,9 +275,11 @@ class AgentNode(NodeExecutor):
                 output["json"] = result["json"]
             return output
 
+        template = config.get("inputTemplate")
+        user_content = str(render(template, node_input)) if template else _stringify(node_input)
         messages = [
             {"role": "system", "content": prompt},
-            {"role": "user", "content": _stringify(node_input)},
+            {"role": "user", "content": user_content},
         ]
         response, metered, used_model = invoke(messages)
 

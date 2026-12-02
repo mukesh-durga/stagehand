@@ -6,8 +6,16 @@ picked (full-information logs). Policies learn only from ``explore`` tasks; all
 headline quality numbers come from ``heldout`` tasks with the policy frozen.
 
 Policies: always-cheap, always-strong, rule-based (category table fixed before
-seeing results), UCB1 (the production scoring function), discounted UCB
-(non-stationary variant), and a hindsight oracle used only as a regret reference.
+seeing results), and the PRODUCTION learning policies (``worker.ai.routing.policies``
+with the production statistics aggregation ``store.aggregate``): UCB1 at the
+old default exploration (c=1) and the Phase 18 default (c=0.5), sliding-window
+and discounted UCB. A hindsight oracle is used only as a regret reference.
+
+Two held-out readings (audit A-EV-1):
+  heldout       the learned policy FROZEN and greedy (exploit), as reported
+                before Phase 18: what the router has learned
+  heldout_live  the production policy keeps choosing (and exploring) and
+                learning on the held-out stream: what production would do
 
 Reward (all terms normalized to [0, 1] before weighting):
     reward = 0.7 * quality
@@ -23,7 +31,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import random
 import statistics
 from collections import defaultdict
@@ -33,7 +40,9 @@ from pathlib import Path
 from typing import Any
 
 from evals.dataset import build_tasks
-from worker.ai.ucb_router import compute_ucb_score
+from worker.ai.routing import policies as P
+from worker.ai.routing.reward import RewardConfig as ProductionReward
+from worker.ai.routing.store import aggregate
 
 RESULTS = Path(__file__).resolve().parent / "results"
 SUCCESS_THRESHOLD = 0.75
@@ -60,9 +69,10 @@ class RewardConfig:
     token_ref: float = 1000.0
 
     def __call__(self, o: dict[str, Any]) -> float:
-        lat = 1 - min(1.0, o["latency_ms"] / self.latency_ref_ms)
-        res = 1 - min(1.0, (o["input_tokens"] + o["output_tokens"]) / self.token_ref)
-        return self.w_quality * o["quality"] + self.w_latency * lat + self.w_resource * res
+        """The production step reward (worker.ai.routing.reward) of a logged outcome."""
+        r = ProductionReward(self.w_quality, self.w_latency, self.w_resource,
+                             self.latency_ref_ms, self.token_ref)
+        return r(o["quality"], o["latency_ms"], o["input_tokens"] + o["output_tokens"])
 
 
 # --- policies --------------------------------------------------------------------
@@ -98,69 +108,48 @@ class Rule(Policy):
         return RULE_TABLE[category]
 
 
-class UCB1(Policy):
-    """Mirrors worker.ai.ucb_router.select_model: untried arms first (cheap
-    before strong), then argmax of compute_ucb_score."""
+ARMS = ["cheap", "strong"]
+LABELS = {"cheap": "cheap", "strong": "strong"}
 
-    name = "ucb1"
+
+class Learner(Policy):
+    """A production routing policy driven over logged outcomes.
+
+    Observations are kept per context; statistics come from the production
+    ``aggregate`` and the decision from the production ``select``."""
+
     learns = True
 
-    def __init__(self, c: float = 1.0) -> None:
-        self.c = c
-        self.n: dict[tuple[str, str], float] = defaultdict(float)
-        self.s: dict[tuple[str, str], float] = defaultdict(float)
+    def __init__(self, name: str, make: Any) -> None:
+        self.name = name
+        self.pol = make()
+        self.obs: dict[str, list[tuple[str, float]]] = defaultdict(list)  # newest last
 
-    def _avg(self, ctx: str, arm: str) -> float:
-        return self.s[(ctx, arm)] / self.n[(ctx, arm)]
+    def _arms(self, ctx: str) -> dict[str, Any]:
+        return aggregate(self.obs[ctx][::-1], self.pol, ARMS)
 
     def choose(self, ctx: str, category: str) -> str:
-        for arm in ("cheap", "strong"):
-            if self.n[(ctx, arm)] == 0:
-                return arm
-        total = self.n[(ctx, "cheap")] + self.n[(ctx, "strong")]
-        return max(
-            ("cheap", "strong"),
-            key=lambda a: compute_ucb_score(self._avg(ctx, a), self.n[(ctx, a)], total, self.c),
-        )
+        return self.pol.select(self._arms(ctx), ARMS, LABELS).model
 
     def exploit(self, ctx: str, category: str) -> str:
-        tried = [a for a in ("cheap", "strong") if self.n[(ctx, a)] > 0]
-        if not tried:
-            return "cheap"
-        return max(tried, key=lambda a: self._avg(ctx, a))
+        arms = aggregate(self.obs[ctx][::-1], P.UCB1(), ARMS)  # all evidence, greedy
+        tried = [a for a in ARMS if arms[a].n > 0]
+        return max(tried, key=lambda a: arms[a].mean) if tried else "cheap"
 
     def update(self, ctx: str, arm: str, reward: float) -> None:
-        self.n[(ctx, arm)] += 1
-        self.s[(ctx, arm)] += reward
+        self.obs[ctx].append((arm, reward))
 
 
-class DiscountedUCB(UCB1):
-    """Discounted UCB (Garivier & Moulines 2011): old evidence decays by gamma
-    per step, so the router can track models whose behavior changes."""
+def UCB1(c: float = 1.0) -> Learner:  # noqa: N802 - constructor-style helper
+    return Learner(f"ucb1_c{c:g}", lambda: P.UCB1(c))
 
-    learns = True
 
-    def __init__(self, c: float = 1.0, gamma: float = 0.99) -> None:
-        super().__init__(c)
-        self.gamma = gamma
-        self.name = f"discounted_ucb_g{gamma}"
+def DiscountedUCB(c: float = 1.0, gamma: float = 0.99) -> Learner:  # noqa: N802
+    return Learner(f"discounted_g{gamma}_c{c:g}", lambda: P.DiscountedUCB(c, gamma))
 
-    def update(self, ctx: str, arm: str, reward: float) -> None:
-        for key in [k for k in self.n if k[0] == ctx]:
-            self.n[key] *= self.gamma
-            self.s[key] *= self.gamma
-        super().update(ctx, arm, reward)
 
-    def choose(self, ctx: str, category: str) -> str:
-        for arm in ("cheap", "strong"):
-            if self.n[(ctx, arm)] < 1e-9:
-                return arm
-        total = self.n[(ctx, "cheap")] + self.n[(ctx, "strong")]
-        return max(
-            ("cheap", "strong"),
-            key=lambda a: self._avg(ctx, a)
-            + self.c * math.sqrt(math.log(total + 1) / self.n[(ctx, a)]),
-        )
+def SlidingUCB(c: float = 0.5, window: int = 50) -> Learner:  # noqa: N802
+    return Learner(f"sliding_w{window}_c{c:g}", lambda: P.SlidingWindowUCB(c, window))
 
 
 # --- replay ----------------------------------------------------------------------------
@@ -227,8 +216,15 @@ def run_policy(
                 _, c, a, rr = pending.pop(0)
                 pol.update(c, a, rr)
         picks = [(t.id, pol.exploit(t.category if contextual else "global", t.category)) for t in heldout]
+        live = []  # production behaviour: keep choosing and learning on the held-out stream
+        for t in rng.sample(heldout, len(heldout)):
+            ctx = t.category if contextual else "global"
+            arm = pol.choose(ctx, t.category)
+            live.append((t.id, arm))
+            pol.update(ctx, arm, reward(outcomes[arm][t.id]))
         reps.append({
             "heldout": summarize(picks, outcomes, reward),
+            "heldout_live": summarize(live, outcomes, reward),
             "explore_regret": round(regret, 3),
             "explore_strong_share": round(sum(a == "strong" for _, a in explore_picks) / len(explore_picks), 4),
             "heldout_by_category": {
@@ -249,7 +245,8 @@ def _mean_reps(reps: list[dict[str, Any]]) -> dict[str, Any]:
                 "stdev": round(statistics.stdev(vals), 4) if len(vals) > 1 else 0.0}
 
     keys = reps[0]["heldout"].keys()
-    out = {"seeds": len(reps), "heldout": {k: agg([r["heldout"][k] for r in reps]) for k in keys}}
+    out = {"seeds": len(reps), "heldout": {k: agg([r["heldout"][k] for r in reps]) for k in keys},
+           "heldout_live": {k: agg([r["heldout_live"][k] for r in reps]) for k in keys}}
     out["explore_regret"] = agg([r["explore_regret"] for r in reps])
     out["explore_strong_share"] = agg([r["explore_strong_share"] for r in reps])
     cats = reps[0]["heldout_by_category"].keys()
@@ -277,7 +274,8 @@ def nonstationary(outcomes: dict, tasks: list[Any], reward: RewardConfig, *, see
     and are synthetic by construction.
     """
     results = {}
-    for make in (lambda: UCB1(), lambda: DiscountedUCB(gamma=0.99)):
+    for make in (lambda: UCB1(1.0), lambda: UCB1(0.5), lambda: DiscountedUCB(0.5, 0.99),
+                 lambda: SlidingUCB(0.5, 50)):
         shares, tail_rewards = [], []
         for seed in range(seeds):
             rng = random.Random(1000 + seed)
@@ -327,8 +325,10 @@ def main() -> None:
         "always_cheap": lambda: Fixed("cheap"),
         "always_strong": lambda: Fixed("strong"),
         "rule_based": lambda: Rule(),
-        "ucb1": lambda: UCB1(),
-        "discounted_ucb": lambda: DiscountedUCB(gamma=0.99),
+        "ucb1_c1 (pre-Phase-18 default)": lambda: UCB1(1.0),
+        "ucb1_c0.5": lambda: UCB1(0.5),
+        "sliding_w50_c0.5": lambda: SlidingUCB(0.5, 50),
+        "discounted_g0.99_c0.5": lambda: DiscountedUCB(0.5, 0.99),
     }
     report: dict[str, Any] = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -341,13 +341,14 @@ def main() -> None:
     for name, make in policies.items():
         seeds = args.seeds if make().learns else 1
         report["policies"][name] = run_policy(make, tasks, outcomes, reward, seeds=seeds)
-    report["policies"]["ucb1_global_context"] = run_policy(
-        lambda: UCB1(), tasks, outcomes, reward, seeds=args.seeds, contextual=False
-    )
+    for c in (1.0, 0.5):  # production routes are per step, not per category
+        report["policies"][f"ucb1_c{c:g}_global_context"] = run_policy(
+            lambda c=c: UCB1(c), tasks, outcomes, reward, seeds=args.seeds, contextual=False
+        )
     report["oracle_heldout"] = oracle(tasks, outcomes, reward)
     report["feedback_robustness"] = {
         f"delay{d}_drop{int(p * 100)}": run_policy(
-            lambda: UCB1(), tasks, outcomes, reward, seeds=args.seeds, delay=d, drop_rate=p
+            lambda: UCB1(0.5), tasks, outcomes, reward, seeds=args.seeds, delay=d, drop_rate=p
         )["heldout"]
         for d, p in ((0, 0.0), (10, 0.0), (40, 0.0), (0, 0.3), (0, 0.6))
     }
@@ -360,12 +361,13 @@ def main() -> None:
     path.write_text(json.dumps(report, indent=2) + "\n")
 
     s = report["policies"]["always_strong"]["heldout"]
-    print(f"{'policy':24} quality  success  lat_ms   tokens  strong%  (heldout, mean of seeds)")
+    print(f"{'policy':36} quality  success  lat_ms   tokens  strong%  | live: quality lat_ms strong%")
     for name, res in report["policies"].items():
-        h = res["heldout"]
-        print(f"{name:24} {h['quality_mean']['mean']:.3f}   {h['success_rate']['mean']:.3f}   "
+        h, lv = res["heldout"], res.get("heldout_live", res["heldout"])
+        print(f"{name:36} {h['quality_mean']['mean']:.3f}   {h['success_rate']['mean']:.3f}   "
               f"{h['latency_ms_mean']['mean']:7.0f}  {h['tokens_mean']['mean']:6.0f}  "
-              f"{h['strong_share']['mean'] * 100:5.1f}")
+              f"{h['strong_share']['mean'] * 100:5.1f}  | {lv['quality_mean']['mean']:.3f} "
+              f"{lv['latency_ms_mean']['mean']:7.0f} {lv['strong_share']['mean'] * 100:5.1f}")
     print(f"oracle (hindsight)       {report['oracle_heldout']['quality_mean']:.3f}")
     print(f"strong baseline quality {s['quality_mean']['mean']:.3f}; wrote {path}")
 

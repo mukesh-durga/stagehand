@@ -223,6 +223,14 @@ The two models are genuinely different:
 
 ### Routing policies (held-out tasks, n = 82, policies trained on 120 explore tasks; mean of 30 task orderings)
 
+> **Phase 18 update ([routing.md](routing.md)).** The replay now drives the
+> production policy classes and reward. It reports the **live** production
+> behaviour (keeps exploring) next to the frozen greedy reading below. Live
+> UCB1 gives 92.6% of strong quality at −30% latency with c = 1, and 95.0% at
+> −26% with c = 0.5 (the new default). The table below is the pre-Phase-18
+> frozen reading, kept for history; the replay reproduces it exactly. The same
+> page has the simulated and **online** (real inference) policy comparisons.
+
 > **Audit corrections (Phase 14, [IMPLEMENTATION_AUDIT.md](audit/IMPLEMENTATION_AUDIT.md)).**
 > (1) The split is 82 held-out / 120 explore (earlier text said 80/122; the
 > results file always said 82). (2) On held-out tasks the UCB1 row is a
