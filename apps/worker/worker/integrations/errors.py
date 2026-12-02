@@ -10,7 +10,8 @@ Error                           Effect on the target        Engine treatment
 ==============================  ==========================  =====================
 IntegrationConfigError          (startup; never runs)       worker refuses to start
 IntegrationAuthError            none (401/403)              permanent
-IntegrationRejectedError        none (400/404/409/422)      permanent
+IntegrationRejectedError        none (3xx/400/404/409/422)  permanent
+IntegrationEgressError          none (refused before send)  permanent
 IntegrationRateLimitedError     none (429)                  retried after Retry-After
 IntegrationUnavailableError     none (connect failed, 503)  retried
 IntegrationDeadlineError        none (target refused late)  retried with a new deadline
@@ -56,6 +57,12 @@ class IntegrationRejectedError(IntegrationError, ToolExecutionError):
 
 class IntegrationNotFoundError(IntegrationRejectedError):
     """404 for a specific resource."""
+
+
+class IntegrationEgressError(IntegrationError, ToolExecutionError):
+    """The destination address is not allowed (DNS rebinding, private network,
+    cloud metadata). Raised before connecting, so nothing reached the target.
+    Not retried: the same name would resolve to the same refused address."""
 
 
 class IntegrationRateLimitedError(IntegrationError, ToolTransientError):

@@ -56,3 +56,49 @@ test("administrative access: platform queue and workers are admin-only, and admi
   await page.goto(`/runs/${run.id}`);
   await expect(page.getByText("Run not found")).toBeVisible();
 });
+
+/**
+ * Phase 27: authorization under concurrency, against the real server and
+ * Postgres. An intruder fires every object-id route in parallel (480
+ * requests) while the owner is changing the same workflow and starting runs.
+ * Each intruder request must be a 404, and none may change owner data.
+ */
+test("@smoke authorization holds under concurrent foreign requests while the owner mutates", async () => {
+  const { API_URL } = await import("./stack");
+  const owner = await apiSignup("race-owner");
+  const intruder = await apiSignup("race-intruder");
+  const wf = await apiCreateWorkflow(owner, "Owner flow v0", GRAPH);
+  const run = await apiCreateRun(owner, wf.id, { query: "owner input" });
+
+  const req = (token: string, method: string, path: string, body?: unknown) =>
+    fetch(`${API_URL}${path}`, {
+      method,
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  const probes: [string, string, unknown?][] = [
+    ["GET", `/workflows/${wf.id}`], ["PUT", `/workflows/${wf.id}`, { name: "pwned" }],
+    ["DELETE", `/workflows/${wf.id}`], ["GET", `/workflows/${wf.id}/versions`],
+    ["POST", `/workflows/${wf.id}/run`, { input: {} }], ["GET", `/runs/${run.id}`],
+    ["POST", `/runs/${run.id}/replay`], ["GET", `/runs/${run.id}/trace`], ["GET", `/runs/${run.id}/nodes`],
+    ["POST", `/runs/${run.id}/eval`, { eval_types: ["latency"] }], ["POST", `/runs/${run.id}/cancel`],
+    ["GET", `/runs/${run.id}/tool-receipts`],
+  ];
+  const intruderCalls = Array.from({ length: 40 }, () =>
+    probes.map(([m, p, b]) => req(intruder.token, m, p, b).then((r) => `${m} ${p} ${r.status}`))).flat();
+  const ownerCalls = Array.from({ length: 10 }, (_, i) => [
+    req(owner.token, "PUT", `/workflows/${wf.id}`, { name: `Owner flow v${i + 1}` }).then((r) => r.status),
+    req(owner.token, "POST", `/workflows/${wf.id}/run`, { input: { i } }).then((r) => r.status),
+  ]).flat();
+
+  const [intruderResults, ownerResults] = await Promise.all([Promise.all(intruderCalls), Promise.all(ownerCalls)]);
+  const leaked = intruderResults.filter((line) => !line.endsWith(" 404"));
+  expect(leaked, "foreign requests that were not 404").toEqual([]);
+  expect(intruderResults).toHaveLength(480);
+  expect(ownerResults.every((s) => s === 200 || s === 201 || s === 202)).toBe(true);
+
+  const after = await (await req(owner.token, "GET", `/workflows/${wf.id}`)).json();
+  expect(after.name).toMatch(/^Owner flow v\d+$/);
+  const ownerRun = await (await req(owner.token, "GET", `/runs/${run.id}`)).json();
+  expect(ownerRun.status).not.toBe("cancelled");
+});

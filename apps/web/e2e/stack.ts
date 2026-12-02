@@ -189,11 +189,26 @@ export async function startApi(): Promise<void> {
   await waitUntil(httpOk(`${API_URL}/health`), "API /health", 60_000);
 }
 
+/**
+ * The suite runs against the production build served by `vite preview`, so
+ * the Content-Security-Policy and security headers are enforced exactly as
+ * deployed (Phase 27). E2E_WEB_MODE=dev uses the dev server instead (no CSP).
+ */
 export async function startWeb(): Promise<void> {
   const web = path.join(ROOT, "apps", "web");
-  launch("web", process.execPath, [path.join(web, "node_modules", "vite", "bin", "vite.js"), "--port", String(WEB_PORT),
-         "--strictPort"], web, { ...process.env, VITE_API_BASE_URL: BROWSER_API_URL });
-  await waitUntil(httpOk(WEB_URL), "web dev server", 60_000);
+  const vite = path.join(web, "node_modules", "vite", "bin", "vite.js");
+  const env = { ...process.env, VITE_API_BASE_URL: BROWSER_API_URL };
+  if (process.env.E2E_WEB_MODE === "dev") {
+    launch("web", process.execPath, [vite, "--port", String(WEB_PORT), "--strictPort"], web, env);
+  } else {
+    const outDir = path.join(STATE_DIR, "dist");
+    const built = spawnSync(process.execPath, [vite, "build", "--outDir", outDir, "--emptyOutDir", "--logLevel", "warn"],
+                            { cwd: web, env, encoding: "utf8" });
+    if (built.status !== 0) throw new Error(`web build failed:\n${built.stdout}\n${built.stderr}`);
+    launch("web", process.execPath, [vite, "preview", "--outDir", outDir, "--port", String(WEB_PORT), "--strictPort"],
+           web, env);
+  }
+  await waitUntil(httpOk(WEB_URL), "web server", 60_000);
 }
 
 export interface EngineWorker {

@@ -137,6 +137,51 @@ independently audited**, and nothing here claims enterprise-grade security.
 | Errors | — | unhandled → `500 {"detail": "Internal server error", "request_id"}`; details only in server logs (the public `/health/*` checks also stopped returning driver errors in Phase 14, audit A-SEC-5) |
 | Correlation | `X-Request-ID` | echoed (or generated) on every response, including 500s |
 | CORS | `FRONTEND_URL`, `BACKEND_CORS_ORIGINS` | explicit origins, methods and headers |
+| Security headers (Phase 27) | — | every API response, including 404/422/500: `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, `Permissions-Policy`, `Cache-Control: no-store`; HSTS when cookies are secure (production). The dev-only `/docs` keeps its CDN assets |
+| Request concurrency (Phase 27) | `MAX_CONCURRENT_REQUESTS` (0 = pool size, 30) | at most that many HTTP requests in flight; the rest wait in the event loop; after 10 s, `503` + `Retry-After: 1`. Prevents the thread-pool/connection-pool deadlock below |
+| Access-token lifetime (Phase 27) | `JWT_EXPIRES_MINUTES` 15 | production refuses more than 60 (tokens cannot be revoked before they expire) and `SESSION_DAYS` outside 1–90; development logs a warning above 60 |
+
+### Web app Content-Security-Policy (Phase 27)
+
+The SPA's policy is computed from `VITE_API_BASE_URL` at build time
+([apps/web/csp.mjs](../apps/web/csp.mjs)):
+
+```
+default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:;
+font-src 'self' data:; connect-src 'self' <api origin> <ws(s) api origin>; worker-src 'self' blob:;
+object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+```
+
+- No `unsafe-inline`, no `unsafe-eval`, no third-party origins. Fonts are
+  bundled. React applies inline styles through the CSSOM, which `style-src`
+  does not restrict.
+- Delivered twice: as a `<meta>` tag injected into the built `index.html`
+  (works on any static host), and as an HTTP header by `vite preview`, with
+  `frame-ancestors` and the other headers. `vercel.json` sends the static
+  headers (`frame-ancestors`, `nosniff`, `X-Frame-Options`, HSTS, ...).
+- The dev server needs inline scripts for hot reload, so it is not covered.
+  The browser suite runs against the **production build** under the policy,
+  and `e2e/security.spec.ts` fails on any violation across the canvas, a
+  live WebSocket run and every analysis page. A negative control confirmed
+  that the watcher catches script, style and connect violations.
+
+### Burst deadlock (found and fixed in Phase 27)
+
+The concurrent authorization test (480 foreign requests while the owner
+edits) made the API **stop answering** instead of answering 404.
+
+- **Cause.** Sync dependencies and routes run on AnyIO's 40 threads but
+  share 30 database connections. In a burst, every thread blocked waiting for
+  a connection, while the requests holding connections needed a thread to
+  finish and release them. Nothing moved until the 30 s pool timeout, and
+  then every waiting request failed with a 500.
+- **Fix.** `ConcurrencyLimitMiddleware` admits at most as many requests as
+  the pool has connections. Others wait in the event loop, holding no thread
+  and no connection.
+- **Tests.**
+  - `tests/test_concurrency_limit.py` reproduces the deadlock at small scale
+    with the real pool: it failed before the fix and passes after it;
+  - the E2E test completes all 480 requests in about 2.6 s.
 
 **Rate-limiter details:**
 
@@ -243,13 +288,13 @@ dependencies report no known vulnerabilities.
 
 ## Remaining risks before a public deployment
 
-- **XSS is still decisive.** The access token is in memory and the refresh
-  token is HttpOnly, so XSS can no longer *steal* a long-lived credential.
-  But script running in the page can still act as the user while the page is
-  open, and can read the CSRF token. **There is still no
-  Content-Security-Policy header** (open after the Phase 26 release review).
-  It belongs in the hosting layer, for example Vercel `headers`, and it can
-  only be validated against a real deployment.
+- **XSS is still decisive, but harder.** The access token is in memory and
+  the refresh token is HttpOnly, so XSS cannot steal a long-lived
+  credential. Script running in the page could still act as the user.
+  - Since Phase 27 a strict CSP (no inline script, no eval, no foreign
+    origins) blocks the usual injection paths.
+  - It is validated against the production build locally, **not against a
+    real deployment**. The Vercel headers in `vercel.json` are untested.
 - **Revocation latency for open WebSockets** is up to 30 s.
 - **Sessions are not bound** to IP or device (deliberately: mobile networks
   change IPs). A stolen refresh cookie works until it is used twice, which
@@ -263,22 +308,48 @@ dependencies report no known vulnerabilities.
 - **No per-user cap** on stored workflows or traces (only on active runs).
 - **Expired sessions and used refresh tokens are not purged.** They are small
   rows, but need a periodic cleanup before long-running use.
-- **Local configuration.** The local `.env` used during development sets
-  `JWT_EXPIRES_MINUTES=1440`, which overrides the 15-minute default; the
-  example file now uses 15.
+- **Local configuration (resolved in Phase 27).** The local `.env` set
+  `JWT_EXPIRES_MINUTES=1440`, from before refresh sessions existed.
+  - It was changed to 15, with a comment. Nothing else in `.env` was
+    changed.
+  - Production now refuses values above 60.
 - The hosted-demo mode's in-API executor shares the API process.
 - Secret scrubbing is pattern-based and can miss novel secret formats.
-- **Plugins** (`STAGEHAND_PLUGINS`) are operator-installed Python code that
-  runs with the worker's full privileges. There is no sandbox. Install only
-  code you would deploy yourself.
+- **Plugins are trusted, in-process code and are NOT sandboxed.**
+  - A plugin listed in `STAGEHAND_PLUGINS` runs with the worker's full
+    privileges: environment, database credentials and network.
+  - Phase 27 bounded *registration*, not execution:
+    - module names only;
+    - registration is sealed after `register(api)` returns;
+    - no replacing built-in or already registered tools, providers or
+      connectors;
+    - every load is logged with the file it was imported from.
+  - Install only code you would deploy yourself.
 - **Connectors.** Outbound HTTP is limited to `INTEGRATION_ALLOWED_HOSTS`
-  with https, no redirects and a 1 MB response limit. However:
-  - the allowlist is by hostname, so DNS rebinding to an internal address
-    is not prevented;
-  - a connector's target can still receive any data a workflow passes to it.
+  with https, no redirects and a 1 MB response limit.
+  - Since Phase 27, every request also resolves the hostname once, validates
+    every address and connects to the validated one
+    ([netpolicy.py](../apps/worker/worker/integrations/netpolicy.py)):
+    - cloud metadata endpoints, link-local, multicast, unspecified and
+      reserved addresses are always refused;
+    - loopback is allowed only for loopback hostnames;
+    - private ranges are allowed only inside
+      `INTEGRATION_ALLOWED_PRIVATE_CIDRS`;
+    - redirects are refused, not followed.
+  - DNS rebinding is tested with a resolver that answers `127.0.0.1` for a
+    public name; the local server receives nothing.
+  - Remaining gaps:
+    - the policy covers the connector HTTP client (connectors and the
+      example OpenAI-compatible plugin). A plugin that opens its own sockets
+      is not covered (see plugins above);
+    - model providers (Ollama, OpenAI, Anthropic) are configured by the
+      operator and are not subject to it;
+    - a connector's target can still receive any data a workflow passes to
+      it.
 - **Webhook senders** are authenticated per endpoint (HMAC, replay window,
   one run per event id). Endpoints are not rate-limited separately from run
   admission, and the secret is shown once with no second factor.
 - **Lookup-safe connectors** rely on the target enforcing request deadlines
   and on clocks agreeing within `INTEGRATION_CLOCK_SKEW_MS`.
-- No independent penetration test.
+- No independent penetration test. All security testing so far is the
+  project's own automated tests and reviews.

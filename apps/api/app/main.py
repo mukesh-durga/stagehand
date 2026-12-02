@@ -25,7 +25,9 @@ from app.core import safe_logging
 from app.core.metrics import MetricsMiddleware, register_state_collector
 from app.core.hardening import (
     BodySizeLimitMiddleware,
+    ConcurrencyLimitMiddleware,
     RequestIdMiddleware,
+    SecurityHeadersMiddleware,
     unhandled_exception_handler,
 )
 from app.db.postgres import SessionLocal
@@ -63,6 +65,8 @@ def create_app() -> FastAPI:
         openapi_url=None if settings.app_env == "production" else "/openapi.json",
     )
 
+    # Innermost, so its 503s still get CORS, request-id and security headers.
+    app.add_middleware(ConcurrencyLimitMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -75,6 +79,7 @@ def create_app() -> FastAPI:
     app.add_middleware(MetricsMiddleware)
     app.add_middleware(RequestIdMiddleware)
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_bytes)
+    app.add_middleware(SecurityHeadersMiddleware, hsts=settings.secure_cookies)
     app.add_exception_handler(Exception, unhandled_exception_handler)
 
     app.include_router(health.router)

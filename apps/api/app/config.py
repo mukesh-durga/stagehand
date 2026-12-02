@@ -1,10 +1,16 @@
 """Application configuration loaded from environment / .env."""
 
+import logging
 from functools import lru_cache
 from pathlib import Path
 
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_log = logging.getLogger(__name__)
+
+# Longest access-token lifetime accepted in production (minutes).
+MAX_PRODUCTION_ACCESS_MINUTES = 60
 
 # Per-deployment-mode defaults for the optional mode flags. An explicitly-set env
 # var always wins; only unset (None) flags fall back to these.
@@ -173,6 +179,9 @@ class Settings(BaseSettings):
     max_request_bytes: int = 1_000_000
     db_pool_size: int = 10
     db_max_overflow: int = 20
+    # HTTP requests handled at once; 0 = the pool's size (pool + overflow).
+    # Keep it at or below both the pool and AnyIO's 40 worker threads (Phase 27).
+    max_concurrent_requests: int = 0
     # Prometheus scrape auth; unset = open in dev, disabled in production.
     metrics_token: str = ""
     admission_retry_after_seconds: int = 5
@@ -247,6 +256,22 @@ class Settings(BaseSettings):
             len(self.jwt_secret_key) < 32 or self.jwt_secret_key == self._DEV_JWT_SECRET
         ):
             raise ValueError("JWT_SECRET_KEY must be a random value of at least 32 characters")
+        # Access tokens are bearer credentials that cannot be revoked before
+        # they expire (revocation acts on the session at refresh time), so
+        # their lifetime bounds how long a stolen token works (Phase 27).
+        if self.jwt_expires_minutes < 1:
+            raise ValueError("JWT_EXPIRES_MINUTES must be at least 1")
+        if self.app_env == "production" and self.jwt_expires_minutes > MAX_PRODUCTION_ACCESS_MINUTES:
+            raise ValueError(
+                f"JWT_EXPIRES_MINUTES={self.jwt_expires_minutes} is too long for production "
+                f"(max {MAX_PRODUCTION_ACCESS_MINUTES}); sessions last SESSION_DAYS via refresh tokens"
+            )
+        if self.jwt_expires_minutes > MAX_PRODUCTION_ACCESS_MINUTES:
+            _log.warning("JWT_EXPIRES_MINUTES=%d: access tokens outlive revocation by that long; "
+                         "the default is 15 and production allows at most %d",
+                         self.jwt_expires_minutes, MAX_PRODUCTION_ACCESS_MINUTES)
+        if self.app_env == "production" and not 1 <= self.session_days <= 90:
+            raise ValueError("SESSION_DAYS must be between 1 and 90 in production")
         if self.cookie_samesite not in ("lax", "strict", "none"):
             raise ValueError("COOKIE_SAMESITE must be lax, strict or none")
         if self.cookie_samesite == "none" and self.cookie_secure is False:

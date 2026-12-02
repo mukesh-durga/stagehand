@@ -174,6 +174,17 @@ Found by `scripts/clean_install_check.sh` and `scripts/upgrade_check.py`.
 | A-RC-3 | Medium | **Unpinned lint tool.** A fresh dev install pulled the newest `ruff`, which reports 171 errors on unchanged code, so the first GitHub CI run would fail. | clean install #2 | **Fixed (P26)**: `ruff==0.15.18` pinned in both `pyproject.toml` files |
 | A-RC-4 | Info | **Runs queued on `main`'s legacy Redis list wait `REDISPATCH_AFTER_SECONDS` (300 s) after an upgrade.** Migration 0012 marks them dispatched, so only the sweeper's re-dispatch picks them up. This is by design, but was undocumented. | `upgrade_check.py --from main` | **Documented (P26)**: [release/MIGRATION.md](../release/MIGRATION.md) |
 
+### Final security remediation (P27), Phase 27
+
+| ID | Sev | Finding | Evidence | Status |
+|---|---|---|---|---|
+| A-P27-1 | High | **A burst of concurrent requests deadlocked the API.** Sync dependencies and routes run on AnyIO's 40 threads but share the DB pool (30 connections). Under a burst, every thread blocked waiting for a connection, while the requests holding connections needed a thread to finish and release them. The API answered nothing for 30 s (pool timeout), then failed every waiting request with a 500. | E2E: 480 concurrent requests → 480 `QueuePool limit … timed out` in the API log, 80 × 500, test timeout | **Fixed (P27)**: `ConcurrencyLimitMiddleware` admits at most pool-size requests; the rest wait in the event loop and get 503 + Retry-After after 10 s. `tests/test_concurrency_limit.py` (fails without the fix); the E2E finishes 480 requests in about 2.6 s |
+| S-P27-1 | Medium | **No Content-Security-Policy** (open since Phase 26). | — | **Fixed (P27)**: API deny-all CSP and headers; web strict CSP (meta + preview headers + `vercel.json`); `e2e/security.spec.ts` checks for zero violations on the production build |
+| S-P27-2 | Medium | **DNS rebinding and private-network egress for connectors.** The allowlist was by hostname only; an allowed name could resolve to loopback, RFC 1918 or the metadata service. | — | **Fixed (P27)**: `netpolicy.py` resolves once, validates every address and connects to the validated one; redirects are refused. `tests/test_egress_policy.py` |
+| S-P27-3 | Low | **Plugin registration was unbounded.** A plugin could register again after start-up, or overwrite another plugin's provider. | — | **Fixed (P27)**: sealed API, no shadowing, module-name check, audit log. Plugins remain unsandboxed, trusted code (documented) |
+| S-P27-4 | Low | **No upper bound on access-token lifetime.** The local `.env` used 1440 minutes. | `.env` | **Fixed (P27)**: production at most 60 minutes, `SESSION_DAYS` 1–90; local override corrected |
+| T-P27-1 | Info | **Concurrent API suites on one database interfere.** `test_admission_is_atomic_under_concurrency` commits real rows, and a concurrently running suite's global-capacity test counts them (1 of 9 concurrent full-suite runs). `test_other_users_resources_are_not_found` (Phase 24) was **not reproduced** in 82 runs. | 9 concurrent full runs, 73 targeted runs | Documented: run one suite per database (CI does) |
+
 ## Scenario verdicts
 
 These are the scenarios the program asked about specifically.

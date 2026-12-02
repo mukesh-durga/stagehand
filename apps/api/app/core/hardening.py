@@ -16,6 +16,7 @@ See docs/security.md.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 import uuid
@@ -209,14 +210,145 @@ class RequestIdMiddleware(BaseHTTPMiddleware):
         return response
 
 
+# --- request concurrency gate (Phase 27) ----------------------------------------------------
+
+# How long a request may wait for a slot before it is refused with 503.
+QUEUE_TIMEOUT_SECONDS = 10.0
+_UNGATED_PATHS = frozenset({"/health"})  # never touches the database
+
+
+def pool_capacity() -> int:
+    """Requests admitted at once: the database pool's total connections."""
+    s = get_settings()
+    return max(1, s.max_concurrent_requests or (s.db_pool_size + s.db_max_overflow))
+
+
+class ConcurrencyLimitMiddleware:
+    """Admit at most ``pool_capacity()`` HTTP requests at a time.
+
+    Sync dependencies and routes run on AnyIO's thread pool (40 threads) and
+    share the database pool (10 + 20 by default). Without a gate, a burst
+    larger than the pool deadlocks the process: every thread blocks waiting for
+    a connection, while the requests that hold connections need a thread to
+    finish and release them. Nothing progresses until the pool timeout, and the
+    waiting requests fail with 500s (found by the Phase 27 concurrent
+    authorization test; tests/test_concurrency_limit.py).
+
+    With the gate, a request waits for a slot *in the event loop*, where waiting
+    holds neither a thread nor a connection. One that cannot be admitted within
+    ``QUEUE_TIMEOUT_SECONDS`` is refused with 503 + Retry-After. WebSockets are
+    not gated: they hold a connection only while authenticating.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+        self._sem: asyncio.Semaphore | None = None
+        self._capacity = 0
+        self.waiting = 0
+        self.refused = 0
+
+    def _semaphore(self) -> asyncio.Semaphore:
+        cap = pool_capacity()
+        if self._sem is None or cap != self._capacity:
+            self._sem, self._capacity = asyncio.Semaphore(cap), cap
+        return self._sem
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope.get("path") in _UNGATED_PATHS:
+            await self.app(scope, receive, send)
+            return
+        sem = self._semaphore()
+        self.waiting += 1
+        try:
+            if sem.locked():
+                await asyncio.wait_for(sem.acquire(), timeout=QUEUE_TIMEOUT_SECONDS)
+            else:
+                await sem.acquire()  # a free slot: no suspension, no timer
+        except (TimeoutError, asyncio.TimeoutError):
+            self.refused += 1
+            logger.warning("request refused after %.1fs: all %d slots busy", QUEUE_TIMEOUT_SECONDS, self._capacity)
+            response = JSONResponse(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                content={"detail": {"error": "server_busy", "message": "Too many concurrent requests; retry shortly."}},
+                headers={"Retry-After": "1"},
+            )
+            await response(scope, receive, send)
+            return
+        finally:
+            self.waiting -= 1
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            sem.release()
+
+
+# The API serves JSON (and a WebSocket), never documents to render, so its
+# policy denies everything a browser could load or frame (Phase 27). The web
+# app's own CSP is set by its host; see apps/web/csp.mjs and docs/security.md.
+API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+_DOC_PATHS = ("/docs", "/redoc", "/openapi.json")  # dev only; they load Swagger UI from a CDN
+
+
+def security_headers(path: str, *, hsts: bool) -> list[tuple[bytes, bytes]]:
+    headers = [
+        (b"x-content-type-options", b"nosniff"),
+        (b"x-frame-options", b"DENY"),
+        (b"referrer-policy", b"no-referrer"),
+        (b"cross-origin-opener-policy", b"same-origin"),
+        (b"cross-origin-resource-policy", b"same-site"),
+        (b"permissions-policy", b"camera=(), microphone=(), geolocation=(), payment=(), usb=()"),
+    ]
+    if not path.startswith(_DOC_PATHS):
+        headers.append((b"content-security-policy", API_CSP.encode()))
+        headers.append((b"cache-control", b"no-store"))
+    if hsts:
+        headers.append((b"strict-transport-security", b"max-age=31536000; includeSubDomains"))
+    return headers
+
+
+class SecurityHeadersMiddleware:
+    """Add security response headers to every HTTP response (pure ASGI, so
+    streaming responses and errors raised in routes are covered).
+
+    A header a route set itself is kept (e.g. a route-specific Cache-Control).
+    HSTS is only sent when cookies are secure, i.e. behind HTTPS.
+    """
+
+    def __init__(self, app: ASGIApp, *, hsts: bool) -> None:
+        self.app = app
+        self.hsts = hsts
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        extra = security_headers(scope.get("path", ""), hsts=self.hsts)
+
+        async def send_with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers", []))
+                present = {k.lower() for k, _ in headers}
+                headers.extend((k, v) for k, v in extra if k not in present)
+                message["headers"] = headers
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     """Never leak stack traces or internals; log them with the request id."""
     rid = getattr(request.state, "request_id", None)
     logger.exception("unhandled error (request_id=%s)", rid, exc_info=exc)
     # Starlette's error middleware runs outside RequestIdMiddleware, so the
     # correlation header is set here too.
+    # Starlette's error middleware is outside every user middleware, so the
+    # security headers are added here too.
+    headers = {k.decode(): v.decode() for k, v in security_headers(request.url.path,
+                                                                    hsts=get_settings().secure_cookies)}
+    if rid:
+        headers["X-Request-ID"] = rid
     return JSONResponse(
         status_code=500,
         content={"detail": "Internal server error", "request_id": rid},
-        headers={"X-Request-ID": rid} if rid else None,
+        headers=headers,
     )

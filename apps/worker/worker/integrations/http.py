@@ -12,8 +12,12 @@ What it enforces for every connector:
   (``RetryManager``), which honours ``Retry-After``.
 * **Authentication** from the connection's secret, never from tool input.
 * **Idempotency keys** (``Idempotency-Key``) when the operation supplies one.
-* **No redirects** (``http.client`` does not follow them), a response size
-  limit, and JSON only.
+* **Destination checks at request time** (``netpolicy``): the hostname is
+  resolved once, every address is validated (no loopback for public names,
+  no private ranges unless allowed, never cloud metadata or link-local), and
+  the client connects to that validated address. This closes DNS rebinding.
+* **No redirects** (``http.client`` does not follow them; a 3xx is a refused
+  request), a response size limit, and JSON only.
 """
 
 from __future__ import annotations
@@ -30,6 +34,7 @@ from worker.integrations.config import ConnectionConfig
 from worker.integrations.errors import (
     IntegrationAuthError,
     IntegrationDeadlineError,
+    IntegrationEgressError,
     IntegrationNotFoundError,
     IntegrationProtocolError,
     IntegrationRateLimitedError,
@@ -38,6 +43,7 @@ from worker.integrations.errors import (
     IntegrationTimeoutError,
     IntegrationUnavailableError,
 )
+from worker.integrations.netpolicy import DestinationPolicy, Resolver, resolve_checked, system_resolver
 
 MAX_RESPONSE_BYTES = 1_000_000
 USER_AGENT = "stagehand-connector/1"
@@ -51,14 +57,21 @@ def _retry_after(value: str | None) -> float | None:
 
 
 class HttpClient:
-    def __init__(self, conn: ConnectionConfig, secret: str | None) -> None:
+    def __init__(self, conn: ConnectionConfig, secret: str | None, *,
+                 policy: DestinationPolicy | None = None, resolver: Resolver | None = None) -> None:
         self.conn = conn
         self._secret = secret
         parts = urlsplit(conn.base_url)
         self._https = parts.scheme == "https"
         self._host = parts.hostname or ""
-        self._port = parts.port
+        self._port = parts.port or (443 if self._https else 80)
         self._prefix = parts.path.rstrip("/")
+        if policy is None:
+            from worker.integrations.config import environment
+
+            policy = DestinationPolicy.from_env(environment())
+        self._policy = policy
+        self._resolver = resolver or system_resolver
 
     def __repr__(self) -> str:  # never show the secret
         return f"HttpClient({self.conn.name!r}, {self.conn.base_url!r})"
@@ -106,7 +119,21 @@ class HttpClient:
         kwargs: dict[str, Any] = {"timeout": min(self.conn.connect_timeout_ms / 1000, remaining_s)}
         if self._https:
             kwargs["context"] = ssl.create_default_context()
+        # Phase 0: resolve once and validate every address (DNS rebinding).
+        try:
+            addrs = resolve_checked(self._host, self._port, self._policy, self._resolver)
+        except IntegrationEgressError as exc:
+            exc.connection = name
+            raise
         conn = conn_cls(self._host, self._port, **kwargs)
+        # Connect to the validated address, never to a second resolution of the
+        # name. Host header and TLS (SNI + certificate) still use the hostname.
+        pinned = str(addrs[0])
+
+        def _connect_pinned(_addr: Any, timeout: Any = None, source: Any = None) -> socket.socket:
+            return socket.create_connection((pinned, self._port), timeout, source)
+
+        conn._create_connection = _connect_pinned  # type: ignore[attr-defined]
         try:
             # Phase 1: connect. A failure here means nothing reached the target.
             try:
@@ -162,6 +189,8 @@ class HttpClient:
             raise IntegrationRateLimitedError(msg, retry_after_s=_retry_after(retry_after), **kw)
         if status == 503:
             raise IntegrationUnavailableError(msg, retry_after_s=_retry_after(retry_after), **kw)
+        if 300 <= status < 400:
+            raise IntegrationRejectedError(f"{name}: HTTP {status} redirect not followed", **kw)
         if 400 <= status < 500:
             raise IntegrationRejectedError(msg, **kw)
         raise IntegrationServerError(msg, **kw)

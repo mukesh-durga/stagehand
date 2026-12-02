@@ -43,6 +43,8 @@ def register_provider(name: str, factory: ProviderFactory, *, pricing: Callable[
     """
     if name in _BUILTIN_PROVIDERS or not name.replace("_", "").isalnum() or name != name.lower():
         raise ProviderConfigError(f"invalid or reserved provider name {name!r}")
+    if name in _PROVIDERS and _PROVIDERS[name] is not factory:
+        raise ProviderConfigError(f"provider {name!r} is already registered")
     _PROVIDERS[name] = factory
     if pricing is not None:
         from worker.ai.pricing import register_pricing

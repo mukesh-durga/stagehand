@@ -184,6 +184,18 @@ worker with the reason. Example: [`infra/integrations/example.json`](../infra/in
   - the host must be in `INTEGRATION_ALLOWED_HOSTS` (default
     `127.0.0.1,localhost,::1`);
   - plain http only to loopback.
+- **Each request (Phase 27):** the host is resolved once and every address
+  is checked before connecting; the client then connects to that checked
+  address (no second lookup), so DNS rebinding cannot redirect it.
+  - Never allowed: cloud metadata, link-local, multicast and reserved
+    addresses.
+  - Loopback: only for `localhost`, `127.0.0.1` and `::1`.
+  - Private ranges: only inside `INTEGRATION_ALLOWED_PRIVATE_CIDRS` (for
+    example `10.20.0.0/16` for an internal service, or the Docker network
+    for `host.docker.internal`).
+  - Redirects: refused (`IntegrationRejectedError`), never followed.
+  - A refused destination raises `IntegrationEgressError` before anything
+    is sent. It is permanent and is not retried.
 - **Names:** unique, with no collision with existing tools.
 - **All or nothing:** every connection is validated before any is registered.
 
