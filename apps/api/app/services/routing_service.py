@@ -33,6 +33,9 @@ QUALITY_TYPES = (
     "field_accuracy",
     "json_schema",
     "tool_usage",
+    "tool_sequence",
+    "keyword_coverage",
+    "grounding",
     "llm_as_judge",
 )
 W_QUALITY, W_LATENCY, W_RESOURCE = 0.7, 0.2, 0.1

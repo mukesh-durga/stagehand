@@ -93,18 +93,42 @@ def score_tool_call(text: str, expected: float, _meta: dict) -> tuple[float, boo
     return (1.0 if ok else 0.0), tool_ok, {"expression": expr, "value": value}
 
 
-def _schema_valid(obj: Any, schema: dict[str, Any]) -> bool:
-    try:
-        import jsonschema
+_TYPES = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
 
-        jsonschema.validate(obj, schema)
-        return True
-    except ImportError:  # minimal fallback for the fixed schema used here
-        if not isinstance(obj, dict) or set(obj) - set(schema["properties"]):
-            return False
-        return all(k in obj for k in schema.get("required", []))
-    except Exception:  # noqa: BLE001 - any validation error
+
+def schema_valid(obj: Any, schema: dict[str, Any]) -> bool:
+    """Strict validator for the JSON Schema subset the eval tasks use: type
+    (object, array, string, integer, number, boolean, null), required,
+    properties, additionalProperties: false, enum, items.
+
+    Phase 19: before this, the scorer fell back to a key-only check whenever
+    ``jsonschema`` was not installed, which it never is in the worker
+    environment. Wrong types and values outside the enum passed."""
+    if "enum" in schema and obj not in schema["enum"]:
         return False
+    kind = schema.get("type")
+    if kind == "integer":
+        if not isinstance(obj, int) or isinstance(obj, bool):
+            return False
+    elif kind == "number":
+        if not isinstance(obj, (int, float)) or isinstance(obj, bool):
+            return False
+    elif kind is not None and not isinstance(obj, _TYPES[kind]):
+        return False
+    if isinstance(obj, dict):
+        props = schema.get("properties", {})
+        if any(k not in obj for k in schema.get("required", [])):
+            return False
+        if schema.get("additionalProperties") is False and set(obj) - set(props):
+            return False
+        return all(schema_valid(v, props[k]) for k, v in obj.items() if k in props)
+    if isinstance(obj, list) and "items" in schema:
+        return all(schema_valid(v, schema["items"]) for v in obj)
+    return True
+
+
+def _schema_valid(obj: Any, schema: dict[str, Any]) -> bool:
+    return schema_valid(obj, schema)
 
 
 def score_json_record(text: str, expected: dict[str, Any], meta: dict) -> tuple[float, bool, dict]:

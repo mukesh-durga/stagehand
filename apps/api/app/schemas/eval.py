@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 EVAL_TYPES = (
     "exact_match",
@@ -13,6 +13,9 @@ EVAL_TYPES = (
     "field_accuracy",
     "json_schema",
     "tool_usage",
+    "tool_sequence",
+    "keyword_coverage",
+    "grounding",
     "latency",
     "cost",
     "llm_as_judge",
@@ -27,6 +30,9 @@ QUALITY_EVAL_TYPES = (
     "field_accuracy",
     "json_schema",
     "tool_usage",
+    "tool_sequence",
+    "keyword_coverage",
+    "grounding",
     "llm_as_judge",
 )
 
@@ -47,6 +53,11 @@ class EvalRequest(BaseModel):
     labels: list[str] | None = None
     # field_accuracy: expected key -> value (numbers compared with tolerance).
     expected_fields: dict[str, Any] | None = None
+    # keyword_coverage / grounding (Phase 19): facts the answer must state,
+    # an optional word limit, and the source context the answer must stay within.
+    expected_keywords: list[str] | None = Field(default=None, max_length=50)
+    max_words: int | None = Field(default=None, ge=1, le=10_000)
+    context: str | None = Field(default=None, max_length=50_000)
 
 
 class EvalResultResponse(BaseModel):

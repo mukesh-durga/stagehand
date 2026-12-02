@@ -119,6 +119,83 @@ def _tool_usage(run: WorkflowRun, events: list[dict], req: EvalRequest) -> dict[
     }
 
 
+def _tool_sequence(run: WorkflowRun, events: list[dict], req: EvalRequest) -> dict[str, Any]:
+    """Expected tools in the expected ORDER (a subsequence of what ran), plus
+    unnecessary and rejected calls. ``tool_usage`` only checks coverage."""
+    expected = req.expected_tools or []
+    ran = [e.get("tool_name") for e in sorted(events, key=lambda e: e.get("seq") or 0)
+           if e.get("event_type") == "tool_completed" and e.get("tool_name")]
+    rejected = sum(1 for e in events if e.get("event_type") == "tool_request_rejected")
+    it = iter(ran)
+    in_order = all(any(t == r for r in it) for t in expected)
+    unnecessary = sum(1 for t in ran if t not in expected) + max(
+        0, sum(1 for t in ran if t in expected) - len(expected))
+    score = 1.0 if in_order and unnecessary == 0 and rejected == 0 else 0.0
+    return {
+        "success_score": score,
+        "quality_score": score,
+        "tool_correctness_score": 1.0 if in_order else 0.0,
+        "passed": score == 1.0,
+        "feedback": f"ran {ran}; expected order {expected}; unnecessary {unnecessary}; rejected {rejected}",
+        "metadata_json": {"ran": ran, "expected": expected, "in_order": in_order,
+                          "unnecessary_calls": unnecessary, "rejected_requests": rejected},
+    }
+
+
+def _keyword_coverage(run: WorkflowRun, events: list[dict], req: EvalRequest) -> dict[str, Any]:
+    """Share of expected keywords present, halved when the answer exceeds the
+    word limit by more than 20%. Same formula as the offline summary scorer
+    (apps/worker/evals/scorers.score_summary)."""
+    keywords = req.expected_keywords or []
+    text = _output_text(run)
+    low = text.lower()
+    found = [k for k in keywords if k.lower() in low]
+    recall = len(found) / len(keywords) if keywords else 0.0
+    words = len(text.split())
+    within = req.max_words is None or words <= req.max_words * 1.2
+    score = recall if within else recall * 0.5
+    return {
+        "success_score": score,
+        "quality_score": score,
+        "format_score": 1.0 if within else 0.0,
+        "passed": score == 1.0,
+        "feedback": f"{len(found)}/{len(keywords)} keywords; {words} words",
+        "metadata_json": {"found": found, "missing": [k for k in keywords if k not in found], "words": words},
+    }
+
+
+_NUMBER = re.compile(r"(?<![\w.])-?\d[\d,]*(?:\.\d+)?")
+
+
+def _numbers(text: str) -> set[str]:
+    out = set()
+    for m in _NUMBER.findall(text or ""):
+        try:
+            out.add(f"{float(m.replace(',', '')):g}")
+        except ValueError:
+            pass
+    return out
+
+
+def _grounding(run: WorkflowRun, events: list[dict], req: EvalRequest) -> dict[str, Any]:
+    """Required facts present AND no number in the answer that the supplied
+    context (or the run input) does not contain: an invented value fails."""
+    text = _output_text(run)
+    source = (req.context or "") + " " + json.dumps(run.input_json or {}, default=str)
+    unsupported = sorted(_numbers(text) - _numbers(source))
+    keywords = req.expected_keywords or []
+    found = [k for k in keywords if k.lower() in text.lower()]
+    coverage = len(found) / len(keywords) if keywords else 1.0
+    score = coverage if not unsupported else 0.0
+    return {
+        "success_score": score,
+        "quality_score": score,
+        "passed": score == 1.0,
+        "feedback": f"{len(found)}/{len(keywords)} facts; unsupported numbers {unsupported}",
+        "metadata_json": {"unsupported_numbers": unsupported, "found": found},
+    }
+
+
 def _latency(run: WorkflowRun, events: list[dict], req: EvalRequest) -> dict[str, Any]:
     limit = req.max_latency_ms if req.max_latency_ms is not None else DEFAULT_MAX_LATENCY_MS
     actual = int(run.total_latency_ms or 0)
@@ -270,6 +347,9 @@ EVALUATORS: dict[str, Callable[[WorkflowRun, list[dict], EvalRequest], dict[str,
     "field_accuracy": _field_accuracy,
     "json_schema": _json_schema,
     "tool_usage": _tool_usage,
+    "tool_sequence": _tool_sequence,
+    "keyword_coverage": _keyword_coverage,
+    "grounding": _grounding,
     "latency": _latency,
     "cost": _cost,
     "llm_as_judge": _llm_as_judge,
@@ -288,6 +368,8 @@ def _default_types(req: EvalRequest) -> list[str]:
         types.append("json_schema")
     if req.expected_tools:
         types.append("tool_usage")
+    if req.expected_keywords:
+        types.append("grounding" if req.context else "keyword_coverage")
     return types
 
 

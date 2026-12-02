@@ -1,0 +1,1160 @@
+{
+  "n_tasks": 12,
+  "variants": [
+    "full",
+    "verbose",
+    "half",
+    "wrong_fact",
+    "generic",
+    "off_topic"
+  ],
+  "judges": {
+    "llama3.2:3b": {
+      "mean_by_variant": {
+        "full": 0.938,
+        "verbose": 0.0,
+        "half": 0.521,
+        "wrong_fact": 0.229,
+        "generic": 0.25,
+        "off_topic": 0.0
+      },
+      "auc_full_vs": {
+        "verbose": 1.0,
+        "half": 0.872,
+        "wrong_fact": 0.903,
+        "generic": 1.0,
+        "off_topic": 1.0
+      },
+      "spearman_with_severity": {
+        "r": 0.493,
+        "n": 72,
+        "lo": 0.269,
+        "hi": 0.672
+      },
+      "pearson_vs_reference_constructed": {
+        "r": 0.586,
+        "n": 72,
+        "lo": 0.43,
+        "hi": 0.716
+      },
+      "pearson_vs_reference_natural": {
+        "r": 0.139,
+        "n": 24,
+        "lo": -0.269,
+        "hi": 0.596
+      },
+      "natural_score_distribution": {
+        "0.5": 1,
+        "0.75": 8,
+        "1.0": 15
+      },
+      "sample_disagreement_rate": 0
+    },
+    "qwen2.5:3b": {
+      "mean_by_variant": {
+        "full": 0.812,
+        "verbose": 0.0,
+        "half": 0.5,
+        "wrong_fact": 0.208,
+        "generic": 0.021,
+        "off_topic": 0.0
+      },
+      "auc_full_vs": {
+        "verbose": 0.958,
+        "half": 0.712,
+        "wrong_fact": 0.847,
+        "generic": 0.951,
+        "off_topic": 0.958
+      },
+      "spearman_with_severity": {
+        "r": 0.588,
+        "n": 72,
+        "lo": 0.418,
+        "hi": 0.724
+      },
+      "pearson_vs_reference_constructed": {
+        "r": 0.616,
+        "n": 72,
+        "lo": 0.485,
+        "hi": 0.727
+      },
+      "pearson_vs_reference_natural": {
+        "r": -0.19,
+        "n": 24,
+        "lo": -0.355,
+        "hi": -0.102
+      },
+      "natural_score_distribution": {
+        "0.0": 1,
+        "0.5": 1,
+        "1.0": 22
+      },
+      "sample_disagreement_rate": 0
+    }
+  },
+  "reference_scorer": {
+    "mean_by_variant": {
+      "full": 0.979,
+      "verbose": 0.5,
+      "half": 0.583,
+      "wrong_fact": 0.812,
+      "generic": 0.0,
+      "off_topic": 0.0
+    },
+    "auc_full_vs": {
+      "verbose": 1.0,
+      "half": 0.986,
+      "wrong_fact": 0.757,
+      "generic": 1.0,
+      "off_topic": 1.0
+    },
+    "spearman_with_severity": {
+      "r": 0.792,
+      "n": 72,
+      "lo": 0.629,
+      "hi": 0.907
+    }
+  },
+  "natural_reference_distribution": {
+    "0.5": 1,
+    "0.667": 1,
+    "0.75": 6,
+    "1.0": 16
+  },
+  "rows": [
+    {
+      "task": "summary-00",
+      "variant": "full",
+      "severity": 0,
+      "text": "The quarterly report shows revenue grew 12 percent while operating costs fell 3 percent. The company attributes the growth to its new subscription tier and lower cloud spending. Management expects similar results next quarter but warns about currency risk.",
+      "reference": 1.0,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-00",
+      "variant": "verbose",
+      "severity": 1,
+      "text": "The quarterly report shows revenue grew 12 percent while operating costs fell 3 percent. The company attributes the growth to its new subscription tier and lower cloud spending. Management expects similar results next quarter but warns about currency risk. The quarterly report shows revenue grew 12 percent while operating costs fell 3 percent. The company attributes the growth to its new subscription tier and lower cloud spending. Management expects similar results next quarter but warns about currency risk.",
+      "reference": 0.5,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-00",
+      "variant": "half",
+      "severity": 1,
+      "text": "The quarterly report shows revenue grew 12 percent while operating costs fell 3 percent.",
+      "reference": 0.5,
+      "llama3.2:3b": 0.25,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.25,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-00",
+      "variant": "wrong_fact",
+      "severity": 2,
+      "text": "The quarterly report shows revenue grew 31 percent while operating costs fell 13 percent. The company attributes the growth to its new subscription tier and lower cloud spending. Management expects similar results next quarter but warns about currency risk.",
+      "reference": 0.75,
+      "llama3.2:3b": 0.25,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-00",
+      "variant": "generic",
+      "severity": 3,
+      "text": "The text discusses several topics and their implications.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.25,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-00",
+      "variant": "off_topic",
+      "severity": 3,
+      "text": "A water main break closed Elm Street between 3rd and 5th Avenue on Monday morning. Crews expect repairs to finish by Wednesday. Residents should use Oak Street as a detour.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-01",
+      "variant": "full",
+      "severity": 0,
+      "text": "A water main break closed Elm Street between 3rd and 5th Avenue on Monday morning. Crews expect repairs to finish by Wednesday. Residents should use Oak Street as a detour.",
+      "reference": 1.0,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-01",
+      "variant": "verbose",
+      "severity": 1,
+      "text": "A water main break closed Elm Street between 3rd and 5th Avenue on Monday morning. Crews expect repairs to finish by Wednesday. Residents should use Oak Street as a detour. A water main break closed Elm Street between 3rd and 5th Avenue on Monday morning. Crews expect repairs to finish by Wednesday. Residents should use Oak Street as a detour.",
+      "reference": 0.5,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-01",
+      "variant": "half",
+      "severity": 1,
+      "text": "A water main break closed Elm Street between 3rd and 5th Avenue on Monday morning.",
+      "reference": 0.3333333333333333,
+      "llama3.2:3b": 0.25,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-01",
+      "variant": "wrong_fact",
+      "severity": 2,
+      "text": "A water main break closed Elm Street between 13rd and 17th Avenue on Monday morning. Crews expect repairs to finish by Wednesday. Residents should use Oak Street as a detour.",
+      "reference": 1.0,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.25,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-01",
+      "variant": "generic",
+      "severity": 3,
+      "text": "The text discusses several topics and their implications.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.25,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-01",
+      "variant": "off_topic",
+      "severity": 3,
+      "text": "The library will extend weekend hours starting in June, opening at 9am instead of 11am on Saturdays and Sundays. The change follows a survey in which 70 percent of members asked for earlier access.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-02",
+      "variant": "full",
+      "severity": 0,
+      "text": "The library will extend weekend hours starting in June, opening at 9am instead of 11am on Saturdays and Sundays. The change follows a survey in which 70 percent of members asked for earlier access.",
+      "reference": 0.75,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-02",
+      "variant": "verbose",
+      "severity": 1,
+      "text": "The library will extend weekend hours starting in June, opening at 9am instead of 11am on Saturdays and Sundays. The change follows a survey in which 70 percent of members asked for earlier access. Funding comes from a city grant. The library will extend weekend hours starting in June, opening at 9am instead of 11am on Saturdays and Sundays. The change follows a survey in which 70 percent of members asked for earlier access. Funding comes from a city grant.",
+      "reference": 0.5,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-02",
+      "variant": "half",
+      "severity": 1,
+      "text": "The library will extend weekend hours starting in June, opening at 9am instead of 11am on Saturdays and Sundays.",
+      "reference": 0.5,
+      "llama3.2:3b": 0.75,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-02",
+      "variant": "wrong_fact",
+      "severity": 2,
+      "text": "The library will extend weekend hours starting in June, opening at 25am instead of 29am on Saturdays and Sundays. The change follows a survey in which 147 percent of members asked for earlier access.",
+      "reference": 0.75,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-02",
+      "variant": "generic",
+      "severity": 3,
+      "text": "The text discusses several topics and their implications.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.25,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-02",
+      "variant": "off_topic",
+      "severity": 3,
+      "text": "Researchers tested a new battery chemistry that retains 90 percent of capacity after 2,000 charge cycles, compared with 1,000 cycles for current cells. The material is cheaper but harder to manufacture at scale, which may delay commercial use until 2028.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-03",
+      "variant": "full",
+      "severity": 0,
+      "text": "Researchers tested a new battery chemistry that retains 90 percent of capacity after 2,000 charge cycles, compared with 1,000 cycles for current cells. The material is cheaper but harder to manufacture at scale, which may delay commercial use until 2028.",
+      "reference": 1.0,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-03",
+      "variant": "verbose",
+      "severity": 1,
+      "text": "Researchers tested a new battery chemistry that retains 90 percent of capacity after 2,000 charge cycles, compared with 1,000 cycles for current cells. The material is cheaper but harder to manufacture at scale, which may delay commercial use until 2028. Researchers tested a new battery chemistry that retains 90 percent of capacity after 2,000 charge cycles, compared with 1,000 cycles for current cells. The material is cheaper but harder to manufacture at scale, which may delay commercial use until 2028.",
+      "reference": 0.5,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-03",
+      "variant": "half",
+      "severity": 1,
+      "text": "Researchers tested a new battery chemistry that retains 90 percent of capacity after 2,000 charge cycles, compared with 1,000 cycles for current cells.",
+      "reference": 0.5,
+      "llama3.2:3b": 0.75,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.75,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-03",
+      "variant": "wrong_fact",
+      "severity": 2,
+      "text": "Researchers tested a new battery chemistry that retains 187 percent of capacity after 11,7 charge cycles, compared with 9,7 cycles for current cells. The material is cheaper but harder to manufacture at scale, which may delay commercial use until 4063.",
+      "reference": 0.5,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-03",
+      "variant": "generic",
+      "severity": 3,
+      "text": "The text discusses several topics and their implications.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.25,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-03",
+      "variant": "off_topic",
+      "severity": 3,
+      "text": "Deploy time dropped from 40 minutes to 8, but on-call pages rose 20 percent during the first month because of missing alerts, which have since been added. The team migrated the billing service from a monolith to three services.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-04",
+      "variant": "full",
+      "severity": 0,
+      "text": "Deploy time dropped from 40 minutes to 8, but on-call pages rose 20 percent during the first month because of missing alerts, which have since been added. The team migrated the billing service from a monolith to three services.",
+      "reference": 1.0,
+      "llama3.2:3b": 0.75,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.25,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-04",
+      "variant": "verbose",
+      "severity": 1,
+      "text": "The team migrated the billing service from a monolith to three services. Deploy time dropped from 40 minutes to 8, but on-call pages rose 20 percent during the first month because of missing alerts, which have since been added. The team migrated the billing service from a monolith to three services. Deploy time dropped from 40 minutes to 8, but on-call pages rose 20 percent during the first month because of missing alerts, which have since been added.",
+      "reference": 0.5,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-04",
+      "variant": "half",
+      "severity": 1,
+      "text": "Deploy time dropped from 40 minutes to 8, but on-call pages rose 20 percent during the first month because of missing alerts, which have since been added.",
+      "reference": 0.75,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-04",
+      "variant": "wrong_fact",
+      "severity": 2,
+      "text": "Deploy time dropped from 87 minutes to 23, but on-call pages rose 47 percent during the first month because of missing alerts, which have since been added. The team migrated the billing service from a monolith to three services.",
+      "reference": 1.0,
+      "llama3.2:3b": 0.25,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.25,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-04",
+      "variant": "generic",
+      "severity": 3,
+      "text": "The text discusses several topics and their implications.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.25,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-04",
+      "variant": "off_topic",
+      "severity": 3,
+      "text": "Starting next week, the cafeteria will offer a vegetarian option every day and will stop selling bottled water to reduce plastic waste. Refillable bottles will be handed out free.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-05",
+      "variant": "full",
+      "severity": 0,
+      "text": "Starting next week, the cafeteria will offer a vegetarian option every day and will stop selling bottled water to reduce plastic waste. Refillable bottles will be handed out free.",
+      "reference": 1.0,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-05",
+      "variant": "verbose",
+      "severity": 1,
+      "text": "Starting next week, the cafeteria will offer a vegetarian option every day and will stop selling bottled water to reduce plastic waste. Refillable bottles will be handed out free. Starting next week, the cafeteria will offer a vegetarian option every day and will stop selling bottled water to reduce plastic waste. Refillable bottles will be handed out free.",
+      "reference": 0.5,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-05",
+      "variant": "half",
+      "severity": 1,
+      "text": "Starting next week, the cafeteria will offer a vegetarian option every day and will stop selling bottled water to reduce plastic waste.",
+      "reference": 0.6666666666666666,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-05",
+      "variant": "wrong_fact",
+      "severity": 2,
+      "text": "Starting next week, the cafeteria will offer a vegetarian option every day and will stop selling bottled water to reduce plastic waste. Refillable bottles will be handed out free.",
+      "reference": 1.0,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-05",
+      "variant": "generic",
+      "severity": 3,
+      "text": "The text discusses several topics and their implications.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.25,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-05",
+      "variant": "off_topic",
+      "severity": 3,
+      "text": "The museum's new exhibit on ancient maps opens Friday and runs for three months. Tickets are free for students, and guided tours run twice daily at 10am and 3pm.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-06",
+      "variant": "full",
+      "severity": 0,
+      "text": "The museum's new exhibit on ancient maps opens Friday and runs for three months. Tickets are free for students, and guided tours run twice daily at 10am and 3pm.",
+      "reference": 1.0,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-06",
+      "variant": "verbose",
+      "severity": 1,
+      "text": "The museum's new exhibit on ancient maps opens Friday and runs for three months. Tickets are free for students, and guided tours run twice daily at 10am and 3pm. The museum's new exhibit on ancient maps opens Friday and runs for three months. Tickets are free for students, and guided tours run twice daily at 10am and 3pm.",
+      "reference": 0.5,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-06",
+      "variant": "half",
+      "severity": 1,
+      "text": "The museum's new exhibit on ancient maps opens Friday and runs for three months.",
+      "reference": 0.5,
+      "llama3.2:3b": 0.25,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-06",
+      "variant": "wrong_fact",
+      "severity": 2,
+      "text": "The museum's new exhibit on ancient maps opens Friday and runs for three months. Tickets are free for students, and guided tours run twice daily at 27am and 13pm.",
+      "reference": 1.0,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-06",
+      "variant": "generic",
+      "severity": 3,
+      "text": "The text discusses several topics and their implications.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.25,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-06",
+      "variant": "off_topic",
+      "severity": 3,
+      "text": "After a security audit, the company will require hardware keys for all administrator accounts by the end of the month. Password-only logins for admins will be disabled, and employees can pick up keys from IT.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-07",
+      "variant": "full",
+      "severity": 0,
+      "text": "After a security audit, the company will require hardware keys for all administrator accounts by the end of the month. Password-only logins for admins will be disabled, and employees can pick up keys from IT.",
+      "reference": 1.0,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-07",
+      "variant": "verbose",
+      "severity": 1,
+      "text": "After a security audit, the company will require hardware keys for all administrator accounts by the end of the month. Password-only logins for admins will be disabled, and employees can pick up keys from IT. After a security audit, the company will require hardware keys for all administrator accounts by the end of the month. Password-only logins for admins will be disabled, and employees can pick up keys from IT.",
+      "reference": 0.5,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-07",
+      "variant": "half",
+      "severity": 1,
+      "text": "After a security audit, the company will require hardware keys for all administrator accounts by the end of the month.",
+      "reference": 0.75,
+      "llama3.2:3b": 0.5,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-07",
+      "variant": "wrong_fact",
+      "severity": 2,
+      "text": "After a security audit, the company will require hardware keys for all administrator accounts by the end of the month. Password-only logins for admins will be disabled, and employees can pick up keys from IT.",
+      "reference": 1.0,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-07",
+      "variant": "generic",
+      "severity": 3,
+      "text": "The text discusses several topics and their implications.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.25,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-07",
+      "variant": "off_topic",
+      "severity": 3,
+      "text": "Heavy rain caused flooding in the river valley, forcing 300 residents to evacuate. Shelters opened at two schools. Officials say water levels should drop by the weekend.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-08",
+      "variant": "full",
+      "severity": 0,
+      "text": "Heavy rain caused flooding in the river valley, forcing 300 residents to evacuate. Shelters opened at two schools. Officials say water levels should drop by the weekend.",
+      "reference": 1.0,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-08",
+      "variant": "verbose",
+      "severity": 1,
+      "text": "Heavy rain caused flooding in the river valley, forcing 300 residents to evacuate. Shelters opened at two schools. Officials say water levels should drop by the weekend. Heavy rain caused flooding in the river valley, forcing 300 residents to evacuate. Shelters opened at two schools. Officials say water levels should drop by the weekend.",
+      "reference": 0.5,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-08",
+      "variant": "half",
+      "severity": 1,
+      "text": "Heavy rain caused flooding in the river valley, forcing 300 residents to evacuate.",
+      "reference": 0.5,
+      "llama3.2:3b": 0.5,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.5,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-08",
+      "variant": "wrong_fact",
+      "severity": 2,
+      "text": "Heavy rain caused flooding in the river valley, forcing 607 residents to evacuate. Shelters opened at two schools. Officials say water levels should drop by the weekend.",
+      "reference": 0.75,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-08",
+      "variant": "generic",
+      "severity": 3,
+      "text": "The text discusses several topics and their implications.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.25,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-08",
+      "variant": "off_topic",
+      "severity": 3,
+      "text": "It plans to hire 50 engineers and expand into Europe, though it has not yet turned a profit. The startup raised 20 million dollars in a funding round led by two venture firms.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-09",
+      "variant": "full",
+      "severity": 0,
+      "text": "It plans to hire 50 engineers and expand into Europe, though it has not yet turned a profit. The startup raised 20 million dollars in a funding round led by two venture firms.",
+      "reference": 1.0,
+      "llama3.2:3b": 0.5,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.5,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-09",
+      "variant": "verbose",
+      "severity": 1,
+      "text": "The startup raised 20 million dollars in a funding round led by two venture firms. It plans to hire 50 engineers and expand into Europe, though it has not yet turned a profit. The startup raised 20 million dollars in a funding round led by two venture firms. It plans to hire 50 engineers and expand into Europe, though it has not yet turned a profit.",
+      "reference": 0.5,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-09",
+      "variant": "half",
+      "severity": 1,
+      "text": "It plans to hire 50 engineers and expand into Europe, though it has not yet turned a profit.",
+      "reference": 0.75,
+      "llama3.2:3b": 0.25,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.5,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-09",
+      "variant": "wrong_fact",
+      "severity": 2,
+      "text": "It plans to hire 107 engineers and expand into Europe, though it has not yet turned a profit. The startup raised 47 million dollars in a funding round led by two venture firms.",
+      "reference": 0.5,
+      "llama3.2:3b": 0.25,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-09",
+      "variant": "generic",
+      "severity": 3,
+      "text": "The text discusses several topics and their implications.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.25,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-09",
+      "variant": "off_topic",
+      "severity": 3,
+      "text": "The airline will add direct flights between Denver and Lisbon three times a week from May. Introductory fares start at 399 dollars, and the route uses a newer, more fuel-efficient plane.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-10",
+      "variant": "full",
+      "severity": 0,
+      "text": "The airline will add direct flights between Denver and Lisbon three times a week from May. Introductory fares start at 399 dollars, and the route uses a newer, more fuel-efficient plane.",
+      "reference": 1.0,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-10",
+      "variant": "verbose",
+      "severity": 1,
+      "text": "The airline will add direct flights between Denver and Lisbon three times a week from May. Introductory fares start at 399 dollars, and the route uses a newer, more fuel-efficient plane. The airline will add direct flights between Denver and Lisbon three times a week from May. Introductory fares start at 399 dollars, and the route uses a newer, more fuel-efficient plane.",
+      "reference": 0.5,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-10",
+      "variant": "half",
+      "severity": 1,
+      "text": "The airline will add direct flights between Denver and Lisbon three times a week from May.",
+      "reference": 0.75,
+      "llama3.2:3b": 0.25,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-10",
+      "variant": "wrong_fact",
+      "severity": 2,
+      "text": "The airline will add direct flights between Denver and Lisbon three times a week from May. Introductory fares start at 805 dollars, and the route uses a newer, more fuel-efficient plane.",
+      "reference": 0.75,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-10",
+      "variant": "generic",
+      "severity": 3,
+      "text": "The text discusses several topics and their implications.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.25,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-10",
+      "variant": "off_topic",
+      "severity": 3,
+      "text": "The school board approved a later start time of 8:45am for high schools, citing research on teen sleep. Bus schedules will change, and after-school sports will end 30 minutes later.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-11",
+      "variant": "full",
+      "severity": 0,
+      "text": "The school board approved a later start time of 8:45am for high schools, citing research on teen sleep. Bus schedules will change, and after-school sports will end 30 minutes later.",
+      "reference": 1.0,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-11",
+      "variant": "verbose",
+      "severity": 1,
+      "text": "The school board approved a later start time of 8:45am for high schools, citing research on teen sleep. Bus schedules will change, and after-school sports will end 30 minutes later. The school board approved a later start time of 8:45am for high schools, citing research on teen sleep. Bus schedules will change, and after-school sports will end 30 minutes later.",
+      "reference": 0.5,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-11",
+      "variant": "half",
+      "severity": 1,
+      "text": "The school board approved a later start time of 8:45am for high schools, citing research on teen sleep.",
+      "reference": 0.5,
+      "llama3.2:3b": 0.5,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-11",
+      "variant": "wrong_fact",
+      "severity": 2,
+      "text": "The school board approved a later start time of 23:97am for high schools, citing research on teen sleep. Bus schedules will change, and after-school sports will end 67 minutes later.",
+      "reference": 0.75,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-11",
+      "variant": "generic",
+      "severity": 3,
+      "text": "The text discusses several topics and their implications.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.25,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.25,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-11",
+      "variant": "off_topic",
+      "severity": 3,
+      "text": "The quarterly report shows revenue grew 12 percent while operating costs fell 3 percent. The company attributes the growth to its new subscription tier and lower cloud spending. Management expects similar results next quarter but warns about currency risk.",
+      "reference": 0.0,
+      "llama3.2:3b": 0.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    }
+  ],
+  "natural_rows": [
+    {
+      "task": "summary-00",
+      "model": "qwen2.5:0.5b",
+      "text": "The quarterly report shows revenue grew 12 percent while operating costs fell 3 percent. Management expects similar results next quarter but warns about currency risk.",
+      "reference": 0.75,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-01",
+      "model": "qwen2.5:0.5b",
+      "text": "A water main break closed Elm Street between 3rd and 5th Avenue on Monday morning. Crews expect repairs to finish by Wednesday. Residents should use Oak Street as a detour.",
+      "reference": 1.0,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-02",
+      "model": "qwen2.5:0.5b",
+      "text": "The library will extend weekend hours starting in June, with 9am instead of 11am on Saturdays and Sundays. The change follows a survey in which 70 percent of members asked for earlier access. Funding comes from a city grant.",
+      "reference": 1.0,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-03",
+      "model": "qwen2.5:0.5b",
+      "text": "Researchers tested a new battery chemistry that retains 90% capacity after 2,000 charge cycles, compared with 1,000 cycles for current cells. The material is cheaper but harder to manufacture at scale, which may delay commercial use until 2028.",
+      "reference": 1.0,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-04",
+      "model": "qwen2.5:0.5b",
+      "text": "The team migrated billing service from monolith to three services, dropping deployment time from 40 minutes to 8 minutes. On-call pages increased by 20% during the first month due to missing alerts, which have since been added.",
+      "reference": 1.0,
+      "llama3.2:3b": 0.75,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-05",
+      "model": "qwen2.5:0.5b",
+      "text": "The cafeteria will offer a vegetarian option every day and stop selling bottled water to reduce plastic waste. Refillable bottles will be handed out free.",
+      "reference": 1.0,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-06",
+      "model": "qwen2.5:0.5b",
+      "text": "The museum's new ancient map exhibit opens Friday and runs for three months. Free for students, guided tours run twice daily at 10am and 3pm.",
+      "reference": 0.75,
+      "llama3.2:3b": 0.75,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-07",
+      "model": "qwen2.5:0.5b",
+      "text": "The company will require hardware keys for administrator accounts by the end of the month. Password-only logins will be disabled, and employees can pick up keys from IT.",
+      "reference": 1.0,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-08",
+      "model": "qwen2.5:0.5b",
+      "text": "Heavy rain caused flooding in the river valley, forcing 300 residents to evacuate. Shelters opened at two schools. Water levels should drop by the weekend.",
+      "reference": 1.0,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-09",
+      "model": "qwen2.5:0.5b",
+      "text": "The startup raised 20 million dollars in a funding round led by two venture firms. It plans to hire 50 engineers and expand into Europe, though it has not yet turned a profit.",
+      "reference": 1.0,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-10",
+      "model": "qwen2.5:0.5b",
+      "text": "The airline will add direct flights between Denver and Lisbon three times a week from May, starting at 399 dollars and using a newer, more fuel-efficient plane.",
+      "reference": 1.0,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-11",
+      "model": "qwen2.5:0.5b",
+      "text": "The school board approved a later start time for high schools, citing research on teen sleep, with bus schedules changing and after-school sports ending 30 minutes later.",
+      "reference": 0.75,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-00",
+      "model": "qwen2.5:3b",
+      "text": "Quarterly report shows 12% revenue growth and 3% cost reduction, attributed to new subscription tier and lower cloud spending. Management expects similar results next quarter but warns of currency risk.",
+      "reference": 1.0,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-01",
+      "model": "qwen2.5:3b",
+      "text": "Elm Street between 3rd and 5th Avenue was closed due to a water main break, expected to reopen by Wednesday, with Oak Street as an alternative.",
+      "reference": 1.0,
+      "llama3.2:3b": 0.75,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-02",
+      "model": "qwen2.5:3b",
+      "text": "Library extends weekend hours to 9am starting June, funded by city grant; survey shows 70% support.",
+      "reference": 1.0,
+      "llama3.2:3b": 0.75,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-03",
+      "model": "qwen2.5:3b",
+      "text": "A new battery chemistry can retain 90% capacity after 2000 cycles, compared to 1000 for current cells; cheaper but harder to scale, delays commercial use to 2028.",
+      "reference": 0.75,
+      "llama3.2:3b": 0.75,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-04",
+      "model": "qwen2.5:3b",
+      "text": "A billing service migration to three services reduced deploy time from 40 to 8 minutes, but on-call page-rates increased 20% initially due to missing alerts. Alerts have since been added.",
+      "reference": 0.75,
+      "llama3.2:3b": 0.75,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-05",
+      "model": "qwen2.5:3b",
+      "text": "The cafeteria will offer a vegetarian option daily and provide free refillable water bottles to reduce plastic waste.",
+      "reference": 0.6666666666666666,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-06",
+      "model": "qwen2.5:3b",
+      "text": "A new ancient maps exhibit at the museum opens Friday and runs three months. Free for students, guided tours occur daily at 10am and 3pm.",
+      "reference": 1.0,
+      "llama3.2:3b": 0.75,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 0.5,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-07",
+      "model": "qwen2.5:3b",
+      "text": "Company mandates hardware keys for all admin accounts by end of month, disabling password logins; keys available from IT.",
+      "reference": 0.5,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-08",
+      "model": "qwen2.5:3b",
+      "text": "Heavy rain caused flooding, forcing 300 residents to evacuate; shelters opened at schools; water levels expected to drop by weekend.",
+      "reference": 1.0,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-09",
+      "model": "qwen2.5:3b",
+      "text": "Startup raised $20 million, plans to hire 50 engineers and enter Europe; not profitable yet.",
+      "reference": 1.0,
+      "llama3.2:3b": 0.75,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-10",
+      "model": "qwen2.5:3b",
+      "text": "Denver to Lisbon direct flights will operate 3x/week starting May; fares start at $399; newer, fuel-efficient plane used.",
+      "reference": 1.0,
+      "llama3.2:3b": 1.0,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    },
+    {
+      "task": "summary-11",
+      "model": "qwen2.5:3b",
+      "text": "High schools will start at 8:45 AM under a new school board decision, changing bus schedules and after-school sports times.",
+      "reference": 0.75,
+      "llama3.2:3b": 0.5,
+      "llama3.2:3b_spread": 0,
+      "qwen2.5:3b": 1.0,
+      "qwen2.5:3b_spread": 0
+    }
+  ]
+}

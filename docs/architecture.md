@@ -16,6 +16,7 @@ references:
 - [router.md](router.md)
 - [budgets.md](budgets.md)
 - [evals.md](evals.md)
+- [eval-suite.md](eval-suite.md)
 - [observability.md](observability.md)
 - [security.md](security.md)
 - [performance.md](performance.md)
@@ -222,6 +223,7 @@ flowchart LR
 | Security / multi-tenancy | yes | 29 security tests (IDOR probes, tokens, limits) | **not independently audited** |
 | Observability (metrics, batched traces, ops page) | yes | tests + container end-to-end | no alerting rules shipped |
 | Adaptive routing on real models | yes | Phase 18: production policies in simulation (50 seeds), offline replay (30 orderings) and an online experiment with real inference ([routing.md](routing.md)) | small task set; one machine; few online seeds |
+| Agent-quality evaluation | measured | Phase 19: 63-task suite through the real engine on 3 local models, split-guarded (tuning/dev/held-out/adversarial), bootstrap intervals, hand review of unauthorized-tool answers; judge validity checked against constructed degradations ([eval-suite.md](eval-suite.md)) | synthetic tasks, one annotator; small models falsely claimed unauthorized actions in 5 of 36 runs (engine blocked the actions) |
 | Infra scaling numbers | measured | `infra_bench.py`, 3 repetitions, one laptop | mock latency; **not** production capacity |
 | Original "−50% cost" routing benchmark | **simulated** | `routing_benchmark.py` | modeled outcomes; kept for history only |
 | CI on GitHub | written | executed locally via `scripts/ci_local.sh` | **not yet run on GitHub** |

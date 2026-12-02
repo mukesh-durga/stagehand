@@ -45,8 +45,8 @@ Disk free at start: 108 GiB.
 | 15 | Distributed correctness & advanced fault injection | done (API 236, worker 258) | see git log |
 | 16 | Dynamic agent execution & tool calling | done (API 243, worker 268, web 10) | see git log |
 | 17 | Cancellation-aware provider execution | done (API 243, worker 278, web 10) | see git log |
-| 18 | Live adaptive routing & nonstationary learning | done (API 254, worker 306 + P19 drafts, web 11) | see git log |
-| 19 | Evaluation framework expansion | pending | |
+| 18 | Live adaptive routing & nonstationary learning | done (API 254, worker 306, web 11) | see git log |
+| 19 | Evaluation framework expansion | done (API 257, worker 321, web 11) | see git log |
 | 20 | Auth, sessions, tenant isolation | pending | |
 | 21 | Durability overhead & DB performance | pending | |
 | 22 | Reliable event delivery & frontend UX | pending | |
@@ -125,6 +125,21 @@ Disk free at start: 108 GiB.
   shifting workloads. No algorithms beyond the five required. Evidence kept in
   three labelled kinds: simulated / offline replay / online (real Ollama).
 
+- E7. Phase 19: splits tuning/dev/heldout/adversarial with a `tasks_for(purpose)`
+  guard (raises SplitLeakError); routing dataset's held-out 82 unchanged.
+  Suite of 63 deterministic tasks through the real engine (3 local models x
+  structured/native). Three scorer defects found and fixed, with rows rescored
+  without new model calls: (1) the JSON scorer only checked keys without
+  jsonschema (0 published scores changed); (2) the unsupported-number
+  evidence lacked tool outputs; (3) empty/markup answers counted as completed.
+  The abstention phrase list was widened after reading answers, so the
+  unauthorized-tool numbers are from a hand review (one annotator, not blind)
+  instead. Finding: small models falsely claimed unauthorized actions in 5/36
+  runs. An output-claim check was NOT implemented (documented limitation).
+  Judge: the 0.14 is range restriction (constructed-order r 0.59/0.62); the
+  two-sample spread never varied (0/192). API evaluators keyword_coverage,
+  tool_sequence, grounding close the A-EV-5 scorer gap.
+
 ## Phase backlog from the audit
 
 - P15: A-DX-1..8, S-DX-1..3, A-TL-6, A-TR-2/3/5.
@@ -138,22 +153,17 @@ Disk free at start: 108 GiB.
 
 ## Next task
 
-Phase 19 (evaluation framework expansion). Apply
-`scratchpad/p19_splits_patch.py` equivalent: dataset.py explore -> tuning/dev
-(heldout unchanged) and routing_experiment.py via splits.tasks_for (rerun replay
-to confirm identical numbers). Expand sparse suite categories, run suite
-(qwen2.5 0.5b/3b, llama3.2:3b; structured + native) and judge investigation
-(llama3.2:3b, qwen2.5:3b), write docs/eval-suite.md, update evals.md /
-audit A-EV-3/-4/-5(scorer gap). Online routing result: no learner beat
-always-strong/rule at 80 steps; sliding window best learner (docs/routing.md).
-
-Phase 19 drafted early (NOT part of the Phase 18 commit; stage selectively):
-new evals/suite.py (52 agent-quality tasks, real engine, deterministic
-references, recovery via in-memory progress + injected crash), evals/splits.py
-(tuning/dev/heldout/adversarial + tasks_for guard), tests/test_eval_suite.py,
-evals/scorers.py strict schema_valid (finding: worker venv has no jsonschema,
-so the JSON scorer only checked keys), apps/api/benchmarks/judge_investigation.py
-(constructed degradations with known order). Still to do after the Phase 18
-commit: dataset.py split explore -> tuning/dev (heldout unchanged) and
-routing_experiment.py to use splits.tasks_for; rescore logged json tasks with
-the strict validator; run suite + judge investigation; docs/eval-suite.md.
+Phase 20 (auth, sessions, tenant isolation). Plan from the code reading:
+- users.role (user/admin); sessions table; short-lived access JWT with `sid`
+  and role, checked against the session row.
+- Opaque refresh tokens stored hashed, rotation with reuse detection that
+  revokes the whole family.
+- HttpOnly + SameSite cookies, plus a double-submit CSRF token for
+  cookie-authenticated unsafe methods. Bearer header still accepted (tests,
+  scripts).
+- WebSocket: current subprotocol bearer, or cookie plus an Origin check.
+- Admin-only /ops/*, /metrics and recovery operations.
+- Endpoint-specific rate-limit failure policy: auth and sensitive mutations
+  fail closed when Redis is down (app/core/hardening.py currently fails open).
+- Redaction allowlist; tests; frontend cookie and refresh flow.
+- Audit items A-SEC-3, -4, -6, -9, -10.

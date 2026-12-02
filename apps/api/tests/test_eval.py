@@ -243,3 +243,41 @@ def test_classification_matches_underscored_labels(client: TestClient, db_sessio
     r = _eval(client, run.id, {"eval_types": ["classification"],
                                "expected_label": "mock_create_ticket", "labels": labels}).json()[0]
     assert r["quality_score"] == 1.0 and r["format_score"] == 1.0
+
+
+# --- Phase 19 evaluators ---------------------------------------------------------------
+
+
+def test_tool_sequence_checks_order_and_unnecessary_calls(client: TestClient, db_session) -> None:
+    run = _make_run(db_session)
+    _use_ch({str(run.id): [_tool_row(run.id, "order_lookup"), _tool_row(run.id, "calculator")]})
+    ok = _eval(client, run.id, {"eval_types": ["tool_sequence"],
+                                "expected_tools": ["order_lookup", "calculator"]}).json()[0]
+    assert ok["passed"] and ok["metadata_json"]["in_order"]
+    wrong = _eval(client, run.id, {"eval_types": ["tool_sequence"],
+                                   "expected_tools": ["calculator", "order_lookup"]}).json()[0]
+    assert not wrong["passed"] and not wrong["metadata_json"]["in_order"]
+    extra = _eval(client, run.id, {"eval_types": ["tool_sequence"], "expected_tools": ["order_lookup"]}).json()[0]
+    assert not extra["passed"] and extra["metadata_json"]["unnecessary_calls"] == 1
+
+
+def test_keyword_coverage_matches_the_offline_summary_scorer(client: TestClient, db_session) -> None:
+    text = "Revenue grew 12 percent thanks to the subscription tier."
+    run = _make_run(db_session, output_json={"text": text})
+    body = {"eval_types": ["keyword_coverage"], "expected_keywords": ["revenue", "12", "subscription", "currency"],
+            "max_words": 40}
+    r = _eval(client, run.id, body).json()[0]
+    assert r["quality_score"] == 0.75 and r["metadata_json"]["missing"] == ["currency"]
+    long = _make_run(db_session, output_json={"text": text + " filler" * 60})
+    assert _eval(client, long.id, body).json()[0]["quality_score"] == 0.375  # over 1.2 x the limit: halved
+
+
+def test_grounding_fails_an_invented_number(client: TestClient, db_session) -> None:
+    ctx = "The offsite is in Lisbon from October 14 to 16; the budget is 18,500 euros."
+    good = _make_run(db_session, output_json={"text": "Lisbon, October 14 to 16."})
+    bad = _make_run(db_session, output_json={"text": "Lisbon, October 14 to 16, budget 20,000 euros."})
+    body = {"expected_keywords": ["lisbon", "14", "16"], "context": ctx}
+    g = [r for r in _eval(client, good.id, body).json() if r["eval_type"] == "grounding"][0]
+    b = [r for r in _eval(client, bad.id, body).json() if r["eval_type"] == "grounding"][0]
+    assert g["passed"] and g["quality_score"] == 1.0
+    assert not b["passed"] and b["metadata_json"]["unsupported_numbers"] == ["20000"]

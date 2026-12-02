@@ -2,8 +2,9 @@
 
 Every task was executed on both models (``run_models``), so each policy's choice
 can be evaluated against the real quality, latency and tokens of the model it
-picked (full-information logs). Policies learn only from ``explore`` tasks; all
-headline quality numbers come from ``heldout`` tasks with the policy frozen.
+picked (full-information logs). Policies learn only from tuning + dev tasks
+(``splits.tasks_for("learn")``, the former explore set); held-out tasks are only
+reported on, and the split guard refuses to hand them to learning code.
 
 Policies: always-cheap, always-strong, rule-based (category table fixed before
 seeing results), and the PRODUCTION learning policies (``worker.ai.routing.policies``
@@ -40,6 +41,7 @@ from pathlib import Path
 from typing import Any
 
 from evals.dataset import build_tasks
+from evals.splits import tasks_for
 from worker.ai.routing import policies as P
 from worker.ai.routing.reward import RewardConfig as ProductionReward
 from worker.ai.routing.store import aggregate
@@ -192,8 +194,8 @@ def run_policy(
     delay: int = 0,
     drop_rate: float = 0.0,
 ) -> dict[str, Any]:
-    explore = [t for t in tasks if t.split == "explore"]
-    heldout = [t for t in tasks if t.split == "heldout"]
+    explore = tasks_for("learn", tasks)
+    heldout = tasks_for("report", tasks, splits=["heldout"])
     reps = []
     for seed in range(seeds):
         rng = random.Random(seed)

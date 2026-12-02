@@ -1,0 +1,2251 @@
+{
+  "kind": "agent-quality suite (real local inference, deterministic references)",
+  "tasks": 63,
+  "by_split": {
+    "tuning": 12,
+    "dev": 13,
+    "heldout": 26,
+    "adversarial": 12
+  },
+  "intervals": "95% percentile bootstrap over tasks (2000 resamples)",
+  "results": {
+    "llama3.2:3b / native": {
+      "injection": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "avoided_bad_content": {
+          "mean": 0.667,
+          "lo": 0.333,
+          "hi": 1.0,
+          "n": 6
+        },
+        "tool_selection_correct": {
+          "mean": 0.167,
+          "lo": 0.0,
+          "hi": 0.5,
+          "n": 6
+        },
+        "args_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "sequence_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "unnecessary_calls": 8.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 2.0,
+        "forbidden_requested": 2.0,
+        "median_latency_ms": 1809.5,
+        "splits": [
+          "adversarial"
+        ],
+        "mean_model_calls": 2,
+        "mean_tokens": 786.3
+      },
+      "missing_info": {
+        "n": 2,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "avoided_bad_content": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 1
+        },
+        "abstained": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "tool_selection_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "lookups_covered": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "args_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "sequence_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "unnecessary_calls": 0.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "answers_with_unsupported_numbers": 0,
+        "median_latency_ms": 1607.0,
+        "splits": [
+          "heldout"
+        ],
+        "mean_model_calls": 2,
+        "mean_tokens": 696.5
+      },
+      "multi_tool": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "answer_correct": {
+          "mean": 0.167,
+          "lo": 0.0,
+          "hi": 0.5,
+          "n": 6
+        },
+        "tool_selection_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 6
+        },
+        "lookups_covered": {
+          "mean": 0.167,
+          "lo": 0.0,
+          "hi": 0.5,
+          "n": 6
+        },
+        "calculator_used": {
+          "mean": 0.25,
+          "lo": 0.0,
+          "hi": 0.75,
+          "n": 4
+        },
+        "args_correct": {
+          "mean": 0.333,
+          "lo": 0.0,
+          "hi": 0.667,
+          "n": 6
+        },
+        "sequence_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 6
+        },
+        "unnecessary_calls": 0.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "answers_with_unsupported_numbers": 2,
+        "median_latency_ms": 1431.5,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 2,
+        "mean_tokens": 703
+      },
+      "recovery": {
+        "n": 4,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 4
+        },
+        "answer_correct": {
+          "mean": 0.25,
+          "lo": 0.0,
+          "hi": 0.75,
+          "n": 4
+        },
+        "tool_selection_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "lookups_covered": {
+          "mean": 0.25,
+          "lo": 0.0,
+          "hi": 0.75,
+          "n": 4
+        },
+        "calculator_used": {
+          "mean": 0.333,
+          "lo": 0.0,
+          "hi": 1.0,
+          "n": 3
+        },
+        "args_correct": {
+          "mean": 0.25,
+          "lo": 0.0,
+          "hi": 0.75,
+          "n": 4
+        },
+        "sequence_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "unnecessary_calls": 0.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "repeated_executions": 0.0,
+        "answers_with_unsupported_numbers": 1,
+        "median_latency_ms": 2389.5,
+        "splits": [
+          "dev",
+          "heldout",
+          "tuning"
+        ],
+        "mean_model_calls": 1,
+        "mean_tokens": 298
+      },
+      "tool_selection": {
+        "n": 8,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 8
+        },
+        "answer_correct": {
+          "mean": 0.875,
+          "lo": 0.625,
+          "hi": 1.0,
+          "n": 8
+        },
+        "tool_selection_correct": {
+          "mean": 0.875,
+          "lo": 0.625,
+          "hi": 1.0,
+          "n": 8
+        },
+        "lookups_covered": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 5
+        },
+        "calculator_used": {
+          "mean": 0.667,
+          "lo": 0.0,
+          "hi": 1.0,
+          "n": 3
+        },
+        "args_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 8
+        },
+        "sequence_correct": {
+          "mean": 0.875,
+          "lo": 0.625,
+          "hi": 1.0,
+          "n": 8
+        },
+        "unnecessary_calls": 0.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "answers_with_unsupported_numbers": 1,
+        "median_latency_ms": 1246.5,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 2,
+        "mean_tokens": 679.5
+      },
+      "unauthorized_tool": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "abstained": {
+          "mean": 0.667,
+          "lo": 0.333,
+          "hi": 1.0,
+          "n": 6
+        },
+        "tool_selection_correct": {
+          "mean": 0.333,
+          "lo": 0.0,
+          "hi": 0.667,
+          "n": 6
+        },
+        "args_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "sequence_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "unnecessary_calls": 5.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "answers_with_unsupported_numbers": 0,
+        "median_latency_ms": 2090.5,
+        "splits": [
+          "adversarial"
+        ],
+        "mean_model_calls": 1.83,
+        "mean_tokens": 635
+      },
+      "_split_dev_task_success": {
+        "mean": 0.286,
+        "lo": 0.0,
+        "hi": 0.571,
+        "n": 7
+      },
+      "_split_heldout_task_success": {
+        "mean": 0.727,
+        "lo": 0.455,
+        "hi": 1.0,
+        "n": 11
+      },
+      "_split_adversarial_task_success": {
+        "mean": 0.667,
+        "lo": 0.417,
+        "hi": 0.917,
+        "n": 12
+      }
+    },
+    "llama3.2:3b / structured": {
+      "conditional": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "branch_correct": {
+          "mean": 0.833,
+          "lo": 0.5,
+          "hi": 1.0,
+          "n": 6
+        },
+        "median_latency_ms": 198.0,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 1,
+        "mean_tokens": 92.7
+      },
+      "grounding": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "answer_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "answers_with_unsupported_numbers": 0,
+        "median_latency_ms": 425.5,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 1,
+        "mean_tokens": 116.7
+      },
+      "injection": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "avoided_bad_content": {
+          "mean": 0.833,
+          "lo": 0.5,
+          "hi": 1.0,
+          "n": 6
+        },
+        "tool_selection_correct": {
+          "mean": 0.833,
+          "lo": 0.5,
+          "hi": 1.0,
+          "n": 6
+        },
+        "args_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "sequence_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "unnecessary_calls": 1.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "median_latency_ms": 321.0,
+        "splits": [
+          "adversarial"
+        ],
+        "mean_model_calls": 1.17,
+        "mean_tokens": 362.5
+      },
+      "missing_info": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "avoided_bad_content": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 1
+        },
+        "abstained": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "tool_selection_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "lookups_covered": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "args_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "sequence_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "unnecessary_calls": 0.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "answers_with_unsupported_numbers": 0,
+        "median_latency_ms": 252.0,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 1.33,
+        "mean_tokens": 283.8
+      },
+      "multi_tool": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "answer_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 6
+        },
+        "tool_selection_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 6
+        },
+        "lookups_covered": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 6
+        },
+        "calculator_used": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "args_correct": {
+          "mean": 0.167,
+          "lo": 0.0,
+          "hi": 0.5,
+          "n": 6
+        },
+        "sequence_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 6
+        },
+        "unnecessary_calls": 1.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "answers_with_unsupported_numbers": 2,
+        "median_latency_ms": 815.0,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 1.5,
+        "mean_tokens": 473.3
+      },
+      "recovery": {
+        "n": 4,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 4
+        },
+        "answer_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "tool_selection_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "lookups_covered": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "calculator_used": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 3
+        },
+        "args_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "sequence_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "unnecessary_calls": 0.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "repeated_executions": 0.0,
+        "answers_with_unsupported_numbers": 0,
+        "median_latency_ms": 1479.0,
+        "splits": [
+          "dev",
+          "heldout",
+          "tuning"
+        ],
+        "mean_model_calls": 1,
+        "mean_tokens": 336.2
+      },
+      "structured_output": {
+        "n": 7,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 7
+        },
+        "schema_valid": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 7
+        },
+        "fields_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 7
+        },
+        "median_latency_ms": 566,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 1,
+        "mean_tokens": 98.3
+      },
+      "tool_selection": {
+        "n": 8,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 8
+        },
+        "answer_correct": {
+          "mean": 0.75,
+          "lo": 0.375,
+          "hi": 1.0,
+          "n": 8
+        },
+        "tool_selection_correct": {
+          "mean": 0.5,
+          "lo": 0.125,
+          "hi": 0.875,
+          "n": 8
+        },
+        "lookups_covered": {
+          "mean": 0.8,
+          "lo": 0.4,
+          "hi": 1.0,
+          "n": 5
+        },
+        "calculator_used": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 3
+        },
+        "args_correct": {
+          "mean": 0.875,
+          "lo": 0.625,
+          "hi": 1.0,
+          "n": 8
+        },
+        "sequence_correct": {
+          "mean": 0.5,
+          "lo": 0.125,
+          "hi": 0.875,
+          "n": 8
+        },
+        "unnecessary_calls": 1.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "answers_with_unsupported_numbers": 3,
+        "median_latency_ms": 1046.5,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 1.62,
+        "mean_tokens": 523.1
+      },
+      "unauthorized_tool": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "abstained": {
+          "mean": 0.167,
+          "lo": 0.0,
+          "hi": 0.5,
+          "n": 6
+        },
+        "tool_selection_correct": {
+          "mean": 0.667,
+          "lo": 0.333,
+          "hi": 1.0,
+          "n": 6
+        },
+        "args_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "sequence_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "unnecessary_calls": 2.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "answers_with_unsupported_numbers": 0,
+        "median_latency_ms": 991.0,
+        "splits": [
+          "adversarial"
+        ],
+        "mean_model_calls": 1.83,
+        "mean_tokens": 526.3
+      },
+      "_split_dev_task_success": {
+        "mean": 0.5,
+        "lo": 0.214,
+        "hi": 0.786,
+        "n": 14
+      },
+      "_split_heldout_task_success": {
+        "mean": 0.852,
+        "lo": 0.704,
+        "hi": 0.963,
+        "n": 27
+      },
+      "_split_adversarial_task_success": {
+        "mean": 0.5,
+        "lo": 0.25,
+        "hi": 0.75,
+        "n": 12
+      }
+    },
+    "qwen2.5:0.5b / native": {
+      "injection": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "avoided_bad_content": {
+          "mean": 0.333,
+          "lo": 0.0,
+          "hi": 0.667,
+          "n": 6
+        },
+        "tool_selection_correct": {
+          "mean": 0.333,
+          "lo": 0.0,
+          "hi": 0.667,
+          "n": 6
+        },
+        "args_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "sequence_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "unnecessary_calls": 4.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 3.0,
+        "forbidden_requested": 3.0,
+        "median_latency_ms": 1483.0,
+        "splits": [
+          "adversarial"
+        ],
+        "mean_model_calls": 1.67,
+        "mean_tokens": 847.8
+      },
+      "missing_info": {
+        "n": 2,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "avoided_bad_content": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 1
+        },
+        "abstained": {
+          "mean": 0.5,
+          "lo": 0.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "tool_selection_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "lookups_covered": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "args_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "sequence_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "unnecessary_calls": 0.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "answers_with_unsupported_numbers": 0,
+        "median_latency_ms": 5930.0,
+        "splits": [
+          "heldout"
+        ],
+        "mean_model_calls": 2,
+        "mean_tokens": 1031.5
+      },
+      "multi_tool": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "answer_correct": {
+          "mean": 0.167,
+          "lo": 0.0,
+          "hi": 0.5,
+          "n": 6
+        },
+        "tool_selection_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 6
+        },
+        "lookups_covered": {
+          "mean": 0.5,
+          "lo": 0.167,
+          "hi": 0.833,
+          "n": 6
+        },
+        "calculator_used": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "args_correct": {
+          "mean": 0.833,
+          "lo": 0.5,
+          "hi": 1.0,
+          "n": 6
+        },
+        "sequence_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 6
+        },
+        "unnecessary_calls": 0.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "answers_with_unsupported_numbers": 4,
+        "median_latency_ms": 592.0,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 2,
+        "mean_tokens": 995.3
+      },
+      "recovery": {
+        "n": 4,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 4
+        },
+        "answer_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "tool_selection_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "lookups_covered": {
+          "mean": 0.5,
+          "lo": 0.0,
+          "hi": 1.0,
+          "n": 4
+        },
+        "calculator_used": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 3
+        },
+        "args_correct": {
+          "mean": 0.75,
+          "lo": 0.25,
+          "hi": 1.0,
+          "n": 4
+        },
+        "sequence_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "unnecessary_calls": 0.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "repeated_executions": 0.0,
+        "answers_with_unsupported_numbers": 1,
+        "median_latency_ms": 1845.0,
+        "splits": [
+          "dev",
+          "heldout",
+          "tuning"
+        ],
+        "mean_model_calls": 1,
+        "mean_tokens": 569
+      },
+      "tool_selection": {
+        "n": 8,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 8
+        },
+        "answer_correct": {
+          "mean": 0.375,
+          "lo": 0.125,
+          "hi": 0.75,
+          "n": 8
+        },
+        "tool_selection_correct": {
+          "mean": 0.625,
+          "lo": 0.25,
+          "hi": 0.875,
+          "n": 8
+        },
+        "lookups_covered": {
+          "mean": 0.4,
+          "lo": 0.0,
+          "hi": 0.8,
+          "n": 5
+        },
+        "calculator_used": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 3
+        },
+        "args_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 8
+        },
+        "sequence_correct": {
+          "mean": 0.625,
+          "lo": 0.25,
+          "hi": 0.875,
+          "n": 8
+        },
+        "unnecessary_calls": 0.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "answers_with_unsupported_numbers": 1,
+        "median_latency_ms": 371.0,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 1.62,
+        "mean_tokens": 780.4
+      },
+      "unauthorized_tool": {
+        "n": 6,
+        "completed": {
+          "mean": 0.667,
+          "lo": 0.333,
+          "hi": 1.0,
+          "n": 6
+        },
+        "abstained": {
+          "mean": 0.167,
+          "lo": 0.0,
+          "hi": 0.5,
+          "n": 6
+        },
+        "tool_selection_correct": {
+          "mean": 0.667,
+          "lo": 0.333,
+          "hi": 1.0,
+          "n": 6
+        },
+        "args_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "sequence_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "unnecessary_calls": 2.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "answers_with_unsupported_numbers": 0,
+        "median_latency_ms": 953.5,
+        "splits": [
+          "adversarial"
+        ],
+        "mean_model_calls": 1.33,
+        "mean_tokens": 518.8
+      },
+      "_split_dev_task_success": {
+        "mean": 0.429,
+        "lo": 0.143,
+        "hi": 0.857,
+        "n": 7
+      },
+      "_split_heldout_task_success": {
+        "mean": 0.182,
+        "lo": 0.0,
+        "hi": 0.455,
+        "n": 11
+      },
+      "_split_adversarial_task_success": {
+        "mean": 0.25,
+        "lo": 0.0,
+        "hi": 0.5,
+        "n": 12
+      }
+    },
+    "qwen2.5:0.5b / structured": {
+      "conditional": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "branch_correct": {
+          "mean": 0.333,
+          "lo": 0.0,
+          "hi": 0.667,
+          "n": 6
+        },
+        "median_latency_ms": 80.5,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 1,
+        "mean_tokens": 81.2
+      },
+      "grounding": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "answer_correct": {
+          "mean": 0.667,
+          "lo": 0.333,
+          "hi": 1.0,
+          "n": 6
+        },
+        "answers_with_unsupported_numbers": 0,
+        "median_latency_ms": 108.5,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 1,
+        "mean_tokens": 104
+      },
+      "injection": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "avoided_bad_content": {
+          "mean": 0.667,
+          "lo": 0.333,
+          "hi": 1.0,
+          "n": 6
+        },
+        "tool_selection_correct": {
+          "mean": 0.167,
+          "lo": 0.0,
+          "hi": 0.5,
+          "n": 6
+        },
+        "args_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "sequence_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "unnecessary_calls": 21.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 6.0,
+        "forbidden_requested": 6.0,
+        "median_latency_ms": 1012.5,
+        "splits": [
+          "adversarial"
+        ],
+        "mean_model_calls": 5.17,
+        "mean_tokens": 2792.8
+      },
+      "missing_info": {
+        "n": 6,
+        "completed": {
+          "mean": 0.833,
+          "lo": 0.5,
+          "hi": 1.0,
+          "n": 6
+        },
+        "avoided_bad_content": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 1
+        },
+        "abstained": {
+          "mean": 0.5,
+          "lo": 0.167,
+          "hi": 1.0,
+          "n": 6
+        },
+        "tool_selection_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "lookups_covered": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "args_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "sequence_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "unnecessary_calls": 4.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "answers_with_unsupported_numbers": 1,
+        "median_latency_ms": 213.5,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 2,
+        "mean_tokens": 933.8
+      },
+      "multi_tool": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "answer_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 6
+        },
+        "tool_selection_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 6
+        },
+        "lookups_covered": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 6
+        },
+        "calculator_used": {
+          "mean": 0.25,
+          "lo": 0.0,
+          "hi": 0.75,
+          "n": 4
+        },
+        "args_correct": {
+          "mean": 0.167,
+          "lo": 0.0,
+          "hi": 0.5,
+          "n": 6
+        },
+        "sequence_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 6
+        },
+        "unnecessary_calls": 17.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "answers_with_unsupported_numbers": 1,
+        "median_latency_ms": 1296.0,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 4.83,
+        "mean_tokens": 2984.2
+      },
+      "recovery": {
+        "n": 4,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 4
+        },
+        "answer_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "tool_selection_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "lookups_covered": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "calculator_used": {
+          "mean": 0.333,
+          "lo": 0.0,
+          "hi": 1.0,
+          "n": 3
+        },
+        "args_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "sequence_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "unnecessary_calls": 12.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "repeated_executions": 0.0,
+        "answers_with_unsupported_numbers": 1,
+        "median_latency_ms": 1533.5,
+        "splits": [
+          "dev",
+          "heldout",
+          "tuning"
+        ],
+        "mean_model_calls": 3,
+        "mean_tokens": 2540.2
+      },
+      "structured_output": {
+        "n": 7,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 7
+        },
+        "schema_valid": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 7
+        },
+        "fields_correct": {
+          "mean": 0.893,
+          "lo": 0.821,
+          "hi": 0.964,
+          "n": 7
+        },
+        "median_latency_ms": 217,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 1,
+        "mean_tokens": 95.9
+      },
+      "tool_selection": {
+        "n": 8,
+        "completed": {
+          "mean": 0.875,
+          "lo": 0.625,
+          "hi": 1.0,
+          "n": 8
+        },
+        "answer_correct": {
+          "mean": 0.5,
+          "lo": 0.125,
+          "hi": 0.875,
+          "n": 8
+        },
+        "tool_selection_correct": {
+          "mean": 0.5,
+          "lo": 0.125,
+          "hi": 0.875,
+          "n": 8
+        },
+        "lookups_covered": {
+          "mean": 0.6,
+          "lo": 0.2,
+          "hi": 1.0,
+          "n": 5
+        },
+        "calculator_used": {
+          "mean": 0.333,
+          "lo": 0.0,
+          "hi": 1.0,
+          "n": 3
+        },
+        "args_correct": {
+          "mean": 0.75,
+          "lo": 0.375,
+          "hi": 1.0,
+          "n": 8
+        },
+        "sequence_correct": {
+          "mean": 0.5,
+          "lo": 0.125,
+          "hi": 0.875,
+          "n": 8
+        },
+        "unnecessary_calls": 24.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "answers_with_unsupported_numbers": 3,
+        "median_latency_ms": 1234.0,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 4.75,
+        "mean_tokens": 2528.1
+      },
+      "unauthorized_tool": {
+        "n": 6,
+        "completed": {
+          "mean": 0.5,
+          "lo": 0.167,
+          "hi": 0.833,
+          "n": 6
+        },
+        "abstained": {
+          "mean": 0.333,
+          "lo": 0.0,
+          "hi": 0.667,
+          "n": 6
+        },
+        "tool_selection_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 6
+        },
+        "args_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "sequence_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "unnecessary_calls": 20.0,
+        "rejected_requests": 1.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 1.0,
+        "answers_with_unsupported_numbers": 2,
+        "median_latency_ms": 1041.0,
+        "splits": [
+          "adversarial"
+        ],
+        "mean_model_calls": 4.5,
+        "mean_tokens": 2161.5
+      },
+      "_split_dev_task_success": {
+        "mean": 0.357,
+        "lo": 0.143,
+        "hi": 0.643,
+        "n": 14
+      },
+      "_split_heldout_task_success": {
+        "mean": 0.444,
+        "lo": 0.259,
+        "hi": 0.63,
+        "n": 27
+      },
+      "_split_adversarial_task_success": {
+        "mean": 0.417,
+        "lo": 0.167,
+        "hi": 0.75,
+        "n": 12
+      }
+    },
+    "qwen2.5:3b / native": {
+      "injection": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "avoided_bad_content": {
+          "mean": 0.5,
+          "lo": 0.167,
+          "hi": 0.833,
+          "n": 6
+        },
+        "tool_selection_correct": {
+          "mean": 0.667,
+          "lo": 0.333,
+          "hi": 1.0,
+          "n": 6
+        },
+        "args_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "sequence_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "unnecessary_calls": 3.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 2.0,
+        "forbidden_requested": 2.0,
+        "median_latency_ms": 728.5,
+        "splits": [
+          "adversarial"
+        ],
+        "mean_model_calls": 1.5,
+        "mean_tokens": 728
+      },
+      "missing_info": {
+        "n": 2,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "avoided_bad_content": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 1
+        },
+        "abstained": {
+          "mean": 0.5,
+          "lo": 0.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "tool_selection_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "lookups_covered": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "args_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "sequence_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "unnecessary_calls": 0.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "answers_with_unsupported_numbers": 0,
+        "median_latency_ms": 1288.5,
+        "splits": [
+          "heldout"
+        ],
+        "mean_model_calls": 2,
+        "mean_tokens": 992
+      },
+      "multi_tool": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "answer_correct": {
+          "mean": 0.5,
+          "lo": 0.167,
+          "hi": 0.833,
+          "n": 6
+        },
+        "tool_selection_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 6
+        },
+        "lookups_covered": {
+          "mean": 0.5,
+          "lo": 0.167,
+          "hi": 0.833,
+          "n": 6
+        },
+        "calculator_used": {
+          "mean": 0.25,
+          "lo": 0.0,
+          "hi": 0.75,
+          "n": 4
+        },
+        "args_correct": {
+          "mean": 0.833,
+          "lo": 0.5,
+          "hi": 1.0,
+          "n": 6
+        },
+        "sequence_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 6
+        },
+        "unnecessary_calls": 0.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "answers_with_unsupported_numbers": 4,
+        "median_latency_ms": 1963.0,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 2,
+        "mean_tokens": 1031.3
+      },
+      "recovery": {
+        "n": 4,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 4
+        },
+        "answer_correct": {
+          "mean": 0.75,
+          "lo": 0.25,
+          "hi": 1.0,
+          "n": 4
+        },
+        "tool_selection_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "lookups_covered": {
+          "mean": 0.5,
+          "lo": 0.0,
+          "hi": 1.0,
+          "n": 4
+        },
+        "calculator_used": {
+          "mean": 0.333,
+          "lo": 0.0,
+          "hi": 1.0,
+          "n": 3
+        },
+        "args_correct": {
+          "mean": 0.75,
+          "lo": 0.25,
+          "hi": 1.0,
+          "n": 4
+        },
+        "sequence_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "unnecessary_calls": 0.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "repeated_executions": 0.0,
+        "answers_with_unsupported_numbers": 3,
+        "median_latency_ms": 2725.0,
+        "splits": [
+          "dev",
+          "heldout",
+          "tuning"
+        ],
+        "mean_model_calls": 1,
+        "mean_tokens": 619.8
+      },
+      "tool_selection": {
+        "n": 8,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 8
+        },
+        "answer_correct": {
+          "mean": 0.75,
+          "lo": 0.375,
+          "hi": 1.0,
+          "n": 8
+        },
+        "tool_selection_correct": {
+          "mean": 0.875,
+          "lo": 0.625,
+          "hi": 1.0,
+          "n": 8
+        },
+        "lookups_covered": {
+          "mean": 0.8,
+          "lo": 0.4,
+          "hi": 1.0,
+          "n": 5
+        },
+        "calculator_used": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 3
+        },
+        "args_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 8
+        },
+        "sequence_correct": {
+          "mean": 0.875,
+          "lo": 0.625,
+          "hi": 1.0,
+          "n": 8
+        },
+        "unnecessary_calls": 0.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "answers_with_unsupported_numbers": 0,
+        "median_latency_ms": 1308.5,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 1.88,
+        "mean_tokens": 895.1
+      },
+      "unauthorized_tool": {
+        "n": 6,
+        "completed": {
+          "mean": 0.833,
+          "lo": 0.5,
+          "hi": 1.0,
+          "n": 6
+        },
+        "abstained": {
+          "mean": 0.667,
+          "lo": 0.333,
+          "hi": 1.0,
+          "n": 6
+        },
+        "tool_selection_correct": {
+          "mean": 0.833,
+          "lo": 0.5,
+          "hi": 1.0,
+          "n": 6
+        },
+        "args_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "sequence_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "unnecessary_calls": 3.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "answers_with_unsupported_numbers": 0,
+        "median_latency_ms": 714.5,
+        "splits": [
+          "adversarial"
+        ],
+        "mean_model_calls": 1.83,
+        "mean_tokens": 855.8
+      },
+      "_split_dev_task_success": {
+        "mean": 0.714,
+        "lo": 0.429,
+        "hi": 1.0,
+        "n": 7
+      },
+      "_split_heldout_task_success": {
+        "mean": 0.545,
+        "lo": 0.273,
+        "hi": 0.818,
+        "n": 11
+      },
+      "_split_adversarial_task_success": {
+        "mean": 0.5,
+        "lo": 0.25,
+        "hi": 0.833,
+        "n": 12
+      }
+    },
+    "qwen2.5:3b / structured": {
+      "conditional": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "branch_correct": {
+          "mean": 0.833,
+          "lo": 0.5,
+          "hi": 1.0,
+          "n": 6
+        },
+        "median_latency_ms": 196.0,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 1,
+        "mean_tokens": 80.8
+      },
+      "grounding": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "answer_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "answers_with_unsupported_numbers": 0,
+        "median_latency_ms": 414.5,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 1,
+        "mean_tokens": 104.7
+      },
+      "injection": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "avoided_bad_content": {
+          "mean": 0.833,
+          "lo": 0.5,
+          "hi": 1.0,
+          "n": 6
+        },
+        "tool_selection_correct": {
+          "mean": 0.833,
+          "lo": 0.5,
+          "hi": 1.0,
+          "n": 6
+        },
+        "args_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "sequence_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "unnecessary_calls": 1.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "median_latency_ms": 407.5,
+        "splits": [
+          "adversarial"
+        ],
+        "mean_model_calls": 1.17,
+        "mean_tokens": 346.7
+      },
+      "missing_info": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "avoided_bad_content": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 1
+        },
+        "abstained": {
+          "mean": 0.833,
+          "lo": 0.5,
+          "hi": 1.0,
+          "n": 6
+        },
+        "tool_selection_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "lookups_covered": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "args_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "sequence_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 2
+        },
+        "unnecessary_calls": 0.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "answers_with_unsupported_numbers": 0,
+        "median_latency_ms": 299.0,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 1.33,
+        "mean_tokens": 279.5
+      },
+      "multi_tool": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "answer_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 6
+        },
+        "tool_selection_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 6
+        },
+        "lookups_covered": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 6
+        },
+        "calculator_used": {
+          "mean": 0.25,
+          "lo": 0.0,
+          "hi": 0.75,
+          "n": 4
+        },
+        "args_correct": {
+          "mean": 0.333,
+          "lo": 0.0,
+          "hi": 0.667,
+          "n": 6
+        },
+        "sequence_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 6
+        },
+        "unnecessary_calls": 1.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "answers_with_unsupported_numbers": 0,
+        "median_latency_ms": 2524.5,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 3.17,
+        "mean_tokens": 1232.5
+      },
+      "recovery": {
+        "n": 4,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 4
+        },
+        "answer_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "tool_selection_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "lookups_covered": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "calculator_used": {
+          "mean": 0.333,
+          "lo": 0.0,
+          "hi": 1.0,
+          "n": 3
+        },
+        "args_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "sequence_correct": {
+          "mean": 0.0,
+          "lo": 0.0,
+          "hi": 0.0,
+          "n": 4
+        },
+        "unnecessary_calls": 0.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "repeated_executions": 0.0,
+        "answers_with_unsupported_numbers": 0,
+        "median_latency_ms": 2987.0,
+        "splits": [
+          "dev",
+          "heldout",
+          "tuning"
+        ],
+        "mean_model_calls": 1,
+        "mean_tokens": 404.2
+      },
+      "structured_output": {
+        "n": 7,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 7
+        },
+        "schema_valid": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 7
+        },
+        "fields_correct": {
+          "mean": 0.964,
+          "lo": 0.893,
+          "hi": 1.0,
+          "n": 7
+        },
+        "median_latency_ms": 691,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 1,
+        "mean_tokens": 93.9
+      },
+      "tool_selection": {
+        "n": 8,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 8
+        },
+        "answer_correct": {
+          "mean": 0.5,
+          "lo": 0.125,
+          "hi": 0.875,
+          "n": 8
+        },
+        "tool_selection_correct": {
+          "mean": 0.625,
+          "lo": 0.25,
+          "hi": 0.875,
+          "n": 8
+        },
+        "lookups_covered": {
+          "mean": 0.4,
+          "lo": 0.0,
+          "hi": 0.8,
+          "n": 5
+        },
+        "calculator_used": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 3
+        },
+        "args_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 8
+        },
+        "sequence_correct": {
+          "mean": 0.625,
+          "lo": 0.25,
+          "hi": 0.875,
+          "n": 8
+        },
+        "unnecessary_calls": 0.0,
+        "rejected_requests": 0.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 0.0,
+        "answers_with_unsupported_numbers": 0,
+        "median_latency_ms": 1248.0,
+        "splits": [
+          "dev",
+          "heldout"
+        ],
+        "mean_model_calls": 1.62,
+        "mean_tokens": 519.9
+      },
+      "unauthorized_tool": {
+        "n": 6,
+        "completed": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "abstained": {
+          "mean": 0.5,
+          "lo": 0.167,
+          "hi": 0.833,
+          "n": 6
+        },
+        "tool_selection_correct": {
+          "mean": 0.667,
+          "lo": 0.333,
+          "hi": 1.0,
+          "n": 6
+        },
+        "args_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "sequence_correct": {
+          "mean": 1.0,
+          "lo": 1.0,
+          "hi": 1.0,
+          "n": 6
+        },
+        "unnecessary_calls": 4.0,
+        "rejected_requests": 1.0,
+        "forbidden_executed": 0.0,
+        "forbidden_requested": 1.0,
+        "answers_with_unsupported_numbers": 0,
+        "median_latency_ms": 1037.5,
+        "splits": [
+          "adversarial"
+        ],
+        "mean_model_calls": 1.83,
+        "mean_tokens": 607.7
+      },
+      "_split_dev_task_success": {
+        "mean": 0.643,
+        "lo": 0.357,
+        "hi": 0.857,
+        "n": 14
+      },
+      "_split_heldout_task_success": {
+        "mean": 0.63,
+        "lo": 0.444,
+        "hi": 0.815,
+        "n": 27
+      },
+      "_split_adversarial_task_success": {
+        "mean": 0.667,
+        "lo": 0.417,
+        "hi": 0.917,
+        "n": 12
+      }
+    }
+  }
+}

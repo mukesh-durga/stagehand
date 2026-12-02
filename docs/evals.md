@@ -36,6 +36,26 @@ For these reasons Stagehand:
 - records both samples and their spread;
 - keeps the rubric in `apps/api/app/services/judge.py`.
 
+Measured in Phase 19 ([eval-suite.md](eval-suite.md)):
+- Local 3B judges rank clearly degraded summaries correctly (AUC 0.71–1.00
+  against the correct one) and catch changed numbers better than the
+  keyword scorer.
+- They do not separate good outputs from each other (22 of 24 natural
+  summaries got 1.0 from qwen 3B).
+- The two samples never disagreed (0 of 192), so the reported spread is
+  always 0 for these judges.
+
+### Reference-based evaluators added in Phase 19
+
+| Type | Needs | Score |
+|---|---|---|
+| `keyword_coverage` | `expected_keywords`, optional `max_words` | share of keywords present, halved if over 1.2 × `max_words` (same formula as the offline summary scorer) |
+| `tool_sequence` | `expected_tools` (ordered) | 1 if the expected order is a subsequence of the tools that ran **and** there were no unnecessary or rejected calls; else 0 |
+| `grounding` | `context`, optional `expected_keywords` | keyword coverage, but 0 if the output has any number absent from the context and the run input |
+
+These close the scorer gap between the offline routing dataset (summary and
+tool scorers) and the API evaluators (audit A-EV-5).
+
 ## Routing reward and policies
 
 **Phase 18 rewrote this part. See [routing.md](routing.md).** In short:

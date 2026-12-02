@@ -4,9 +4,11 @@ Every task carries a deterministic reference and a scorer; nothing here needs an
 LLM judge. Generated items use a seeded RNG; hand-written items are synthetic
 (no real people or customers).
 
-Split: within each category, tasks are ordered by a stable hash of their id and
-the first 60% go to ``explore`` (routers learn from these) and the rest to
-``heldout`` (used only to report quality). Routing experiments never update on held-out tasks.
+Split (Phase 19, ``evals.splits``): within each category, tasks are ordered by a
+stable hash of their id. The first 60% are what routers learn from, divided
+into ``tuning`` (first 45%) and ``dev`` (next 15%, parameter selection); the
+rest are ``heldout`` (reporting only). The held-out set is the same 82 tasks as
+before Phase 19; ``tuning`` + ``dev`` equals the former ``explore`` set.
 """
 
 from __future__ import annotations
@@ -334,22 +336,23 @@ def build_tasks(seed: int = 7) -> list[Task]:
             "", text, round(units * price * (1 + tax / 100), 2), "workflow", max_tokens=96,
         ))
 
-    # Stratified split: within each category, order by a stable hash and put
-    # the first 60% in "explore" (router learning) and the rest in "heldout".
+    # Stratified split: within each category, order by a stable hash; the first
+    # 60% (former "explore") is tuning + dev, the rest "heldout" (unchanged).
     by_cat: dict[str, list[Task]] = {}
     for t in tasks:
         by_cat.setdefault(t.category, []).append(t)
     for group in by_cat.values():
         group.sort(key=lambda t: _hash(t.id))
         n_explore = round(len(group) * 0.6)
+        n_tuning = round(len(group) * 0.45)
         for i, t in enumerate(group):
-            t.split = "explore" if i < n_explore else "heldout"
+            t.split = "tuning" if i < n_tuning else "dev" if i < n_explore else "heldout"
     return tasks
 
 
 def summary(tasks: list[Task]) -> dict[str, Any]:
     out: dict[str, Any] = {"total": len(tasks)}
     for t in tasks:
-        c = out.setdefault(t.category, {"explore": 0, "heldout": 0})
+        c = out.setdefault(t.category, {"tuning": 0, "dev": 0, "heldout": 0})
         c[t.split] += 1
     return out

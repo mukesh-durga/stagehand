@@ -27,8 +27,9 @@ def test_dataset_is_deterministic_and_split_is_stratified():
     for t in a:
         by_cat.setdefault(t.category, []).append(t.split)
     for cat, splits in by_cat.items():
-        share = splits.count("explore") / len(splits)
+        share = (splits.count("tuning") + splits.count("dev")) / len(splits)  # former "explore"
         assert 0.5 <= share <= 0.7, cat
+        assert splits.count("dev") >= 1 and splits.count("heldout") >= 1, cat
     assert {t.category for t in a} == {
         "classification", "extraction", "reasoning", "tool_selection", "tool_calling",
         "json_generation", "summarization", "multi_step",
@@ -126,7 +127,7 @@ def _synthetic():
     tasks, outcomes = [], {"cheap": {}, "strong": {}}
     for i in range(40):
         for cat in ("easy", "hard"):
-            t = _T(i, cat, "explore" if i < 30 else "heldout")
+            t = _T(i, cat, "tuning" if i < 30 else "heldout")
             tasks.append(t)
             # cheap: perfect+fast on easy, wrong on hard; strong: right but slow everywhere
             outcomes["cheap"][t.id] = _o(1.0 if cat == "easy" else 0.0, 300)

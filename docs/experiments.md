@@ -361,6 +361,17 @@ The judge is therefore stable but only weakly aligned with the reference
 metric on this small set. Stagehand uses reference-based evaluators first and
 the judge only when no reference exists.
 
+**Follow-up (Phase 19, [eval-suite.md](eval-suite.md#why-the-judge-correlated-014-with-the-reference-appsapibenchmarksjudge_investigationpy)).**
+- The 0.14 is a range-restriction effect: almost every natural summary sat at
+  the ceiling of both scores.
+- On constructed summaries with a known quality order, the judges correlate
+  0.59 (llama 3B) and 0.62 (qwen 3B) with the reference, and rank the
+  correct summary above each degraded one (AUC 0.71–1.00).
+- They catch changed numbers better than the keyword reference does (AUC
+  0.85–0.90 vs 0.76), and partial coverage worse.
+- The two samples never disagreed (0 of 192), so the consistency check is
+  uninformative here.
+
 ### Limitations
 
 - **Small dataset.** 202 synthetic tasks, 80 held out. Per-category held-out
