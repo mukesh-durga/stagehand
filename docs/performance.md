@@ -269,6 +269,66 @@ Phase 22 audit: `apps/web/scripts/trace-scale.tsx`. Results are in
 - history loads stop at 100,000 events, with a notice;
 - the Ops page polls every 10 s.
 
+### Redesigned frontend in a real browser (Phase 36)
+
+`apps/web/e2e/perf.spec.ts`, run with `PERF=1`. Results:
+`docs/release/evidence/frontend_perf.json`.
+
+**Setup:**
+- the production build served by `vite preview`, measured in Chrome on the
+  same Apple M3 Pro;
+- localhost, so there is **no network latency, no throttling and no CPU
+  slowdown**. These are best-case numbers.
+
+The same pages on a phone over a mobile network would be slower; that was
+not measured.
+
+**Bundle (code splitting).** Same source, built with and without
+route-level `React.lazy`:
+
+| | Entry JS | Entry JS gzip | CSS gzip | Loaded later |
+|---|---|---|---|---|
+| one bundle | 697.8 kB | 210.2 kB | 15.8 kB | — |
+| **split** | **283.9 kB** | **89.9 kB** | 13.4 kB | React Flow and the trace model, 199.8 kB (64.9 kB gzip), only for the builder and the run debugger; one chunk per page (2–51 kB) |
+
+The landing page now downloads 57% less JavaScript.
+
+**Loads** (cold cache for `/` and `/signin`; the app pages are opened after
+sign-in, so the shared entry chunk is cached and "JS" counts the page's own
+chunks):
+
+| Route | First contentful paint | Largest contentful paint | JS transferred (gzip) | Long tasks |
+|---|---|---|---|---|
+| `/` landing | 320 ms | 320 ms | 88 kB | 0 |
+| `/signin` | not captured | not captured | 88 kB | 0 |
+| `/dashboard` | 56 ms | 88 ms | 3 kB | 0 |
+| `/runs/:id` debugger | 44 ms | 112 ms | 87 kB (React Flow chunk) | 0 |
+| builder, 100 nodes (the API's limit) | 44 ms | 72 ms | 84 kB | 0 |
+
+**Animation and interaction** (`requestAnimationFrame` intervals):
+
+| | Frames | p50 | p95 | Max | Frames over 33 ms |
+|---|---|---|---|---|---|
+| Landing hero animation, 3 s | 180 | 16.7 ms | 16.7 ms | 17 ms | 0 |
+| Panning the builder canvas with 100 nodes, 2.5 s | 151 | 16.7 ms | 16.7 ms | 17 ms | 0 |
+
+Selecting a node, measured from click to the inspector panel being visible:
+**33 ms**.
+
+**How animations are kept cheap:**
+- They are CSS only (transform and opacity) or SVG attribute changes; no
+  animation library.
+- The hero pauses when it is off screen (IntersectionObserver).
+- Every animation stops under `prefers-reduced-motion`. A browser test
+  asserts that no animation longer than 50 ms runs.
+- Live trace rows animate when they mount, only while the run is live.
+  A finished run's timeline renders without animation.
+
+**Large traces.** The bounds above still apply: 200 timeline rows per page,
+throttled derivation, at most 150 rows in the new model and tool tables, and
+400 node lanes. The Phase 22 measurements were not repeated; the trace model
+and timeline code did not change.
+
 ## Sustained load (Phase 24)
 
 Saturation points, bottlenecks and sustained/fault runs are in

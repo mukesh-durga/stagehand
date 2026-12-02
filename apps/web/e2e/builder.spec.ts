@@ -13,7 +13,22 @@ async function connect(page: Page, from: Locator, to: Locator): Promise<void> {
   await page.mouse.up();
 }
 
-const fitView = (page: Page) => page.locator(".react-flow__controls-fitview").click();
+/** Fit the graph into view. React Flow fits only measured nodes, so wait for
+ * every node to render first, then for the viewport to stop moving. */
+async function fitView(page: Page): Promise<void> {
+  const nodes = page.locator(".react-flow__node");
+  for (const n of await nodes.all()) await expect(n).toBeVisible();
+  await page.waitForTimeout(100); // one more frame for the size observer
+  await page.locator(".react-flow__controls-fitview").click();
+  const viewport = page.locator(".react-flow__viewport");
+  let last = "";
+  await expect.poll(async () => {
+    const now = (await viewport.getAttribute("style")) ?? "";
+    const settled = now === last;
+    last = now;
+    return settled;
+  }, { intervals: [100] }).toBe(true);
+}
 
 const addNode = (page: Page, label: string) =>
   page.getByRole("complementary").getByRole("button", { name: label, exact: true }).click();

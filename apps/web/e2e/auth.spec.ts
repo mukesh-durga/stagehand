@@ -17,6 +17,10 @@ test("@smoke account creation, sign-out, sign-in, and session restore after relo
   // HttpOnly refresh cookie (Phase 20).
   await page.reload();
   await expect(page).toHaveURL(/\/dashboard$/);
+  // Wait until the restore has finished (the dashboard renders only after it).
+  // Navigating away mid-refresh aborts the response that carries the rotated
+  // cookie; see the audit entry A-P36-1.
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.goto("/settings");
   await expect(page.getByText(`(${email})`)).toBeVisible();
 

@@ -84,6 +84,17 @@ and service logs are in `e2e/.stack/logs`. CI uploads all three.
 | Tenant isolation | `access` @smoke | another account sees no foreign workflow or run; direct URLs show "not found" |
 | Administrative access | `access` | ops queue and workers are hidden for users and shown after `python -m app.cli set-role … admin`; an admin still cannot open another tenant's run |
 | Real model (optional) | `real-model` | with `E2E_REAL_MODEL`, a browser-started run uses the local model and reports its usage |
+| Security headers and CSP (Phase 27) | `security` @smoke | CSP and headers on the production build; no CSP violation across the canvas, a live run and the analysis pages |
+| Landing page (Phase 30) | `redesign` @smoke | hero heading and its "illustration" label; the online routing result shown with always-strong higher; axe clean |
+| App shell, dashboard, command palette (Phases 29, 31) | `redesign` @smoke | health pills on every page; ⌘K opens the palette and navigates; axe clean |
+| Builder interactions (Phase 32) | `redesign` @smoke | drag from the palette onto the canvas; number-key node creation; live issue count; `?` shortcut sheet; ⌘S save; axe clean (canvas excluded) |
+| Builder versions (Phase 32) | `redesign` | a 4-node v2 saved; loading v1 restores 3 nodes and marks the canvas Modified |
+| Run debugger (Phase 33) | `redesign` @smoke | execution graph with 3 completed nodes; model call table; section nav scrolls to the timeline; clicking a graph node opens its detail; axe clean |
+| Routing page (Phase 34) | `redesign` | the findings state that no learner beat always-strong (0.844); providers listed; the UCB explainer shows mean + bonus for a chosen step; axe clean |
+| Demonstrations (Phase 35) | `redesign` @smoke | the recorded crash demo is labelled with its date; the budget demo creates a run that stops with "budget exhausted"; axe clean |
+| Mobile (Phase 36) | `redesign` | at 390 px, landing, sign-in and five app pages do not scroll sideways; the navigation drawer works |
+| Reduced motion (Phase 36) | `redesign` | with `prefers-reduced-motion`, no animation longer than 50 ms runs on the landing page |
+| Release screenshots (Phase 37) | `screenshots` (skipped unless `SCREENSHOTS=1`) | captures every redesigned page to `docs/release/screenshots/` |
 
 **Results on this machine** (Apple M3 Pro, installed Chrome):
 
