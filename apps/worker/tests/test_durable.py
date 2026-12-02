@@ -388,6 +388,7 @@ def test_redis_outage_is_survived(settings):
     from worker.engine.trace_sinks import BatchingWriter
 
     w.writer = BatchingWriter([], flush_interval_s=0)
+    w.live = None  # no live publisher: events are not streamed in these tests
     w.redis = MagicMock()
     w.worker_id = getattr(w, "worker_id", "test-worker")
     w.started_at = 0.0

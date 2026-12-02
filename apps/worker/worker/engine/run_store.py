@@ -79,6 +79,11 @@ class Lease:
     # was lost, the user requested cancellation (seen by the heartbeat), or the
     # run is failing fast. Used as the execution context's cancel_event.
     halt: threading.Event = field(default_factory=threading.Event)
+    # Phase 21: every fenced transaction also reads the run's cancel flag.
+    # ``cancel_seen`` latches it; ``fenced_since_check`` tells the scheduler a
+    # fresh observation exists, so its step-boundary check needs no extra read.
+    cancel_seen: threading.Event = field(default_factory=threading.Event)
+    fenced_since_check: bool = False
 
     @property
     def is_recovery(self) -> bool:
@@ -110,12 +115,28 @@ _ACQUIRE_SQL = text(
 
 _FENCE_SQL = text(
     """
-    SELECT 1 FROM workflow_runs
+    SELECT cancel_requested_at IS NOT NULL FROM workflow_runs
      WHERE id = :run_id AND lease_owner = :worker_id
        AND fencing_token = :token AND status = 'running'
        FOR UPDATE
     """
 )
+
+# The fence and the budget write in ONE statement (Phase 21): the UPDATE takes
+# the same row lock under the same predicates, and no row means a stale owner.
+_FENCED_BUDGET_SQL = text(
+    """
+    UPDATE workflow_runs
+       SET budget_json = CAST(:budget AS jsonb), updated_at = now()
+     WHERE id = :run_id AND lease_owner = :worker_id
+       AND fencing_token = :token AND status = 'running'
+    RETURNING cancel_requested_at IS NOT NULL
+    """
+)
+
+
+class CancelRequestedError(Exception):
+    """A step was about to start, but the run's cancellation is recorded."""
 
 _RENEW_SQL = text(
     """
@@ -219,16 +240,26 @@ class RunStore:
             return None
         return Lease(run_id, worker_id, int(row[0]), int(row[1]), ttl_seconds)
 
-    def _fence(self, lease: Lease) -> None:
+    def _fence(self, lease: Lease) -> bool:
+        """Lock the run row if we still own it; return whether cancellation is requested."""
         if lease.lost.is_set():
             raise LeaseLostError(f"lease on run {lease.run_id} lost")
-        ok = self.db.execute(_FENCE_SQL, _params(lease)).first()
-        if ok is None:
+        row = self.db.execute(_FENCE_SQL, _params(lease)).first()
+        return self._observe_fence(lease, row)
+
+    def _observe_fence(self, lease: Lease, row: Any) -> bool:
+        if row is None:
             self.db.rollback()
             lease.lost.set()
             raise LeaseLostError(
                 f"run {lease.run_id}: fencing token {lease.fencing_token} is stale"
             )
+        cancelled = bool(row[0])
+        if cancelled:
+            lease.cancel_seen.set()
+            lease.halt.set()  # as when the heartbeat reports it: in-flight calls stop
+        lease.fenced_since_check = True
+        return cancelled
 
     def release_for_handoff(self, lease: Lease) -> bool:
         """Graceful shutdown: expire our lease now so another worker can take over."""
@@ -248,10 +279,9 @@ class RunStore:
 
     def get_run(self, run_id: uuid.UUID) -> WorkflowRun | None:
         with self._tx():
-            run = self.db.get(WorkflowRun, run_id)
-            if run is not None:
-                self.db.refresh(run)
-            return run
+            # One SELECT that also overwrites any stale identity-map copy
+            # (was ``get`` + ``refresh``: two SELECTs for a fresh session).
+            return self.db.get(WorkflowRun, run_id, populate_existing=True)
 
     # --- fenced run updates ---------------------------------------------
 
@@ -270,9 +300,23 @@ class RunStore:
         an older snapshot. Reading it here makes the stored value monotone.
         """
         with self._tx():
-            self._fence(lease)
-            run.budget_json = ledger.snapshot().as_dict()
+            self._fenced_budget_write(lease, run, ledger.snapshot().as_dict())
             self.db.commit()
+
+    def _fenced_budget_write(self, lease: Lease, run: WorkflowRun, budget: dict[str, Any]) -> bool:
+        """Fence + budget write as one UPDATE (caller holds the store lock and commits)."""
+        import json as _json
+
+        from sqlalchemy.orm.attributes import set_committed_value
+
+        budget = clean_for_db(budget)
+        row = self.db.execute(
+            _FENCED_BUDGET_SQL, {**_params(lease), "budget": _json.dumps(budget, default=str)}
+        ).first()
+        cancelled = self._observe_fence(lease, row)
+        # Keep the in-memory row in step without marking it dirty.
+        set_committed_value(run, "budget_json", budget)
+        return cancelled
 
     def finish(
         self,
@@ -358,8 +402,15 @@ class RunStore:
         depends_on: list[str],
     ) -> NodeExecution:
         with self._tx():
-            self._fence(lease)
-            row = self.db.scalar(
+            if self._fence(lease):
+                # Checked under the run's row lock, atomically with the start:
+                # no step starts once cancellation is recorded.
+                self.db.rollback()
+                raise CancelRequestedError(f"run {run.id}: cancellation requested")
+            # First acquisition: no attempt has written step rows yet, so the
+            # lookup is skipped (Phase 21). The unique (run_id, node_id)
+            # constraint turns a wrong assumption into an error, not a duplicate.
+            row = None if lease.attempt == 1 else self.db.scalar(
                 select(NodeExecution).where(
                     NodeExecution.run_id == run.id, NodeExecution.node_id == node_id
                 )
@@ -451,12 +502,14 @@ class RunStore:
         ledger: Any = None,
     ) -> None:
         with self._tx():
-            self._fence(lease)
             if run is not None and ledger is not None:
-                # Read under the lock (audit A-DX-2): never older than a
+                # Fence and budget in one statement (Phase 21); the snapshot is
+                # read under the lock (audit A-DX-2): never older than a
                 # reservation another branch already persisted.
-                run.budget_json = ledger.snapshot().as_dict()
-            elif run is not None and budget_json is not None:
+                self._fenced_budget_write(lease, run, ledger.snapshot().as_dict())
+            else:
+                self._fence(lease)
+            if ledger is None and run is not None and budget_json is not None:
                 run.budget_json = budget_json  # same transaction as the checkpoint
             usage = usage or {}
             attempts = [dict(a) for a in (row.attempts_json or [])]

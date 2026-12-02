@@ -23,6 +23,7 @@ alone the calls where interrupting would make the outcome unknown.
 | Mock provider | Its simulated delay is an abortable wait, so tests exercise the same path. |
 | Metering | An aborted call is **charged its full reservation** (`cost_source="aborted_conservative"`). The provider may have done and billed part of the work, and the client cannot know how much. |
 | Metrics | `stagehand_calls_aborted_total{reason}` and `stagehand_calls_abandoned_total`. An abandoned call is an attempt that did not end within the grace period, usually because the code it runs registers no aborter. |
+| Step boundaries (Phase 21) | Every fenced transaction reads `cancel_requested_at` under the run's row lock and latches it on the lease. A checkpointed step re-checks it atomically when it starts (`node_started` refuses with `CancelRequestedError`), so no step starts once cancellation is recorded. The scheduler's own read is skipped when a fenced write has just observed the flag; it still reads on its 1 s wake-ups while steps run. The free `input`/`output` steps have no fence. A cancel landing in the microseconds before the final `output` step can therefore let the run complete, the same outcome as a cancel landing during that step, which was already possible. |
 
 ## Policy: what gets interrupted
 

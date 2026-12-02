@@ -48,7 +48,7 @@ from worker.engine.nodes.router_node import RouterNode
 from worker.engine.nodes.tool_node import ToolNode
 from worker.engine.retry_manager import RetryBudget
 from worker.engine.run_state import CANCELLED, COMPLETED, FAILED, NEEDS_RECONCILIATION
-from worker.engine.run_store import Lease, LeaseLostError, RunStore
+from worker.engine.run_store import CancelRequestedError, Lease, LeaseLostError, RunStore
 from worker.engine.trace_emitter import TraceEmitter
 from worker.engine.workflow_loader import load_workflow_version
 from worker.engine.workflow_validator import validate_graph
@@ -114,7 +114,24 @@ def _run_node(
 
 
 def _check_cancel_requested(context: ExecutionContext) -> None:
+    """Step-boundary cancellation check.
+
+    Every fenced transaction reads the cancel flag under the run's row lock
+    (Phase 21). When one ran since the last check (typically the step that
+    just finished), its observation is used instead of another SELECT. A
+    checkpointed step also re-checks atomically when it starts
+    (``RunStore.node_started``), so no step starts once cancellation is
+    recorded. Only the periodic wake-ups while steps run (no fenced write in
+    between) read the flag here.
+    """
     store: RunStore | None = context.store
+    lease: Lease | None = context.lease
+    if lease is not None:
+        if lease.cancel_seen.is_set():
+            raise RunCancelledError("cancelled by user")
+        if lease.fenced_since_check:
+            lease.fenced_since_check = False
+            return
     if store is not None and store.cancel_requested(context.run.id):
         raise RunCancelledError("cancelled by user")
 
@@ -263,14 +280,18 @@ def execute_graph(
                 # Pure, free steps (input/output) are recomputed on recovery
                 # instead of checkpointed: saves two fenced commits each.
                 if store is not None and lease is not None and node["type"] not in _UNCHECKPOINTED:
-                    row = store.node_started(
-                        lease,
-                        run=context.run,
-                        node_id=node_id,
-                        node_type=node["type"],
-                        node_input=node_input,
-                        depends_on=preds.get(node_id, []),
-                    )
+                    try:
+                        row = store.node_started(
+                            lease,
+                            run=context.run,
+                            node_id=node_id,
+                            node_type=node["type"],
+                            node_input=node_input,
+                            depends_on=preds.get(node_id, []),
+                        )
+                    except CancelRequestedError:
+                        fail(RunCancelledError("cancelled by user"))
+                        break
                 emitter.emit_node_started(node_id)
                 fut = pool.submit(_run_node, NODE_REGISTRY[node["type"]], node, context, node_input)
                 running[fut] = (node_id, row, time.monotonic())

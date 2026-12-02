@@ -1,4 +1,4 @@
-# Performance Review (Phase 10)
+# Performance Review (Phase 10; durability profile Phase 21)
 
 Every change below came from a measured problem. Raw data is in
 `apps/worker/benchmarks/results/`. Hardware: Apple M3 Pro, PostgreSQL 16 and
@@ -72,6 +72,114 @@ Redis 7 in local containers.
 - **Skipping checkpoints for pure steps did help.** `input` and `output` steps
   are deterministic and free, so recovery recomputes them. That saves 4 of
   about 16 commits per 3-agent run.
+
+## Durability overhead, profiled (Phase 21)
+
+**Question.** Durable execution cost 9.5–14% throughput against the
+pre-upgrade worker (table above). Where does that go, and what can be removed
+without weakening a guarantee?
+
+**Method.**
+- **In-process profile** (`apps/worker/benchmarks/durability_profile.py`).
+  - The real `Worker` path (lease, orchestrator, checkpoints, trace sinks,
+    ack) is profiled against the same graph run by the bare orchestrator in
+    memory.
+  - Workload: `linear3` (input, three agent steps, output), mock model at a
+    fixed 20 ms, 40 runs, one warm-up.
+  - Counted: every SQL statement by kind and time, commits (DBAPI time), pool
+    checkouts, every Redis command and round trip, `RunStore` calls, trace
+    emits and flushes, CPU and RSS. A separate pass runs under cProfile.
+  - "Before" is the previous commit, run from a git worktree against the same
+    database, **interleaved** with "after", 3 rounds each.
+- **Real processes** (`infra_bench.py`): legacy worker vs durable worker, 1
+  and 4 processes, 48 runs at 100 ± 30 ms, 9 repetitions per tree (3 rounds,
+  interleaved). Medians are reported because the host stalled during several
+  repetitions of *both* trees: one stall froze every worker for 5 minutes.
+
+### Where the time went (before; ms per 3-step run, one worker)
+
+| Component | Count / run | ms / run |
+|---|---|---|
+| SQL statements (fences, checkpoints, budget, terminal) | 43 | ~30 |
+| Commits (each a WAL flush) | 13 | ~10 |
+| Live trace pushes (synchronous `RPUSH` in the run thread) | 18 | ~12 |
+| Python and ORM CPU (durable minus in-memory) | — | ~13 |
+| **Total durable overhead** (durable − in-memory) | — | **~65** |
+
+Serialization is not a cost: cProfile puts pydantic and `json` encoding plus
+redaction at under 1 ms per run. Time is spent waiting on Postgres and Redis
+round trips (~0.7 ms each to the containerized database).
+
+### Optimizations (each keeps the guarantee it touches)
+
+| Change | What was redundant | Guarantee kept by | Effect (per run) |
+|---|---|---|---|
+| Live trace publisher thread (`LivePublisher`) | 18 synchronous Redis round trips on the run thread | one FIFO consumer (order per run), bounded buffer (10k; drops are counted and logged, as Redis errors already were), terminal events wait until pushed | trace emit time 11.6 → 1.9 ms |
+| Fence folded into budget writes | `SELECT … FOR UPDATE` then `UPDATE` | the `UPDATE` carries the same ownership predicates and takes the same row lock; no row means a stale owner (`LeaseLostError`, tested) | −6 statements |
+| Cancellation read by every fence | a separate `SELECT cancel_requested_at` at each step boundary (5/run) | each checkpointed step re-checks **atomically with its start**, under the row lock (stronger than before); the scheduler still reads while steps run (1 s wake-ups) | 5 → ≤1 reads |
+| `get_run` as one query | `get` then `refresh` | `populate_existing` overwrites any stale copy | −1 statement |
+| No step-row lookup on a first attempt | a `SELECT` that cannot find a row | the unique `(run_id, node_id)` constraint fails loudly if that is ever wrong; recovery attempts still look up (tested) | −3 statements |
+| Multi-row Postgres trace insert | `executemany` = one round trip per event, in the run thread at the terminal flush | same rows, same `ON CONFLICT DO NOTHING`, one statement per ≤500 events (tested) | flush 12.7 → 6.7 ms |
+
+### Results
+
+In-process profile, mean of 3 interleaved rounds:
+
+| Trace history sink | Before (ms/run) | After (ms/run) | Change | Durable overhead, before → after |
+|---|---|---|---|---|
+| none | 144.5 | 137.4 | −4.9% | 65.4 → 58.1 ms |
+| Postgres fallback | 161.8 | 141.4 | **−12.6%** | 82.0 → 61.4 ms |
+
+SQL statements went from 43 to 35 per run (44 to 36 with the Postgres sink).
+Commits are unchanged at 13.
+
+Real worker processes, median of 9 repetitions (runs/s):
+
+| Scenario | Legacy | Durable before | Durable after | Overhead before → after |
+|---|---|---|---|---|
+| 1 process | 2.92 / 2.92 | 2.44 | **2.66** | −16.4% → **−8.9%** |
+| 4 processes | 10.85 / 10.93 | 9.36 | **10.23** | −13.7% → **−6.4%** |
+
+The legacy worker's code is identical in both trees and measured the same
+(2.92 vs 2.92; 10.85 vs 10.93), so the environment was comparable. The
+Postgres-trace scenarios (3 repetitions each) were too disturbed by stalls to
+compare. The in-process profile is the evidence for the fallback.
+
+### Other measurements
+
+- **Lease renewal** (1 s heartbeat, 3.1 s runs): 3 renewals per run on the
+  heartbeat thread (off the run path), p50 8 ms, p95 54 ms, plus one `XCLAIM`
+  each. At the production interval (10 s) that is one small commit per active
+  run every 10 s.
+- **Connections:** a run uses one connection, plus one during a renewal. With
+  4 concurrent runs per process the peak was 4. Pool sizing (above) holds.
+- **Lock contention:** fences lock only their own run's row, so runs do not
+  contend with each other by design. pg_locks was not sampled; the 4-process
+  scaling (10.23 vs legacy 10.93) shows no contention effect beyond the
+  per-run cost.
+- **Memory:** peak RSS per worker process 79–90 MB (profile), unchanged.
+
+### What remains, and why
+
+About 58 ms per 3-step run on this laptop: 13 commits and ~35 statements,
+each a round trip. The commits are the durable writes the guarantees are
+built on:
+- lease acquisition;
+- the run's limits and budget;
+- per step: the start record (before any external call, so a crash is
+  attributable), the **budget reservation before each model call** (an
+  interrupted call is charged in full, I25), and the checkpoint with its
+  settlement;
+- the terminal state with usage events.
+
+Merging a step's start record into its first reservation would save one
+commit per agent step. It was not done: it changes what recovery sees after
+a crash between the two, and the expected saving (~3%) did not justify that
+risk in this phase. `synchronous_commit` stays on: turning it off would make
+"committed" not mean durable.
+
+On real models (seconds per call) these ~20 ms per step are a small fraction
+of run time. The overhead matters only for very fast steps.
 
 ## Trace persistence
 

@@ -32,8 +32,12 @@ class TraceEmitter:
         redis_client: Any | None = None,
         clickhouse_client: Any | None = None,
         writer: Any | None = None,
+        publisher: Any | None = None,
     ) -> None:
         self.run_id = str(run_id)
+        # Worker: a shared LivePublisher (asynchronous, ordered, bounded).
+        # Without one, events are pushed synchronously (tests, direct callers).
+        self.publisher = publisher
         self.workflow_id = str(workflow_id)
         self.workflow_version_id = str(workflow_version_id)
         self.redis_client = redis_client
@@ -63,6 +67,7 @@ class TraceEmitter:
         redis_client: Any | None = None,
         clickhouse_client: Any | None = None,
         writer: Any | None = None,
+        publisher: Any | None = None,
     ) -> "TraceEmitter":
         return cls(
             run.id,
@@ -71,6 +76,7 @@ class TraceEmitter:
             redis_client=redis_client,
             clickhouse_client=clickhouse_client,
             writer=writer,
+            publisher=publisher,
         )
 
     def emit(
@@ -155,6 +161,10 @@ class TraceEmitter:
         return event
 
     def _publish(self, event: TraceEvent) -> None:
+        if self.publisher is not None:
+            self.publisher.publish(run_events_key(self.run_id), event.model_dump_json(),
+                                   event.event_type in _TERMINAL)
+            return
         if self.redis_client is None:
             return
         try:

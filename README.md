@@ -337,6 +337,11 @@ outage logs a warning but never fails the run.
 | Infra benchmark smoke / full matrix | `cd apps/worker && .venv/bin/python benchmarks/infra_bench.py --profile smoke` (`--profile full` ≈ 15 min) |
 | Local-model routing evaluation (Ollama) | see [docs/experiments.md](docs/experiments.md#local-model-routing-evaluation-real-inference) |
 | Query plans on a seeded 50k-run dataset | `cd apps/api && .venv/bin/python benchmarks/query_plans.py --label check` |
+| Where a durable run's time goes (in-process profile) | `cd apps/worker && .venv/bin/python benchmarks/durability_profile.py --runs 40 --latency-ms 20` |
+
+Run one worker test suite at a time per database. Some tests sweep or consume
+every due run in the shared database, so two concurrent suites can pick up
+each other's runs and fail spuriously.
 
 CI: `.github/workflows/ci.yml` (lint, tests with Postgres/Redis/ClickHouse
 service containers, migration round-trip, benchmark smoke, web tests + build,

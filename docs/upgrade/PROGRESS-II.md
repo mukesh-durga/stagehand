@@ -48,7 +48,7 @@ Disk free at start: 108 GiB.
 | 18 | Live adaptive routing & nonstationary learning | done (API 254, worker 306, web 11) | see git log |
 | 19 | Evaluation framework expansion | done (API 257, worker 321, web 11) | see git log |
 | 20 | Auth, sessions, tenant isolation | done (API 294, worker 323, web 20; one unreproduced worker failure in 8 runs under host load, name not captured) | see git log |
-| 21 | Durability overhead & DB performance | pending | |
+| 21 | Durability overhead & DB performance | done (worker 332, API 294, web 20; one loaded run (221 s) showed 3 unnamed setup errors, then 3 clean runs) | see git log |
 | 22 | Reliable event delivery & frontend UX | pending | |
 | 23 | Browser E2E tests | pending | |
 | 24 | Scalability & sustained reliability | pending | |
@@ -156,6 +156,22 @@ Disk free at start: 108 GiB.
   changed; reported). Dev DB: removed 3 throwaway `e2e-*@example.com` users
   (1 from this phase's live check, 2 from earlier manual checks).
 
+- E9. Phase 21: profiled before changing (in-process profiler vs bare
+  orchestrator; HEAD worktree interleaved). Overhead was round trips, not CPU
+  (serialization < 1 ms/run). Changes: async bounded ordered LivePublisher;
+  fence folded into budget UPDATEs; cancel flag read by every fence + atomic
+  check in node_started (scheduler skips its SELECT after a fenced write);
+  get_run single query; no step-row lookup on attempt 1 (unique constraint
+  guards); multi-row PG trace insert. Not done: merging step start with first
+  reservation (changes recovery view; ~3%); synchronous_commit stays on.
+  Result: durable overhead vs legacy (median of 9) 1w 16.4% -> 8.9%, 4w
+  13.7% -> 6.4%; PG fallback per-run -12.6% (profile). Host stalls (one froze
+  all workers 5 min) hit both trees; medians used. Found: concurrent test
+  suites on one DB interfere (sweeper tests pick up other suites' runs) --
+  explains the Phase 20 flake hunt failures; documented in README. My own
+  profiler bug (pipeline hook) once hid Redis work; caught via publisher
+  failure counters, fixed, all "after" numbers re-measured.
+
 ## Phase backlog from the audit
 
 - P15: A-DX-1..8, S-DX-1..3, A-TL-6, A-TR-2/3/5.
@@ -169,14 +185,8 @@ Disk free at start: 108 GiB.
 
 ## Next task
 
-Phase 21 (durability overhead and DB performance). Spec: profile before
-changing; measure DB transactions per run, queries per node, checkpoint write
-latency, lease renewal overhead, Redis op counts, serialization, trace
-persistence, pool utilization, worker and lock contention, CPU and memory.
-Candidate safe optimizations: fewer redundant reads and checkpoint writes,
-transaction boundaries, batched non-critical writes, indexes, connection reuse,
-serialization, lease interval, async trace processing. Never weaken
-guarantees or delay essential durable writes. Measure each optimization
-before and after. Investigate the Postgres trace-fallback overhead (bounded
-buffers, consistent). Prior numbers: 9.5–14% durable throughput penalty
-(docs/performance.md). If the overhead is unavoidable, explain why.
+Phase 22 (reliable event delivery and frontend UX). Fetch the exact spec from
+the transcript (search "Phase 22"). Known context: live trace = Redis list
+`run:<id>:events` read by WS with ?after offset; LivePublisher (Phase 21) can
+drop when its 10k buffer is full (counted) and best-effort on Redis errors;
+history in ClickHouse/PG; audit item A-TR-4.

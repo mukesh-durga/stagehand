@@ -49,7 +49,7 @@ from worker.engine.run_state import DEAD_LETTERED, NEEDS_RECONCILIATION, TERMINA
 from worker.engine.run_store import Lease, LeaseLostError, RunStore, renew_lease
 from worker import metrics
 from worker.engine.trace_emitter import TraceEmitter
-from worker.engine.trace_sinks import BatchingWriter, ClickHouseSink, PostgresSink
+from worker.engine.trace_sinks import BatchingWriter, ClickHouseSink, LivePublisher, PostgresSink
 from worker.models import WorkflowRun
 from worker.queue import QueueMessage, RunQueue
 
@@ -218,6 +218,7 @@ class Worker:
         self.clickhouse = _build_clickhouse() if clickhouse_client is _UNSET else clickhouse_client
         self.worker_id = worker_id or default_worker_id()
         self.writer = _build_writer(self.settings, self.clickhouse)
+        self.live: LivePublisher | None = LivePublisher(self.redis)
         self.started_at = time.time()
         self._last_registry = 0.0
         self.queue = RunQueue(
@@ -282,6 +283,8 @@ class Worker:
             if stop_after is not None and handled >= stop_after:
                 break
         self.drain()
+        if self.live is not None:
+            self.live.flush()  # not closed: run() may be called again (its thread is a daemon)
         self.writer.close()
         try:
             self.redis.delete(f"{WORKER_REGISTRY_PREFIX}{self.worker_id}")
@@ -483,7 +486,8 @@ class Worker:
             return "lease_held"  # a live worker owns it; leave pending
 
         run = store.get_run(run_id)
-        emitter = TraceEmitter.from_run(run, redis_client=self.redis, writer=self.writer)
+        emitter = TraceEmitter.from_run(run, redis_client=self.redis, writer=self.writer,
+                                        publisher=self.live)
         if lease.attempt > self.settings.max_deliveries:
             return self._dead_letter_owned(msg, store, lease, run, emitter)
         metrics.ACTIVE_RUNS.inc()
