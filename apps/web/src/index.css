@@ -1,62 +1,205 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/*
+  Stagehand design tokens (Phase 29). Dark-first: near-black and graphite
+  surfaces, restrained violet / indigo / cyan accents, hairline borders.
+  Values are HSL triplets so Tailwind can apply opacity (bg-primary/10).
+  Contrast (WCAG 2.x, computed, see docs/design-system.md): foreground
+  18.2:1, muted-foreground 8.0:1, subtle 5.6:1 on the background. Every text
+  token is at least 4.5:1 on every surface up to surface-overlay, except
+  --violet (4.0:1 on overlay): use it for icons, strokes and large text, and
+  accent-foreground for violet body text. White on the primary fill: 5.4:1.
+*/
 @layer base {
-  :root {
-    --background: 0 0% 100%;
-    --foreground: 222 47% 11%;
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
-    --primary: 217 91% 60%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 47%;
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 210 40% 98%;
-    --success: 142 71% 45%;
-    --success-foreground: 210 40% 98%;
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 217 91% 60%;
-    --radius: 0.5rem;
-  }
-
+  :root,
   .dark {
-    --background: 222 47% 8%;
-    --foreground: 210 40% 98%;
-    --card: 222 44% 11%;
-    --card-foreground: 210 40% 98%;
-    --primary: 217 91% 60%;
-    --primary-foreground: 222 47% 11%;
-    --secondary: 217 33% 17%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217 33% 17%;
-    --muted-foreground: 215 20% 65%;
-    --destructive: 0 63% 45%;
-    --destructive-foreground: 210 40% 98%;
-    --success: 142 64% 42%;
-    --success-foreground: 210 40% 98%;
-    --border: 217 33% 20%;
-    --input: 217 33% 20%;
-    --ring: 217 91% 60%;
-    --radius: 0.5rem;
+    color-scheme: dark;
+
+    /* surfaces, darkest to lightest */
+    --background: 240 7% 4%;          /* #09090b */
+    --surface-sunken: 240 6% 3%;
+    --surface: 240 5% 6.5%;           /* cards, panels */
+    --surface-raised: 240 5% 9%;      /* hover, raised controls */
+    --surface-overlay: 240 5% 11%;    /* menus, dialogs, tooltips */
+    --card: 240 5% 6.5%;
+    --card-foreground: 0 0% 96%;
+
+    /* text */
+    --foreground: 0 0% 96%;
+    --muted-foreground: 240 5% 66%;
+    --subtle: 240 4% 55%;
+
+    /* lines */
+    --border: 240 4% 14%;
+    --border-strong: 240 4% 22%;
+    --input: 240 4% 16%;
+    --ring: 258 90% 66%;
+
+    /* brand accents */
+    --violet: 258 90% 66%;            /* #8b5cf6 */
+    --indigo: 239 84% 67%;            /* #6366f1 */
+    --cyan: 189 94% 53%;              /* #22d3ee-ish */
+    --primary: 258 80% 60%;           /* button fill: white text 5.4:1 */
+    --primary-foreground: 0 0% 100%;
+    --accent: 258 60% 18%;
+    --accent-foreground: 258 100% 86%;
+
+    --secondary: 240 5% 12%;
+    --secondary-foreground: 0 0% 94%;
+    --muted: 240 5% 11%;
+
+    /* status */
+    --success: 152 69% 46%;
+    --success-foreground: 152 80% 8%;
+    --warning: 38 95% 56%;
+    --warning-foreground: 38 90% 8%;
+    --destructive: 356 85% 61%;
+    --destructive-foreground: 0 0% 100%;
+    --info: 199 89% 60%;
+    --info-foreground: 199 90% 8%;
+
+    --radius: 10px;
+
+    /* motion */
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    --dur-fast: 120ms;
+    --dur-base: 200ms;
+    --dur-slow: 320ms;
   }
 
   * {
     @apply border-border;
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
   body {
-    @apply bg-background text-foreground antialiased;
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    @apply bg-background font-sans text-base text-foreground antialiased;
+    font-feature-settings: "cv11", "ss01", "ss03";
+  }
+
+  ::selection {
+    background: hsl(var(--violet) / 0.35);
+  }
+
+  /* Keyboard focus is always visible; mouse focus is not decorated. */
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring) / 0.8);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  code, kbd, pre, samp {
+    @apply font-mono;
+    font-feature-settings: "calt" 0;
+  }
+
+  /* Thin, quiet scrollbars. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border-strong)) transparent;
   }
 }
 
-/* Live run on the canvas (Phase 22): the branch a router took, branches it did
-   not take (and edges into skipped nodes), and edges into running nodes. */
+@layer components {
+  /* Hairline-bordered surface used by cards and panels. */
+  .surface {
+    @apply rounded-xl border border-border bg-surface shadow-e1;
+  }
+  .surface-raised {
+    @apply rounded-xl border border-border bg-surface-raised shadow-e2;
+  }
+  /* A subtle gradient border (violet -> cyan) for emphasis. */
+  .gradient-border {
+    position: relative;
+    border: 1px solid transparent;
+    background:
+      linear-gradient(hsl(var(--surface)), hsl(var(--surface))) padding-box,
+      linear-gradient(135deg, hsl(var(--violet) / 0.6), hsl(var(--indigo) / 0.25) 40%, hsl(var(--cyan) / 0.5)) border-box;
+  }
+  .text-gradient {
+    background: linear-gradient(100deg, hsl(0 0% 100%) 10%, hsl(258 100% 86%) 45%, hsl(189 94% 70%) 90%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  /* Faint grid used behind hero and empty canvases. */
+  .bg-grid {
+    background-image:
+      linear-gradient(hsl(var(--border) / 0.55) 1px, transparent 1px),
+      linear-gradient(90deg, hsl(var(--border) / 0.55) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  .bg-dots {
+    background-image: radial-gradient(hsl(var(--border-strong) / 0.7) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+  .skeleton {
+    background: linear-gradient(90deg, hsl(var(--surface-raised)) 25%, hsl(var(--surface-overlay)) 50%, hsl(var(--surface-raised)) 75%);
+    background-size: 200% 100%;
+    @apply animate-shimmer rounded-md;
+  }
+  .eyebrow {
+    @apply font-mono text-2xs uppercase tracking-[0.14em] text-subtle;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* React Flow: canvas styling and live-run states (Phases 22, 32)      */
+/* ------------------------------------------------------------------ */
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke: hsl(var(--border-strong));
+  --xy-edge-stroke-selected: hsl(var(--violet));
+  --xy-connectionline-stroke: hsl(var(--violet));
+  --xy-handle-background-color: hsl(var(--surface-overlay));
+  --xy-handle-border-color: hsl(var(--border-strong));
+  --xy-minimap-background-color: hsl(var(--surface-sunken));
+  --xy-minimap-mask-background-color: hsl(240 7% 4% / 0.7);
+  --xy-controls-button-background-color: hsl(var(--surface-raised));
+  --xy-controls-button-background-color-hover: hsl(var(--surface-overlay));
+  --xy-controls-button-color: hsl(var(--muted-foreground));
+  --xy-controls-button-border-color: hsl(var(--border));
+  --xy-attribution-background-color: transparent;
+}
+/* Our nodes draw their own card: neutralize React Flow's built-in styles for
+   the "input", "output" and "default" node types, which share our type names
+   and would otherwise paint a 150 px box (and padding) behind the card. */
+.react-flow .react-flow__node-input,
+.react-flow .react-flow__node-output,
+.react-flow .react-flow__node-default {
+  width: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: left;
+}
+.react-flow .react-flow__node-input.selected,
+.react-flow .react-flow__node-output.selected,
+.react-flow .react-flow__node-default.selected,
+.react-flow .react-flow__node-input:focus,
+.react-flow .react-flow__node-output:focus,
+.react-flow .react-flow__node-input:hover,
+.react-flow .react-flow__node-output:hover {
+  box-shadow: none;
+}
+.react-flow__edge-path {
+  stroke-width: 1.5;
+}
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke: hsl(var(--violet));
+}
+/* The branch a router took, branches it did not take, edges into running nodes. */
 .react-flow__edge.run-taken .react-flow__edge-path {
   stroke: hsl(var(--success));
   stroke-width: 2;
@@ -66,5 +209,51 @@
   stroke-dasharray: 4 4;
 }
 .react-flow__edge.run-active .react-flow__edge-path {
-  stroke: hsl(var(--primary));
+  stroke: hsl(var(--violet));
+  stroke-width: 2;
+  stroke-dasharray: 6 6;
+  animation: dash-flow 0.9s linear infinite;
+}
+.react-flow__controls {
+  @apply overflow-hidden rounded-lg border border-border shadow-e2;
+}
+.react-flow__minimap {
+  @apply overflow-hidden rounded-lg border border-border shadow-e2;
+}
+
+/* Landing hero (Phase 30): a packet travelling along an edge. Endpoints come
+   from CSS custom properties set per packet (React sets them via the CSSOM,
+   which the CSP allows). */
+.hero-packet {
+  opacity: 0; /* hidden until the animation places it (also when animations are frozen) */
+  animation: hero-packet 1.6s cubic-bezier(0.45, 0, 0.2, 1) infinite;
+  filter: drop-shadow(0 0 6px rgb(167 139 250 / 0.9));
+}
+@keyframes hero-packet {
+  0% { transform: translate(var(--from-x), var(--from-y)); opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { transform: translate(var(--to-x), var(--to-y)); opacity: 0; }
+}
+
+/* ------------------------------------------------------------------ */
+/* Reduced motion: keep state changes, drop movement.                  */
+/* ------------------------------------------------------------------ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+  .react-flow__edge.run-active .react-flow__edge-path {
+    animation: none;
+  }
+  .hero-packet {
+    animation: none;
+    opacity: 1;
+    transform: translate(var(--to-x), var(--to-y));
+  }
 }

@@ -1,4 +1,4 @@
-import { Badge } from "@/components/ui/badge";
+import { StatusPill, type ExecState } from "@/components/ui/status";
 import type { ServiceStatus } from "@/types";
 
 const labels: Record<ServiceStatus, string> = {
@@ -8,13 +8,13 @@ const labels: Record<ServiceStatus, string> = {
   offline: "Offline",
 };
 
-const variants = {
-  unknown: "muted",
-  checking: "muted",
-  online: "success",
-  offline: "destructive",
-} as const;
+const states: Record<ServiceStatus, ExecState> = {
+  unknown: "idle",
+  checking: "queued",
+  online: "completed",
+  offline: "failed",
+};
 
 export function StatusBadge({ status }: { status: ServiceStatus }) {
-  return <Badge variant={variants[status]}>{labels[status]}</Badge>;
+  return <StatusPill state={states[status]} label={labels[status]} />;
 }
