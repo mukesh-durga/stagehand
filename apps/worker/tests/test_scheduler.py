@@ -173,16 +173,21 @@ def test_provider_slot_limit_caps_calls_across_branches(db_session: Session, mak
 
 
 def test_branch_failure_cancels_unstarted_work(db_session: Session, make_run, monkeypatch):
-    tracker = Tracker(b0={"delay_ms": 300}, b1={"force_failure": True, "delay_ms": 20})
+    tracker = Tracker(b0={"delay_ms": 2000}, b1={"force_failure": True, "delay_ms": 20})
     _use(monkeypatch, tracker)
-    run, emitter, _ = _run(db_session, make_run, _fan_out(4), {"max_concurrency": 2})
+    run, emitter, elapsed = _run(db_session, make_run, _fan_out(4), {"max_concurrency": 2})
     assert run.status == "failed"
     assert run.termination_reason == "node_failed"
     started = {e.node_id for e in emitter.events if e.event_type == "node_started"}
     assert "b2" not in started and "b3" not in started  # never started after the failure
     assert "out" not in started
-    # The in-flight sibling finished and was checkpointed, not lost.
-    assert "b0" in {e.node_id for e in emitter.events if e.event_type == "node_completed"}
+    # Phase 17: the in-flight sibling's model call is aborted rather than left
+    # to finish for a run that has already failed. (Side effects in flight are
+    # not interrupted: test_cancellation.py.)
+    b0 = [e for e in emitter.events if e.node_id == "b0" and e.event_type in ("node_completed", "node_failed")]
+    assert [e.event_type for e in b0] == ["node_failed"] and "cancelled" in (b0[0].error_message or "")
+    assert elapsed < 1.5, f"run waited {elapsed:.2f}s for a sibling of a failed run"
+    assert "b1" in (run.error_message or "")  # the failure is attributed to b1
 
 
 def test_user_cancellation_stops_the_run(db_session: Session, make_run, monkeypatch):

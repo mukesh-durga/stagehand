@@ -1,0 +1,42 @@
+{
+  "benchmark": "cancel_bench",
+  "model": "qwen2.5:0.5b",
+  "num_predict": 1500,
+  "cancel_after_s": 1.5,
+  "reps": 3,
+  "ollama_num_parallel": "1 (server setting)",
+  "measured_at": "2026-12-01T16:15:14+00:00",
+  "median": {
+    "idle_probe_s": 0.082,
+    "full_generation_s": 26.88,
+    "abandon_probe_s": 22.99,
+    "abort_stop_s": 0.04,
+    "abort_probe_s": 0.045
+  },
+  "rows": [
+    {
+      "rep": 0,
+      "idle_probe_s": 0.529,
+      "full_generation_s": 26.88,
+      "abandon_probe_s": 36.51,
+      "abort_stop_s": 0.041,
+      "abort_probe_s": 13.362
+    },
+    {
+      "rep": 1,
+      "idle_probe_s": 0.082,
+      "full_generation_s": 21.17,
+      "abandon_probe_s": 18.43,
+      "abort_stop_s": 0.04,
+      "abort_probe_s": 0.035
+    },
+    {
+      "rep": 2,
+      "idle_probe_s": 0.019,
+      "full_generation_s": 29.32,
+      "abandon_probe_s": 22.99,
+      "abort_stop_s": 0.04,
+      "abort_probe_s": 0.045
+    }
+  ]
+}

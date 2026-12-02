@@ -14,11 +14,13 @@ Talks to the Ollama HTTP API (``/api/chat``) with the standard library only.
 
 from __future__ import annotations
 
+import http.client
 import json
+import socket
 import time
-import urllib.error
-import urllib.request
+import urllib.parse
 from collections.abc import Callable
+from contextlib import contextmanager
 from typing import Any
 
 from worker.ai.providers.base import (
@@ -28,6 +30,7 @@ from worker.ai.providers.base import (
     ModelRateLimitError,
     ModelResponse,
 )
+from worker.engine.call_scope import CallAbortedError, current_scope
 
 
 def _parse_tool_calls(raw: Any) -> list[dict[str, Any]] | None:
@@ -136,50 +139,72 @@ class OllamaProvider(ModelProvider):
         )
 
     # --- HTTP -------------------------------------------------------------
+    #
+    # http.client (not urllib) so the socket exists before the response does:
+    # a non-streaming chat sends its headers only when generation ends, and
+    # the call must be abortable while it waits. Aborting shuts the socket
+    # down; Ollama stops generating when its client disconnects (measured,
+    # docs/cancellation.md).
 
-    def _open(self, req: urllib.request.Request):  # type: ignore[no-untyped-def]
+    @contextmanager
+    def _exchange(self, method: str, path: str, payload: dict[str, Any] | None = None):  # type: ignore[no-untyped-def]
+        url = urllib.parse.urlsplit(self.base_url)
+        https = url.scheme == "https"
+        conn_cls = http.client.HTTPSConnection if https else http.client.HTTPConnection
+        conn = conn_cls(url.hostname or "localhost", url.port or (443 if https else 80),
+                        timeout=self.timeout_s)
+        scope = current_scope()
+        unregister = scope.on_abort(lambda: _shutdown(conn))
         try:
-            return urllib.request.urlopen(req, timeout=self.timeout_s)
-        except urllib.error.HTTPError as exc:
-            body = exc.read().decode(errors="replace")[:300]
-            if exc.code == 404 and "not found" in body.lower():
-                raise ModelNotAvailableError(f"ollama: {body}") from exc
-            if exc.code in (429, 503):
-                retry = exc.headers.get("Retry-After") if exc.headers else None
-                raise ModelRateLimitError(
-                    f"ollama overloaded ({exc.code})",
-                    retry_after_s=float(retry) if retry and retry.isdigit() else 1.0,
-                ) from exc
-            raise ModelProviderError(f"ollama HTTP {exc.code}: {body}") from exc
-        except (urllib.error.URLError, ConnectionError, TimeoutError, OSError) as exc:
-            raise ModelProviderError(f"ollama unreachable at {self.base_url}: {exc}") from exc
+            try:
+                conn.connect()
+                scope.raise_if_aborted()
+                body = json.dumps(payload).encode() if payload is not None else None
+                headers = {"Content-Type": "application/json"} if body is not None else {}
+                conn.request(method, url.path.rstrip("/") + path, body=body, headers=headers)
+                resp = conn.getresponse()
+                if resp.status >= 400:
+                    self._raise_for_status(resp)
+                yield resp
+            except CallAbortedError:
+                raise
+            except (ModelProviderError, ModelNotAvailableError):
+                raise
+            except (OSError, http.client.HTTPException, ValueError) as exc:
+                if scope.aborted:
+                    raise CallAbortedError(scope.reason or "aborted") from exc
+                raise ModelProviderError(f"ollama unreachable at {self.base_url}: {exc}") from exc
+        finally:
+            unregister()
+            conn.close()
+
+    @staticmethod
+    def _raise_for_status(resp: http.client.HTTPResponse) -> None:
+        body = resp.read().decode(errors="replace")[:300]
+        if resp.status == 404 and "not found" in body.lower():
+            raise ModelNotAvailableError(f"ollama: {body}")
+        if resp.status in (429, 503):
+            retry = resp.getheader("Retry-After")
+            raise ModelRateLimitError(
+                f"ollama overloaded ({resp.status})",
+                retry_after_s=float(retry) if retry and retry.isdigit() else 1.0,
+            )
+        raise ModelProviderError(f"ollama HTTP {resp.status}: {body}")
 
     def _get(self, path: str) -> dict[str, Any]:
-        with self._open(urllib.request.Request(self.base_url + path)) as resp:
+        with self._exchange("GET", path) as resp:
             return json.loads(resp.read() or b"{}")
 
     def _post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
-        req = urllib.request.Request(
-            self.base_url + path,
-            data=json.dumps(payload).encode(),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with self._open(req) as resp:
+        with self._exchange("POST", path, payload) as resp:
             return json.loads(resp.read() or b"{}")
 
     def _stream(
         self, payload: dict[str, Any], on_token: Callable[[str], None] | None
     ) -> tuple[str, dict[str, Any]]:
-        req = urllib.request.Request(
-            self.base_url + "/api/chat",
-            data=json.dumps(payload).encode(),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
         parts: list[str] = []
         final: dict[str, Any] = {}
-        with self._open(req) as resp:
+        with self._exchange("POST", "/api/chat", payload) as resp:
             for line in resp:
                 if not line.strip():
                     continue
@@ -194,3 +219,13 @@ class OllamaProvider(ModelProvider):
                 if chunk.get("done"):
                     final = chunk
         return "".join(parts), final
+
+
+def _shutdown(conn: http.client.HTTPConnection) -> None:
+    """Abort from another thread: unblock the reader and drop the connection."""
+    sock = conn.sock
+    if sock is not None:
+        try:
+            sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass

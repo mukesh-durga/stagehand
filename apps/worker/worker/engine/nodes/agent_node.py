@@ -179,6 +179,7 @@ class AgentNode(NodeExecutor):
                     BudgetExceededError, LeaseLostError, RunCancelledError, ModelNotAvailableError
                 ),
                 retry_budget=context.retry_budget,
+                cancel_event=context.cancel_event,  # aborts the in-flight call (Phase 17)
             )
             try:
                 metered: MeteredResult = rm.run(call(provider, model_name, "primary", False))
@@ -198,6 +199,7 @@ class AgentNode(NodeExecutor):
                     RetryPolicy(max_retries=0, timeout_ms=timeout_ms),
                     on_attempt=on_attempt,
                     non_retryable=(BudgetExceededError, LeaseLostError, RunCancelledError),
+                    cancel_event=context.cancel_event,
                 )
                 metered = fb_rm.run(call(fb_provider, fb_model, "fallback", True))
                 used = metered.response.model_name or fb_model

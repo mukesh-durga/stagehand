@@ -199,8 +199,17 @@ def run_tool_call(
                 raise RunCancelledError("run cancelled before tool call")
             return tool.validate_output(tool.execute(tool_input))
 
+    # A transactional side effect runs inside a fenced DB transaction that holds
+    # the store lock and the receipt's row lock. A thread-level timeout would
+    # abandon that transaction, which could still commit later (audit A-TL-4).
+    # It runs inline instead, bounded inside Postgres by statement_timeout.
+    inline = tool.side_effect and tool.idempotency == "transactional"
     rm = RetryManager(
-        RetryPolicy(max_retries=max_retries, timeout_ms=timeout_ms),
+        RetryPolicy(max_retries=max_retries, timeout_ms=0 if inline else timeout_ms),
+        # Only read-only tools are interrupted on cancel. A side effect in flight
+        # runs to its own timeout and records what actually happened: cutting
+        # it off would make its outcome unknown (and need a human).
+        cancel_event=None if tool.side_effect else context.cancel_event,
         on_attempt=on_attempt,
         on_retry=on_retry,
         # Permanent errors and safety stops are never retried.

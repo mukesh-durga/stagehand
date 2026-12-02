@@ -35,6 +35,10 @@ LEASE_LOST = Counter("stagehand_lease_lost_total", "Lease lost (stale worker sto
 DEAD_LETTERS = Counter("stagehand_dead_letters_total", "Messages moved to the DLQ")
 QUEUE_OUTCOMES = Counter("stagehand_queue_messages_total", "Handled queue messages", ["outcome"])
 ACTIVE_RUNS = Gauge("stagehand_worker_active_runs", "Runs executing in this process")
+CALLS_ABORTED = Counter("stagehand_calls_aborted_total",
+                        "In-flight model/tool attempts interrupted", ["reason"])
+CALLS_ABANDONED = Counter("stagehand_calls_abandoned_total",
+                          "Interrupted attempts that did not stop within the grace period")
 
 _NODE_TYPES: dict[str, str] = {}
 

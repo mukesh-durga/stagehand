@@ -27,8 +27,9 @@ import json
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from worker.engine.errors import IdempotencyConflictError, ReconciliationRequiredError
@@ -41,6 +42,9 @@ from worker.tools.base import (
     ToolExecutionError,
     ToolTransientError,
 )
+
+
+_QUERY_CANCELED = "57014"  # Postgres SQLSTATE for statement_timeout / cancel
 
 
 def idempotency_key(run_id: str, node_id: str, call_index: int = 0) -> str:
@@ -146,6 +150,9 @@ def _transactional(
     tool: Tool, tool_input: dict[str, Any], ctx: ToolContext, store: RunStore, lease: Lease, fp: str
 ) -> GuardResult:
     def tx(db: Session) -> GuardResult:
+        # Bound every statement of this transaction (the call runs inline, not
+        # in a timed thread: see tool_node.run_tool_call and audit A-TL-4).
+        db.execute(text(f"SET LOCAL statement_timeout = {int(tool.timeout_ms)}"))
         row, _created = _lock_receipt(
             db, key=ctx.idempotency_key, run_id=ctx.run_id, node_id=ctx.node_id,
             tool=tool, fp=fp, tool_input=tool_input, lease=lease,
@@ -166,7 +173,17 @@ def _transactional(
         return GuardResult(result, reused=False, receipt_id=str(row.id))
 
     # Effect + receipt + fence commit atomically, or not at all.
-    return store.run_fenced(lease, tx)
+    try:
+        return store.run_fenced(lease, tx)
+    except DBAPIError as exc:
+        orig = getattr(exc, "orig", None)
+        if (getattr(orig, "pgcode", None) or getattr(orig, "sqlstate", None)) == _QUERY_CANCELED:
+            # statement_timeout fired: the whole transaction rolled back, so the
+            # effect definitely did not happen. Safe to retry.
+            raise ToolTransientError(
+                f"{tool.name}: timed out after {tool.timeout_ms}ms; rolled back, no effect"
+            ) from exc
+        raise
 
 
 def _external(

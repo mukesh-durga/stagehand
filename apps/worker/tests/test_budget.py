@@ -245,15 +245,26 @@ def test_budget_refusal_is_not_retried_or_fallen_back(monkeypatch):
     assert "retry_scheduled" not in types
 
 
+class _IgnoresAbort(MockModelProvider):
+    """A provider whose blocking call cannot be interrupted (no aborter)."""
+
+    def generate(self, **kw):
+        time.sleep(0.8)
+        return super().generate(**kw)
+
+
 def test_timed_out_call_keeps_reservation_until_settled(monkeypatch):
-    _use_provider(monkeypatch, lambda: MockModelProvider(delay_ms=400))
+    """A call that ignores the abort is abandoned: its reservation stays
+    outstanding until it settles or the run ends."""
+    _use_provider(monkeypatch, lambda: _IgnoresAbort())
     ledger = BudgetLedger(BudgetLimits(max_cost_usd=1.0))
     ctx = _ctx(ledger)
     node = {"id": "a", "type": "agent", "config": {"maxRetries": 0, "timeoutMs": 50, "maxTokens": 100}}
     started = time.monotonic()
     with pytest.raises(TimeoutError):
         AgentNode().execute(node, ctx, {"q": "x"})
-    assert time.monotonic() - started < 0.35  # timeout returned before the call ended
+    # timeout (0.05 s) + abort grace (0.5 s): returned before the call ended (0.8 s)
+    assert time.monotonic() - started < 0.75
     # The abandoned call may still be billed: it stays reserved.
     assert ledger.snapshot().reserved_usd > 0
     # Run-end cleanup charges it conservatively; a late completion is then ignored.
@@ -262,6 +273,22 @@ def test_timed_out_call_keeps_reservation_until_settled(monkeypatch):
     time.sleep(0.45)
     assert ledger.snapshot().consumed_usd == pytest.approx(charged)
     assert ledger.snapshot().reserved_usd == 0.0
+
+
+def test_timed_out_abortable_call_is_stopped_and_charged_in_full(monkeypatch):
+    """Phase 17: a call that honours the abort stops at the timeout and its
+    reservation is charged in full at once (the provider may have done work)."""
+    _use_provider(monkeypatch, lambda: MockModelProvider(delay_ms=5000))
+    ledger = BudgetLedger(BudgetLimits(max_cost_usd=1.0))
+    ctx = _ctx(ledger)
+    node = {"id": "a", "type": "agent", "config": {"maxRetries": 0, "timeoutMs": 50, "maxTokens": 100}}
+    started = time.monotonic()
+    with pytest.raises(TimeoutError):
+        AgentNode().execute(node, ctx, {"q": "x"})
+    assert time.monotonic() - started < 0.35
+    snap = ledger.snapshot()
+    assert snap.reserved_usd == 0.0 and snap.consumed_usd > 0
+    assert "aborted_conservative" in snap.cost_sources
 
 
 # --- run-level enforcement -------------------------------------------------------

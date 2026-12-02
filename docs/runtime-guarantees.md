@@ -35,12 +35,14 @@ exactly-once execution. The table below says exactly what is deduplicated.
 | I15 | The persisted budget never under-states in-flight spend: every write reads the ledger under the store lock | `save_budget`, `node_finished(ledger=…)` | `test_checkpoint_never_overwrites_a_newer_reservation` |
 | I16 | A database error mid-run never kills the worker:<br>- **deterministic errors** (rejected data) fail the run cleanly;<br>- **connectivity errors** (outcome unknown) leave the message pending, and recovery resumes from what committed | `RunStore._tx` (rollback on any error), `_run_owned` classification, `Worker.handle` guard | `test_db_statement_error_mid_run_fails_the_run_cleanly`, `test_lost_commit_response_mid_run_leaves_run_recoverable` |
 | I17 | Usage rows commit atomically with the terminal state, and cover steps from every epoch | `finish(in_same_tx=…)` (savepoint), `build_usage_events` | `test_usage_commits_with_the_terminal_state`, `test_recovered_run_records_usage_for_every_attempt` |
-| I18 | Cancellation is observed **during** a step: the heartbeat reports it, and nodes stop at their next model or tool call. The scheduler wakes at least every 1 s | `lease.halt`, `_POLL_S` | `test_heartbeat_reports_cancellation_to_running_nodes`, `test_cancel_during_a_retrying_node_stops_further_provider_calls`, `test_cancellation_while_recovering` |
+| I18 | Cancellation is observed **during** a step: the heartbeat reports it, the scheduler wakes at least every 1 s, and since Phase 17 an in-flight model call is **aborted** (its connection is closed), as is a retry backoff wait. Side-effect tools are never interrupted (see [cancellation.md](cancellation.md)) | `lease.halt`, `_POLL_S`, `CallScope`, `RetryManager._abort` | `test_heartbeat_reports_cancellation_to_running_nodes`, `test_cancel_during_a_retrying_node_stops_further_provider_calls`, `test_cancellation_while_recovering`, `test_user_cancel_interrupts_a_long_model_call`, `test_cancel_interrupts_a_retry_backoff_wait` |
 | I19 | Once a worker knows it lost the lease, it publishes no further trace events. Every event carries its epoch's `fencing_token` | `TraceEmitter.lease` | `test_events_from_a_worker_that_lost_its_lease_are_suppressed` |
 | I20 | After a run's execution ends, threads that were abandoned at the deadline cannot touch its DB session | `RunStore.close()` | `test_closed_store_refuses_abandoned_threads` |
 | I21 | Row-lock waits on worker connections are bounded (`DB_LOCK_TIMEOUT_MS`, default 10 s) | engine `lock_timeout` | `test_worker_connections_bound_lock_waits` |
 | I22 | A dynamic agent executes only tools on its saved allowlist, with schema-valid arguments; repeated out-of-policy requests fail the step (`agent_policy_violation`) | allowlist + `validate_input` in `agent_loop._run_request`; the allowlist comes from the workflow version, never from model output | `test_unauthorized_tool_is_never_executed_and_repeated_requests_fail`, `test_invalid_arguments_become_an_observation` |
 | I23 | An agent tool call decided before a crash is executed under the same `call_index` and arguments on recovery; calls whose observation was saved are not re-run | decision checkpointed before execution (`save_node_progress`) | `test_recovery_resumes_agent_loop_without_repeating_tool_calls` |
+| I24 | A transactional side effect that times out has no effect: it is bounded by `statement_timeout` inside its own transaction, which rolls back. It cannot commit after its node failed | `SET LOCAL statement_timeout` + SQLSTATE 57014 → `ToolTransientError` in `receipts._transactional` | `test_transactional_side_effect_timeout_cannot_commit_later` |
+| I25 | An aborted model call is charged its full reservation; no reservation is left outstanding | `metered_generate` (`aborted_conservative`) | `test_an_aborted_model_call_is_charged_conservatively` |
 
 ## What recovery does with each kind of work
 
@@ -68,13 +70,14 @@ exactly-once execution. The table below says exactly what is deduplicated.
   between the takeover and the moment it notices: at most one heartbeat
   interval (default 10 s), or its next fenced write, whichever comes first.
   Each event's `metadata_json.fencing_token` identifies its epoch.
-- **Cancellation is cooperative.** A provider or tool call that is already
-  running completes or times out. Only the next call is prevented. Phase 17
-  covers interrupting the call itself.
+- **Cancellation interrupts model calls, not side effects.** Since Phase 17
+  an in-flight model call is aborted. A side-effect tool call already running
+  completes (or times out), so its outcome is recorded rather than unknown.
 - **Abandoned threads.** Python threads cannot be killed. A node thread
   abandoned at the run deadline runs until its call returns. It cannot write
-  (I7, I20), and it starts no new call (I18), but it does consume local
-  resources until then (Phase 17).
+  (I7, I20), and it starts no new call (I18). Since Phase 17 this applies
+  only to attempts that register no aborter and do not end within the 0.5 s
+  grace period; they are counted in `stagehand_calls_abandoned_total`.
 - **Replay is re-execution.** A replay is a new run with new idempotency
   keys, so side effects happen again.
 - **Repeated handoffs count as attempts.** A run handed off more than
@@ -107,4 +110,5 @@ All of these run on real Postgres and real Redis Streams unless noted.
 | Workflow edited mid-run | `test_recovery_uses_the_pinned_version_after_an_edit` |
 | Poison run (started too often) | `test_run_attempted_too_often_is_dead_lettered` |
 | Dead-letter replay | `test_replay_of_dead_lettered_run_is_admitted` (API) |
-| Delayed provider responses after a timeout | Phase 17 |
+| Delayed provider responses after a timeout | `test_timeout_aborts_the_attempt_instead_of_abandoning_it`, `test_timed_out_abortable_call_is_stopped_and_charged_in_full` |
+| Slow transactional side effect after its timeout | `test_transactional_side_effect_timeout_cannot_commit_later` |

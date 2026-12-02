@@ -1,0 +1,66 @@
+{
+  "benchmark": "cancel_bench",
+  "model": "qwen2.5:0.5b",
+  "num_predict": 1500,
+  "cancel_after_s": 1.5,
+  "reps": 6,
+  "ollama_num_parallel": "1 (server setting)",
+  "measured_at": "2026-12-01T16:20:58+00:00",
+  "median": {
+    "idle_probe_s": 0.019,
+    "full_generation_s": 28.115,
+    "abandon_probe_s": 25.44,
+    "abort_stop_s": 0.024,
+    "abort_probe_s": 0.037
+  },
+  "rows": [
+    {
+      "rep": 0,
+      "idle_probe_s": 0.018,
+      "full_generation_s": 24.56,
+      "abandon_probe_s": 26.93,
+      "abort_stop_s": 0.01,
+      "abort_probe_s": 0.036
+    },
+    {
+      "rep": 1,
+      "idle_probe_s": 0.019,
+      "full_generation_s": 26.73,
+      "abandon_probe_s": 26.26,
+      "abort_stop_s": 0.027,
+      "abort_probe_s": 0.041
+    },
+    {
+      "rep": 2,
+      "idle_probe_s": 0.025,
+      "full_generation_s": 28.15,
+      "abandon_probe_s": 22.62,
+      "abort_stop_s": 0.026,
+      "abort_probe_s": 0.038
+    },
+    {
+      "rep": 3,
+      "idle_probe_s": 0.024,
+      "full_generation_s": 28.99,
+      "abandon_probe_s": 24.62,
+      "abort_stop_s": 0.01,
+      "abort_probe_s": 0.033
+    },
+    {
+      "rep": 4,
+      "idle_probe_s": 0.017,
+      "full_generation_s": 28.08,
+      "abandon_probe_s": 23.78,
+      "abort_stop_s": 0.021,
+      "abort_probe_s": 0.041
+    },
+    {
+      "rep": 5,
+      "idle_probe_s": 0.019,
+      "full_generation_s": 28.45,
+      "abandon_probe_s": 26.82,
+      "abort_stop_s": 0.063,
+      "abort_probe_s": 0.033
+    }
+  ]
+}

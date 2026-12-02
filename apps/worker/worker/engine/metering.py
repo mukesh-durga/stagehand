@@ -28,6 +28,7 @@ from worker.ai.providers.base import (
     ModelResponse,
 )
 from worker.engine.budget import BudgetLedger
+from worker.engine.call_scope import CallAbortedError
 from worker.security.redaction import scrub_text
 
 
@@ -82,6 +83,12 @@ def metered_generate(
                 max_tokens=max_tokens,
                 **extra,
             )
+    except CallAbortedError:
+        # Interrupted on purpose (cancel, lease loss, timeout). The provider may
+        # already have processed (and billed) part of the request: charge the
+        # reservation rather than assume zero.
+        ledger.commit_reserved(res, cost_source="aborted_conservative")
+        raise
     except ModelRateLimitError as exc:
         note_rate_limited(kind, exc.retry_after_s)  # whole process backs off
         ledger.release(res)

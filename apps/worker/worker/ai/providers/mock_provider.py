@@ -15,6 +15,7 @@ from worker.ai.providers.base import (
     estimate_tokens,
 )
 from worker.ai.pricing import price_for
+from worker.engine.call_scope import CallAbortedError, current_scope
 
 
 _rng_lock = threading.Lock()
@@ -106,7 +107,14 @@ class MockModelProvider(ModelProvider):
         if self.jitter_ms:
             delay = max(0, delay + int((_draw() * 2 - 1) * self.jitter_ms))
         if delay:
-            time.sleep(delay / 1000)
+            # Abortable like a real network call (Phase 17).
+            stop = threading.Event()
+            unregister = current_scope().on_abort(stop.set)
+            try:
+                if stop.wait(delay / 1000):
+                    raise CallAbortedError(current_scope().reason or "aborted")
+            finally:
+                unregister()
         if self.failure_rate and _draw() < self.failure_rate:
             raise ModelProviderError("mock transient failure (random)")
         user = next(

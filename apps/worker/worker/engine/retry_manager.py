@@ -2,7 +2,13 @@
 
 Kept synchronous to match the engine. Emits nothing itself — callers pass
 ``on_attempt`` / ``on_retry`` hooks to emit trace events on the main thread (the
-operation runs in a worker thread only so a timeout can be enforced).
+operation runs in a worker thread so a timeout or cancellation can be enforced).
+
+Phase 17: each attempt runs in a ``CallScope``. On timeout, or when
+``cancel_event`` is set (user cancel or lease loss), the scope is aborted, so a
+provider that registered an aborter stops its I/O, and the attempt thread is
+given ``abort_grace_s`` to finish. Only an attempt that ignores the abort is
+abandoned (counted in ``AbandonedCalls``). Backoff waits are interruptible.
 """
 
 import logging
@@ -15,6 +21,10 @@ from concurrent.futures import TimeoutError as FuturesTimeout
 from dataclasses import dataclass
 from typing import TypeVar
 
+from worker import metrics
+from worker.engine.call_scope import AbandonedCalls, CallAbortedError, CallScope, run_in_scope
+from worker.engine.errors import RunCancelledError
+
 logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
@@ -22,6 +32,17 @@ T = TypeVar("T")
 
 class OperationTimeoutError(TimeoutError):
     """An attempt exceeded its timeout. Its outcome (and any billing) is unknown."""
+
+
+class OperationCancelledError(RunCancelledError):
+    """``cancel_event`` was set while an attempt ran or a retry was waiting.
+
+    The event is set on user cancellation, lease loss and sibling failure; the
+    orchestrator's fenced finish tells these apart."""
+
+
+# How often a waiting caller checks ``cancel_event``.
+_POLL_S = 0.05
 
 
 # Upper bound on any single wait, including provider-requested Retry-After.
@@ -85,6 +106,8 @@ class RetryManager:
         on_retry: OnRetry | None = None,
         non_retryable: tuple[type[BaseException], ...] = (),
         retry_budget: RetryBudget | None = None,
+        cancel_event: threading.Event | None = None,
+        abort_grace_s: float = 0.5,  # aborts measured at 0.01-0.06 s (docs/cancellation.md)
     ) -> None:
         self.policy = policy or RetryPolicy()
         self._sleep = sleep
@@ -92,25 +115,71 @@ class RetryManager:
         self._on_retry = on_retry
         self._non_retryable = non_retryable
         self._budget = retry_budget
+        self._cancel = cancel_event
+        self._grace_s = abort_grace_s
 
     def _call_with_timeout(self, operation: Callable[[], T]) -> T:
         timeout_s = self.policy.timeout_ms / 1000 if self.policy.timeout_ms else None
-        if not timeout_s:
+        if not timeout_s and self._cancel is None:
             return operation()
+        if self._cancel is not None and self._cancel.is_set():
+            raise OperationCancelledError("cancelled before the attempt started")
+        scope = CallScope()
         # Not a `with` block: ThreadPoolExecutor.__exit__ waits for the call to
-        # finish, which made timeouts ineffective. On timeout we abandon the
-        # thread (Python cannot kill it); the operation is responsible for
-        # settling its own side effects (e.g. budget reservations) when it ends.
+        # finish. We wait ourselves, bounded by the grace period after an abort.
         executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="timed-call")
-        future = executor.submit(operation)
+        future = executor.submit(run_in_scope, scope, operation)
+        deadline = time.monotonic() + timeout_s if timeout_s else None
         try:
-            return future.result(timeout=timeout_s)
-        except FuturesTimeout as exc:
-            raise OperationTimeoutError(
-                f"operation timed out after {self.policy.timeout_ms}ms"
-            ) from exc
+            while True:
+                wait = _POLL_S if self._cancel is not None else None
+                if deadline is not None:
+                    remaining = deadline - time.monotonic()
+                    wait = remaining if wait is None else min(wait, remaining)
+                try:
+                    return future.result(timeout=max(wait, 0) if wait is not None else None)  # type: ignore[return-value]
+                except FuturesTimeout:
+                    pass
+                if self._cancel is not None and self._cancel.is_set():
+                    self._abort(scope, future, "cancelled")
+                    raise OperationCancelledError("cancelled while the call was in flight")
+                if deadline is not None and time.monotonic() >= deadline:
+                    self._abort(scope, future, "timeout")
+                    raise OperationTimeoutError(
+                        f"operation timed out after {self.policy.timeout_ms}ms"
+                    )
         finally:
             executor.shutdown(wait=False, cancel_futures=True)
+
+    def _abort(self, scope: CallScope, future, reason: str) -> None:  # type: ignore[no-untyped-def]
+        """Interrupt the attempt and give it a short grace period to end.
+
+        Whatever the attempt raises after the abort is superseded by the
+        caller's timeout/cancel error; it settles its own bookkeeping (budget
+        reservations) on the way out."""
+        scope.abort(reason)
+        metrics.CALLS_ABORTED.labels(reason).inc()
+        try:
+            future.result(timeout=self._grace_s)
+        except FuturesTimeout:
+            AbandonedCalls.add()
+            metrics.CALLS_ABANDONED.inc()
+            logger.warning("attempt did not stop within %.1fs of abort (%s); abandoned",
+                           self._grace_s, reason)
+        except BaseException:  # noqa: BLE001 - expected: the aborted call raised
+            pass
+
+    def _wait_backoff(self, seconds: float) -> None:
+        if self._cancel is None:
+            self._sleep(seconds)
+            return
+        if self._sleep is not time.sleep:  # injected (tests): keep it, then check
+            self._sleep(seconds)
+            if self._cancel.is_set():
+                raise OperationCancelledError("cancelled while waiting to retry")
+            return
+        if self._cancel.wait(seconds):
+            raise OperationCancelledError("cancelled while waiting to retry")
 
     def run(self, operation: Callable[[], T]) -> T:
         for attempt in range(self.policy.max_retries + 1):
@@ -120,6 +189,8 @@ class RetryManager:
                 return self._call_with_timeout(operation)
             except self._non_retryable:
                 raise
+            except (OperationCancelledError, CallAbortedError):
+                raise  # never retried
             except Exception as exc:  # noqa: BLE001 - retry on any other failure
                 if attempt >= self.policy.max_retries:
                     raise
@@ -135,5 +206,5 @@ class RetryManager:
                 delay_ms = min(delay_ms, MAX_RETRY_DELAY_MS)
                 if self._on_retry is not None:
                     self._on_retry(attempt + 1, exc, delay_ms)
-                self._sleep(delay_ms / 1000)
+                self._wait_backoff(delay_ms / 1000)
         raise RuntimeError("unreachable")  # pragma: no cover

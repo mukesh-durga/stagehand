@@ -44,7 +44,7 @@ Disk free at start: 108 GiB.
 | 14 | Independent implementation audit | done (API 234, worker 236, web 7) | see git log |
 | 15 | Distributed correctness & advanced fault injection | done (API 236, worker 258) | see git log |
 | 16 | Dynamic agent execution & tool calling | done (API 243, worker 268, web 10) | see git log |
-| 17 | Cancellation-aware provider execution | pending | |
+| 17 | Cancellation-aware provider execution | done (API 243, worker 278, web 10) | see git log |
 | 18 | Live adaptive routing & nonstationary learning | pending | |
 | 19 | Evaluation framework expansion | pending | |
 | 20 | Auth, sessions, tenant isolation | pending | |
@@ -99,6 +99,19 @@ Disk free at start: 108 GiB.
   overlap); switched to IDF weighting with a regression test and re-ran.
   Hypothesis example DB had been committed in Phase 15: untracked + ignored.
 
+- E5. Phase 17: per-attempt CallScope (thread-local) with aborters; RetryManager
+  aborts on cancel_event (user cancel or lease loss) or deadline, grace 0.5 s,
+  interruptible backoff, never retries aborted/cancelled attempts. Ollama
+  transport on http.client; aborter = socket shutdown; measured that Ollama
+  stops generating on disconnect (cancel_bench, 9 reps). Aborted calls charged
+  full reservation. Policy: model calls aborted; side-effect tools never
+  interrupted (outcome must be recorded); transactional effects run inline,
+  bounded by Postgres statement_timeout (A-TL-4 fixed). Sibling model calls are
+  now aborted when a branch fails (scheduler test updated, assertions
+  strengthened). Host overload pause: stopped only stagehand-clickhouse
+  (restarted 2026-12-02 once load was ~4); this session's Ollama models were
+  unloaded while another project's eval shared the server. Invariants I24-I25.
+
 ## Phase backlog from the audit
 
 - P15: A-DX-1..8, S-DX-1..3, A-TL-6, A-TR-2/3/5.
@@ -112,6 +125,12 @@ Disk free at start: 108 GiB.
 
 ## Next task
 
-Phase 17: cancellation-aware provider execution and resource management.
-Backlog: A-TL-4, A-DX-4 (in-call cancellation), S-DX-2/3, Ollama server-side
-cancel (closing the HTTP stream aborts generation?). Measure before claiming.
+Phase 18 (live adaptive routing & nonstationary learning). Start by reading
+audit findings A-EV-1, -3, -5, -6, -7 (docs/audit/IMPLEMENTATION_AUDIT.md),
+docs/router.md and the router code; reproduce reported findings with failing
+tests before fixing.
+
+Machine notes: the Colima VM (2 CPU / 3 GiB) is shared with Veylattice and
+onboard; another project's eval may be using the shared `ollama serve`
+(:11434, background task of this session). Check `uptime` and Redis PING
+before integration tests/benchmarks; record contention in any latency figure.

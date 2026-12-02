@@ -215,6 +215,7 @@ flowchart LR
 | Parallel DAG, back-pressure, cancellation | yes | 13 scheduler tests, 8 back-pressure tests, admission benchmark (0 over-admitted) | |
 | Conditional routing | yes | 10 router tests + 37 shared vectors + diff test | |
 | Dynamic tool-calling agents | yes | 8 engine tests (allowlist, limits, invalid args, structured fallback, crash recovery); real-model probe on 3 local models ([agents.md](agents.md)) | small local models over-call tools; see probe |
+| In-flight call cancellation | yes | 9 tests incl. 3 mutation-checked; real Ollama stop measured (9 reps, [cancellation.md](cancellation.md)) | only Ollama and mock providers register aborters; side effects are not interrupted, by design |
 | Security / multi-tenancy | yes | 29 security tests (IDOR probes, tokens, limits) | **not independently audited** |
 | Observability (metrics, batched traces, ops page) | yes | tests + container end-to-end | no alerting rules shipped |
 | Adaptive routing on real models | yes | offline replay over real Ollama outputs (202 tasks, 30 seeds); online loop with real processes (30 runs) | small dataset; replay is full-information |
