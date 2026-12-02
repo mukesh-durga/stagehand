@@ -20,6 +20,7 @@ references:
 - [observability.md](observability.md)
 - [security.md](security.md)
 - [performance.md](performance.md)
+- [scalability.md](scalability.md)
 - [experiments.md](experiments.md)
 - [runbooks.md](runbooks.md)
 
@@ -183,7 +184,7 @@ flowchart LR
 ```mermaid
 flowchart LR
   E["TraceEmitter (lock, seq, redaction)"] --> M[metrics.observe_event → Prometheus]
-  E --> L["Redis list run:id:events<br/>(immediate; TTL 24 h after end)"]
+  E --> L["Redis list run:id:events<br/>(immediate; TTL 15 min after end)"]
   E --> B["BatchingWriter (100 events / 500 ms / terminal flush)"]
   B --> CH[(ClickHouse trace_events)]
   B -. no ClickHouse .-> PG[(Postgres trace_events_pg<br/>ON CONFLICT DO NOTHING)]
@@ -222,6 +223,7 @@ flowchart LR
 | In-flight call cancellation | yes | 9 tests incl. 3 mutation-checked; real Ollama stop measured (9 reps, [cancellation.md](cancellation.md)) | only Ollama and mock providers register aborters; side effects are not interrupted, by design |
 | Security / multi-tenancy | yes | Security, session and trace tests: IDOR probes, a route-authorization inventory, refresh rotation with an 8-way race, CSRF, revocation (REST and WebSocket), admin role, limiter failure policy, trace allowlist, log scrubbing ([security.md](security.md)) | **not independently audited**; no CSP or MFA |
 | Live execution view (reliable delivery, explanations, summary) | yes | Phase 22: 8 WebSocket contract tests (reset, pause/resume, offsets; mutation-checked), 29 web unit tests (stream client, trace model, feed, canvas; mutation-checked); local-stack e2e (drop → resume, recreated list, reconciliation pause → resume, parallel run); scale audit at 20k/100k events ([live-tracing.md](live-tracing.md)) | live list stays best-effort; gaps are reported and backfilled from the trace store; browser layout/paint not measured |
+| Sustained load and saturation experiments | yes | Phase 24: open-loop arrivals through the real API on an isolated native Postgres; saturation sweeps, 10 min sustained, worker kills + duplicate delivery + cancellation + provider stall under load, admission backpressure, parallel fan-out ([scalability.md](scalability.md)) | one laptop, mock inference, minutes not days; not production capacity |
 | Browser end-to-end tests | yes | Phase 23: 13 Playwright tests (+1 optional real-model) through the real web/API/worker on an isolated stack; recovery via a real process death; repeated 5× for timing-sensitive specs ([e2e.md](e2e.md)) | Chrome/Chromium only; CI job written, not yet run on GitHub |
 | Observability (metrics, batched traces, ops page) | yes | tests + container end-to-end | no alerting rules shipped |
 | Adaptive routing on real models | yes | Phase 18: production policies in simulation (50 seeds), offline replay (30 orderings) and an online experiment with real inference ([routing.md](routing.md)) | small task set; one machine; few online seeds |

@@ -23,7 +23,7 @@ from worker.engine import orchestrator
 from worker.engine.budget import BudgetLedger
 from worker.engine.run_store import CancelRequestedError, LeaseLostError, RunStore
 from worker.engine.trace import TraceEvent
-from worker.engine.trace_sinks import LivePublisher, PostgresSink
+from worker.engine.trace_sinks import DEFAULT_LIVE_TTL_SECONDS, LivePublisher, PostgresSink
 from worker.models import NodeExecution
 
 from .test_scheduler import Tracker, _agent, _use
@@ -146,6 +146,7 @@ class _FakeRedis:
     def __init__(self, delay_s: float = 0.0, fail: bool = False) -> None:
         self.lists: dict[str, list[str]] = {}
         self.expired: set[str] = set()
+        self.ttls: dict[str, int] = {}
         self.delay_s, self.fail = delay_s, fail
         self.pipelines = 0
         self.lock = threading.Lock()
@@ -174,6 +175,7 @@ class _FakeRedis:
                             fake.lists.setdefault(op[1], []).append(op[2])
                         else:
                             fake.expired.add(op[1])
+                            fake.ttls[op[1]] = op[2]
 
         return Pipe()
 
@@ -191,6 +193,24 @@ def test_live_publisher_keeps_per_run_order_and_flushes_terminal_events() -> Non
     assert [json.loads(x)["i"] for x in redis.lists["run:b:events"]] == list(range(500))
     assert redis.pipelines < 1001  # batched under load
     pub.close()
+
+
+def test_live_list_ttl_is_short_and_configurable() -> None:
+    """Phase 24: a 24 h TTL let Redis grow to ~rate x 24 h x 14 KB under sustained
+    load. Ended runs' lists now expire after minutes (history is in the trace
+    store), and the worker passes LIVE_EVENTS_TTL_SECONDS through."""
+    from worker.config import Settings
+
+    assert DEFAULT_LIVE_TTL_SECONDS <= 3600
+    assert Settings().live_events_ttl_seconds == DEFAULT_LIVE_TTL_SECONDS
+    for ttl in (DEFAULT_LIVE_TTL_SECONDS, 60):
+        redis = _FakeRedis()
+        pub = LivePublisher(redis) if ttl == DEFAULT_LIVE_TTL_SECONDS else LivePublisher(redis, live_ttl_s=ttl)
+        pub.publish("run:a:events", "{}", terminal=False)
+        assert pub.flush(timeout_s=5) and "run:a:events" not in redis.ttls  # running: no expiry
+        pub.publish("run:a:events", "{}", terminal=True)
+        assert redis.ttls["run:a:events"] == ttl
+        pub.close()
 
 
 def test_live_publisher_is_bounded_and_drops_instead_of_growing() -> None:

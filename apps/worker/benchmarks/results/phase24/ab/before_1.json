@@ -1,0 +1,281 @@
+{
+  "experiment": {
+    "name": "saturation",
+    "steps": [
+      {
+        "seconds": 40.0,
+        "rate": 240.0
+      }
+    ],
+    "mix": {
+      "short": 1.0
+    },
+    "workers": 4,
+    "worker_slots": 8,
+    "mock_latency_ms": 50,
+    "mock_jitter_ms": 20,
+    "kill_every_s": null,
+    "restart_after_s": 3.0,
+    "duplicate_frac": 0.0,
+    "cancel_frac": 0.0,
+    "storm": null,
+    "max_inflight": 100000,
+    "max_active_per_workflow": 100000,
+    "drain_timeout_s": 180.0,
+    "lease_ttl_s": 6.0,
+    "notes": "step the arrival rate of short runs until throughput stops tracking it"
+  },
+  "arrivals_s": 40.0,
+  "drain_s": 1.0,
+  "submitted": 9833,
+  "admitted": 9833,
+  "rejected_429": 0,
+  "submit_errors": 0,
+  "api_submit_ms": {
+    "n": 9833,
+    "p50": 329.2,
+    "p95": 455.5,
+    "p99": 580.7,
+    "max": 1444.1
+  },
+  "client_lag_ms": {
+    "n": 9833,
+    "p50": 8055.8,
+    "p95": 12410.4,
+    "p99": 12750.9,
+    "max": 12845.1
+  },
+  "completion_rate": 1.0,
+  "terminal_rate": 1.0,
+  "throughput_runs_per_s": 181.278,
+  "overall": {
+    "runs": 9833,
+    "status": {
+      "completed": 9833
+    },
+    "e2e_ms": {
+      "n": 9833,
+      "p50": 363.4,
+      "p95": 465.0,
+      "p99": 534.0,
+      "max": 1048.8
+    },
+    "queue_wait_ms": {
+      "n": 9833,
+      "p50": 295.3,
+      "p95": 396.4,
+      "p99": 464.0,
+      "max": 962.0
+    }
+  },
+  "by_class": {
+    "short": {
+      "runs": 9833,
+      "status": {
+        "completed": 9833
+      },
+      "e2e_ms": {
+        "n": 9833,
+        "p50": 363.4,
+        "p95": 465.0,
+        "p99": 534.0,
+        "max": 1048.8
+      },
+      "queue_wait_ms": {
+        "n": 9833,
+        "p50": 295.3,
+        "p95": 396.4,
+        "p99": 464.0,
+        "max": 962.0
+      }
+    }
+  },
+  "steps": [
+    {
+      "offered_per_s": 240.0,
+      "submitted": 9833,
+      "rejected_429": 0,
+      "api_submit_ms": {
+        "n": 9833,
+        "p50": 329.2,
+        "p95": 455.5,
+        "p99": 580.7,
+        "max": 1444.1
+      },
+      "client_lag_ms": {
+        "n": 9833,
+        "p50": 8055.8,
+        "p95": 12410.4,
+        "p99": 12750.9,
+        "max": 12845.1
+      },
+      "completed_per_s": 181.53,
+      "queued_start": 2,
+      "queued_end": 2,
+      "queue_wait_ms": {
+        "n": 9833,
+        "p50": 295.3,
+        "p95": 396.4,
+        "p99": 464.0,
+        "max": 962.0
+      },
+      "e2e_ms": {
+        "n": 9833,
+        "p50": 363.4,
+        "p95": 465.0,
+        "p99": 534.0,
+        "max": 1048.8
+      }
+    }
+  ],
+  "faults": {
+    "kills": 0,
+    "duplicates_published": 0,
+    "cancels_requested": 0,
+    "cancel_responses": {},
+    "cancelled_runs": 0,
+    "cancel_to_terminal_ms": {
+      "n": 0,
+      "p50": null,
+      "p95": null,
+      "p99": null,
+      "max": null
+    },
+    "recovered_runs": 0,
+    "run_recovered_events": 0,
+    "recovery_latency_ms": {
+      "n": 0,
+      "p50": null,
+      "p95": null,
+      "p99": null,
+      "max": null
+    },
+    "retry_events": 0,
+    "fallback_events": 0
+  },
+  "side_effects": {
+    "tickets": 0,
+    "side_effect_runs_completed": 0,
+    "duplicate_ticket_keys": 0,
+    "runs_with_more_than_one_ticket": 0,
+    "completed_runs_without_ticket": 0
+  },
+  "fairness": {
+    "steps_per_worker_slot": {
+      "0": 2459,
+      "1": 2454,
+      "2": 2461,
+      "3": 2459
+    },
+    "jain_index": 1.0
+  },
+  "database": {
+    "commits_per_s": 3749.6,
+    "rollbacks": 9766,
+    "deadlocks": 0,
+    "lock_waits": {
+      "mean": 50.43,
+      "max": 57
+    },
+    "top_waits": [
+      {
+        "wait": "Lock:advisory",
+        "statement": "SELECT pg_advisory_xact_lock(7412031001)",
+        "session_samples": 2461
+      },
+      {
+        "wait": "IO:WALWrite",
+        "statement": "SELECT pg_advisory_xact_lock(7412031001)",
+        "session_samples": 4
+      },
+      {
+        "wait": "Lock:advisory",
+        "statement": "SELECT workflows.id AS workflows_id, workflows.name AS workflows_name,",
+        "session_samples": 3
+      },
+      {
+        "wait": "Lock:advisory",
+        "statement": "SELECT count(*) AS count_1 FROM workflow_runs WHERE workflow_runs.stat",
+        "session_samples": 2
+      },
+      {
+        "wait": "Lock:transactionid",
+        "statement": " SELECT cancel_requested_at IS NOT NULL FROM workflow_runs WHERE id = ",
+        "session_samples": 1
+      },
+      {
+        "wait": "Lock:advisory",
+        "statement": "UPDATE workflow_runs SET dispatched_at='2026-12-02T13:00:20.676373+00:",
+        "session_samples": 1
+      }
+    ],
+    "connections_max": 91,
+    "idle_in_tx_max": 17,
+    "size_mb": {
+      "start": 11.9,
+      "end": 94.9
+    }
+  },
+  "queue": {
+    "queued_max": 3,
+    "stream_len": {
+      "start": 168,
+      "max": 2967,
+      "end": 1629
+    },
+    "stream_pending_max": 27
+  },
+  "redis": {
+    "used_mb": {
+      "start": 34.1,
+      "max": 92.55,
+      "end": 92.42
+    },
+    "keys_end": 9842
+  },
+  "trace_storage": {
+    "rows": 98330,
+    "mb_end": 53.86,
+    "bytes_per_completed_run": 5743
+  },
+  "resources": {
+    "workers": {
+      "cpu_pct_mean": 199.0,
+      "cpu_pct_max": 250.3,
+      "rss_mb_max": 446.7
+    },
+    "api": {
+      "cpu_pct_mean": 153.0,
+      "cpu_pct_max": 183.8,
+      "rss_mb_max": 320.8
+    },
+    "postgres": {
+      "cpu_pct_mean": 104.6,
+      "cpu_pct_max": 136.5,
+      "rss_mb_max": 3274.8
+    }
+  },
+  "memory_growth": {
+    "worker_rss_mb_per_min": -10.852,
+    "worker_rss_mb_start": 91.775,
+    "worker_rss_mb_end": 97.375
+  },
+  "stuck_runs": 0,
+  "environment": {
+    "cpu": "Apple M3 Pro",
+    "cores": 11,
+    "mem_gb": 18.0,
+    "postgres": "postgres (PostgreSQL) 14.15 (Homebrew)",
+    "python": "3.12.2",
+    "load_avg_start": [
+      11.3525390625,
+      9.30029296875,
+      7.32177734375
+    ]
+  },
+  "logs": "/var/folders/m0/y8lf_9354c1ctlgsczt4kjzr0000gn/T/soak-saturation-gd4kfatp",
+  "load_generator": {
+    "clients": 64,
+    "api_workers": 2
+  }
+}

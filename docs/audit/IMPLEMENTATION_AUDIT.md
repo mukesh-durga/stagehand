@@ -152,6 +152,17 @@ fix (with the test that reproduces the defect) or the phase that owns it.
 | A-FE-4 | Low | **Builder config labels were not associated with their inputs** (accessibility). | `getByLabel` found nothing | **Fixed (P23)**: labels wrap their controls |
 | A-FE-5 | Info | **Header API/DB status reads "Unknown" until the Dashboard is visited.** The "Saved" indicator also disappears after a new workflow's first save. | screenshots | open (cosmetic) |
 
+### Sustained load and scalability (SC), Phase 24
+
+Found by `benchmarks/soak.py` ([scalability.md](../scalability.md)).
+
+| ID | Sev | Finding | Evidence | Status |
+|---|---|---|---|---|
+| A-SC-1 | Medium | **Redis memory grew with every run for 24 h.** Each run's live event list (~14 KB) kept a 24 h TTL after the run ended. Stagehand's Redis has no `maxmemory`, and its VM has 3 GiB shared with other projects: at a sustained 17 runs/s the steady state would be ~20 GB. | sustained run: Redis 33 → 176 MB in 10 min, one key per run, TTL ≈ 86,400 s | **Fixed (P24)**: `LIVE_EVENTS_TTL_SECONDS`, default 15 min (late joins get `end`/`stream_reset` and read the trace store, Phase 22). Verified with a 60 s TTL: keys plateau at rate × TTL; `test_live_list_ttl_is_short_and_configurable` |
+| A-SC-2 | Medium | **Run creation is serialized by one global advisory lock.** Admission (`pg_advisory_xact_lock`) holds the lock across the counts, the insert and the commit. In a CPU-saturated API process every round trip inside the lock also waits for the GIL, so the hold time grows with load and throughput degrades past the knee instead of flattening. | 4,533 of ~4,550 waiting-session samples were on that lock; 2 API processes: 146 runs/s at 260 offered after 180 at 200 | **Mitigated (P24)**: the three scope counts are one statement (6 → 4 round trips under the lock); +10–16% at 240/s offered (2 A/B pairs). The lock remains the ceiling for run creation; see scalability.md for options |
+| A-SC-3 | Low | **No class isolation in the run queue.** One FIFO stream: past the mixed-workload knee, 70 ms runs wait behind 6 s runs (short p99 36 s at 50/s offered). Admission limits (`MAX_INFLIGHT_RUNS`) bound the wait but do not prioritise. | `saturation_mixed.json` | open (design choice; documented) |
+| A-SC-4 | Info | **`stagehand-clickhouse` restarted again** (RestartCount 24) during the 200 runs/s sweep. Its error log shows the same `system.metric_log` merges hitting its 2.55 GiB limit as in Phase 22. ClickHouse took no Stagehand traffic in these experiments; whether the VM-resident Redis load contributed cannot be ruled out. | `docker inspect`, `clickhouse-server.err.log` | open → Phase 26 (`metric_log` TTL / disable) |
+
 ## Scenario verdicts
 
 These are the scenarios the program asked about specifically.

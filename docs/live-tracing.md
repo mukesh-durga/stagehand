@@ -7,7 +7,7 @@ page and the builder show. Phase 22 introduced most of it.
 
 | Store | Written by | Holds | Used for |
 |---|---|---|---|
-| Redis list `run:<id>:events` | worker `LivePublisher` (async, ordered, bounded) | events in emission order; expires 24 h after a terminal/pause event | live streaming (WebSocket) |
+| Redis list `run:<id>:events` | worker `LivePublisher` (async, ordered, bounded) | events in emission order; expires `LIVE_EVENTS_TTL_SECONDS` (15 min) after a terminal/pause event; a later connect gets `end` or `stream_reset` and reads the trace store | live streaming (WebSocket) |
 | ClickHouse `trace_events` (or the Postgres sink) | worker `BatchingWriter` (≤ 500 ms batches) | every event, durably | history (`GET /runs/{id}/trace`), analytics, diff |
 
 The live list is **best-effort**. The publisher drops events when its

@@ -59,7 +59,7 @@ fields are redacted before emission ([security.md](security.md)).
 
 | Path | Latency | Guarantee |
 |---|---|---|
-| Redis list `run:<id>:events` (live stream, WebSocket) | immediate | every emitted event; expires 24 h after a terminal event |
+| Redis list `run:<id>:events` (live stream, WebSocket) | immediate | every emitted event; expires `LIVE_EVENTS_TTL_SECONDS` (15 min) after a terminal event |
 | ClickHouse `trace_events` or Postgres `trace_events_pg` (history, analytics) | batched (`TRACE_BATCH_SIZE` 100 / `TRACE_FLUSH_INTERVAL_MS` 500); terminal events flush at once | best effort; a hard crash can drop the unflushed buffer (≤ one interval) from history |
 
 - **Postgres fallback.** Without ClickHouse, the worker writes traces to

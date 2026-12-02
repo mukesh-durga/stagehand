@@ -13,13 +13,14 @@ from datetime import datetime, timezone
 from typing import Any
 
 from worker.engine.trace import TraceEvent, run_events_key
+from worker.engine.trace_sinks import DEFAULT_LIVE_TTL_SECONDS
 from worker.metrics import observe_event
 from worker.security.redaction import redact, scrub_text
 
 logger = logging.getLogger(__name__)
 
 _TERMINAL = {"run_completed", "run_failed", "run_cancelled", "run_needs_reconciliation"}
-_LIVE_TTL_SECONDS = 24 * 3600
+_LIVE_TTL_SECONDS = DEFAULT_LIVE_TTL_SECONDS
 
 
 class TraceEmitter:

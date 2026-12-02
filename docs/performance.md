@@ -205,8 +205,12 @@ of run time. The overhead matters only for very fast steps.
     Unacknowledged entries and never-delivered entries are never trimmed (a
     test checks that pending entries stay reclaimable after trimming).
   - The DLQ is capped at about `DLQ_MAX_LEN` (10,000).
-- **Live trace lists** (`run:<id>:events`) expire 24 h after a run's terminal
-  event. History lives in the trace store.
+- **Live trace lists** (`run:<id>:events`) expire `LIVE_EVENTS_TTL_SECONDS`
+  (15 min; 24 h before Phase 24) after a run's terminal event. History lives
+  in the trace store.
+  - Phase 24 measured ~14 KB per run. At a sustained 17 runs/s the old 24 h
+    TTL implied a ~20 GB Redis steady state; this Redis has no `maxmemory`,
+    and the VM it runs in has 3 GiB. See [scalability.md](scalability.md).
 - **Other keys:**
   - rate-limit counters expire after 120 s;
   - worker registry keys after 30 s;
@@ -264,6 +268,14 @@ Phase 22 audit: `apps/web/scripts/trace-scale.tsx`. Results are in
 - node lanes draw 400 nodes;
 - history loads stop at 100,000 events, with a notice;
 - the Ops page polls every 10 s.
+
+## Sustained load (Phase 24)
+
+Saturation points, bottlenecks and sustained/fault runs are in
+[scalability.md](scalability.md). Two changes came out of it:
+
+- admission counts in one statement, +10–16% run-creation ceiling (A-SC-2);
+- live-list TTL of 15 min instead of 24 h (A-SC-1).
 
 ## Not optimized (no measured problem)
 

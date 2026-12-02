@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 
 import redis
 from fastapi import BackgroundTasks
-from sqlalchemy import func, select, text
+from sqlalchemy import func, literal, select, text
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -189,19 +189,29 @@ def _admit(db: Session, workflow_id: uuid.UUID, owner_id: uuid.UUID | None = Non
     when the caller commits the new run.
     """
     settings = get_settings()
+    # The lock must be its own statement: under READ COMMITTED a statement's
+    # snapshot is taken when it starts, so counts read in the same statement
+    # that waited for the lock could miss the previous holder's committed run.
     db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _ADMISSION_LOCK_KEY})
-    depth = db.scalar(
-        select(func.count()).select_from(WorkflowRun).where(WorkflowRun.status.in_(_ACTIVE))
-    ) or 0
+    # All three scopes in one round trip. Fewer statements inside the lock
+    # shortens how long it is held (Phase 24: under load, every round trip
+    # inside it also waits for the API process's GIL; docs/scalability.md).
+    active = WorkflowRun.status.in_(_ACTIVE)
+    depth, per_wf, per_user = db.execute(
+        select(
+            func.count(),
+            func.count().filter(WorkflowRun.workflow_id == workflow_id),
+            func.count().filter(Workflow.owner_id == owner_id) if owner_id is not None
+            else literal(0),
+        )
+        .select_from(WorkflowRun)
+        .join(Workflow, Workflow.id == WorkflowRun.workflow_id)
+        .where(active)
+    ).one()
     if depth >= settings.max_inflight_runs:
         raise QueueFullError(
             "global", depth, settings.max_inflight_runs, settings.admission_retry_after_seconds
         )
-    per_wf = db.scalar(
-        select(func.count())
-        .select_from(WorkflowRun)
-        .where(WorkflowRun.status.in_(_ACTIVE), WorkflowRun.workflow_id == workflow_id)
-    ) or 0
     if per_wf >= settings.max_active_runs_per_workflow:
         raise QueueFullError(
             "workflow",
@@ -209,21 +219,14 @@ def _admit(db: Session, workflow_id: uuid.UUID, owner_id: uuid.UUID | None = Non
             settings.max_active_runs_per_workflow,
             settings.admission_retry_after_seconds,
         )
-    if owner_id is not None:
-        # Per-user quota: one tenant cannot occupy the whole queue.
-        per_user = db.scalar(
-            select(func.count())
-            .select_from(WorkflowRun)
-            .join(Workflow, Workflow.id == WorkflowRun.workflow_id)
-            .where(WorkflowRun.status.in_(_ACTIVE), Workflow.owner_id == owner_id)
-        ) or 0
-        if per_user >= settings.max_active_runs_per_user:
-            raise QueueFullError(
-                "user",
-                per_user,
-                settings.max_active_runs_per_user,
-                settings.admission_retry_after_seconds,
-            )
+    # Per-user quota: one tenant cannot occupy the whole queue.
+    if owner_id is not None and per_user >= settings.max_active_runs_per_user:
+        raise QueueFullError(
+            "user",
+            per_user,
+            settings.max_active_runs_per_user,
+            settings.admission_retry_after_seconds,
+        )
 
 
 def create_run(

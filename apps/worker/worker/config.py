@@ -132,6 +132,8 @@ class Settings(BaseSettings):
     # Without ClickHouse, persist traces to Postgres (trace_events_pg) so the API,
     # diff, evals and routing feedback still see them.
     trace_pg_fallback: bool = True
+    # Lifetime of a run's live event list after it ends (see trace_sinks).
+    live_events_ttl_seconds: int = 15 * 60
     worker_registry_ttl_seconds: int = 30
     dlq_max_len: int = 10_000
     # SQLAlchemy pool: each concurrent run uses a session, plus heartbeats,

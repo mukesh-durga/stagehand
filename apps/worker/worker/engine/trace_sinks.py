@@ -35,6 +35,13 @@ logger = logging.getLogger(__name__)
 
 TERMINAL_EVENTS = {"run_completed", "run_failed", "run_cancelled", "run_needs_reconciliation"}
 
+# How long a run's live list outlives its terminal (or pause) event. It only
+# serves late WebSocket (re)connects; an expired list ends the socket with
+# "end" or "stream_reset" and the client reads history from the trace store.
+# Redis holds about rate x TTL x ~14 KB (Phase 24: 24 h at 17 runs/s would be
+# ~20 GB, on an unbounded Redis). LIVE_EVENTS_TTL_SECONDS overrides it.
+DEFAULT_LIVE_TTL_SECONDS = 15 * 60
+
 
 class TraceSink(Protocol):
     name: str
@@ -164,7 +171,7 @@ class LivePublisher:
     """
 
     def __init__(self, redis_client: Any, *, max_pending: int = 10_000, max_batch: int = 200,
-                 put_timeout_s: float = 1.0, live_ttl_s: int = 24 * 3600) -> None:
+                 put_timeout_s: float = 1.0, live_ttl_s: int = DEFAULT_LIVE_TTL_SECONDS) -> None:
         import queue
 
         self.redis = redis_client

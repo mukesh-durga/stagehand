@@ -218,7 +218,8 @@ class Worker:
         self.clickhouse = _build_clickhouse() if clickhouse_client is _UNSET else clickhouse_client
         self.worker_id = worker_id or default_worker_id()
         self.writer = _build_writer(self.settings, self.clickhouse)
-        self.live: LivePublisher | None = LivePublisher(self.redis)
+        self.live: LivePublisher | None = LivePublisher(
+            self.redis, live_ttl_s=self.settings.live_events_ttl_seconds)
         self.started_at = time.time()
         self._last_registry = 0.0
         self.queue = RunQueue(

@@ -51,7 +51,7 @@ Disk free at start: 108 GiB.
 | 21 | Durability overhead & DB performance | done (worker 332, API 294, web 20; one loaded run (221 s) showed 3 unnamed setup errors, then 3 clean runs) | see git log |
 | 22 | Reliable event delivery & frontend UX | done (API 304, worker 332 (worker code unchanged), web 49) | see git log |
 | 23 | Browser E2E tests | done (API 305, worker 333, web 51 unit + 13 browser (+1 optional real-model)) | see git log |
-| 24 | Scalability & sustained reliability | pending | |
+| 24 | Scalability & sustained reliability | done (API 305, worker 344, web 51) | see git log |
 | 25 | Integration boundaries (connectors) | pending | |
 | 26 | Release candidate validation | pending | |
 
@@ -263,6 +263,47 @@ Disk free at start: 108 GiB.
     - `npm audit` lists dev-dependency advisories. Checked: none are in
       production dependencies, and the CI security job audits `--omit=dev`.
 
+- E12. Phase 24:
+  - **Harness:** `apps/worker/benchmarks/soak.py`. Open-loop Poisson arrivals
+    through the real API; 6 workflow classes; worker SIGKILL + restart,
+    duplicate XADD, cancellation, provider-stall window; 1 Hz sampler
+    (queue, run states, Postgres waits by statement, Redis, process CPU/RSS).
+    10 tests (`test_soak_harness.py`: workloads validate, statistics).
+  - **Isolation decision:** the Colima VM has 2 vCPUs / 3 GiB shared with ~17
+    other containers, so load Postgres ran as a throwaway **native PG 14**
+    cluster (`initdb` in the scratchpad, 127.0.0.1:5499), removed afterwards.
+    Redis DB 12 (guarded flush, emptied afterwards), API on 8013. The user's
+    own Postgres on 5432 and all other containers untouched.
+  - **Saturation:**
+    - short runs, 1 API: knee ~155 runs/s (API process CPU-bound);
+    - 2 APIs: ~180, then *degrading* to 146 at 260 offered. Attributed by
+      wait-event sampling to the global admission advisory lock (4,533
+      session-samples vs < 10 for everything else);
+    - mixed workload: ~30 runs/s, bound by 16 run slots (CPU ≤ 32%).
+  - **Changes:**
+    - A-SC-2: admission's three counts in one statement (lock stays a
+      separate statement for snapshot correctness). A/B ×2 at 240/s:
+      181.5/184.5 → 201.7/214.0 runs/s. Mitigation, not removal.
+    - A-SC-1: live lists kept a 24 h TTL → Redis grew 33 → 176 MB in the
+      10-min run (~20 GB steady state at 17/s on an unbounded Redis).
+      `LIVE_EVENTS_TTL_SECONDS`, default 900; verified with a 60 s TTL under
+      load; regression test.
+  - **Sustained 10 min at 17/s:** 10,422 runs, 100% completed, queue wait p99
+    45 ms, worker RSS flat, Jain 0.999, 0 deadlocks.
+  - **Faults 5 min:** 9 kills, 525 duplicates, 241 cancels, a 60 s stall;
+    5,125/5,125 terminal, 0 stuck, recovery p50 5.7 s (lease 6 s), exactly one
+    ticket per completed side-effect run.
+  - **Backpressure:** in-flight capped at 60, 497 refusals at 2× capacity,
+    queue wait bounded (p99 7.1 s), recovered in ~15 s.
+  - **Parallel:** 60 runs/s × 6-way fan-out without saturation.
+  - **Open:** A-SC-3 (FIFO head-of-line blocking across classes; design
+    choice); A-SC-4 (ClickHouse `metric_log` restarts, RestartCount 24, the
+    restart fell inside the 200 runs/s sweep; ClickHouse carried no load;
+    → Phase 26).
+  - **Observed once:** `test_other_users_resources_are_not_found` failed in
+    1 of 9 consecutive API runs (message truncated, not reproduced in 8
+    further runs).
+
 ## Phase backlog from the audit
 
 - P15: A-DX-1..8, S-DX-1..3, A-TL-6, A-TR-2/3/5.
@@ -276,8 +317,8 @@ Disk free at start: 108 GiB.
 
 ## Next task
 
-Phase 24 (scalability and sustained reliability). Fetch the exact spec from
-the transcript (search "Phase 24").
+Phase 25 (integration boundaries / connectors). Fetch the exact spec from
+the transcript (search "Phase 25").
 
 **Relevant open items:**
 
