@@ -12,6 +12,7 @@ import type {
   OpsOverview,
   ToolCatalogEntry,
   ToolReceipt,
+  ModelCatalog,
   RoutingStat,
   RunConfig,
   RunDiffResponse,
@@ -110,6 +111,11 @@ async function send(path: string, options: RequestInit = {}, retried = false): P
 
 export function healthCheck(): Promise<HealthResponse> {
   return request<HealthResponse>("/health");
+}
+
+/** Redis and ClickHouse health (public endpoints; status only, no details). */
+export function serviceHealth(service: "redis" | "clickhouse"): Promise<{ status: string }> {
+  return request<{ status: string }>(`/health/${service}`);
 }
 
 export function dbHealthCheck(): Promise<DbHealthResponse> {
@@ -289,6 +295,10 @@ export function getRunEvals(runId: string): Promise<EvalResult[]> {
 }
 
 // --- routing ---
+
+export function getModelCatalog(): Promise<ModelCatalog> {
+  return request<ModelCatalog>("/models");
+}
 
 export function getRoutingStats(): Promise<RoutingStat[]> {
   return request<RoutingStat[]>("/routing/stats");

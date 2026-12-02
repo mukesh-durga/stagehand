@@ -522,3 +522,24 @@ export interface OpsOverview {
     avg_quality: number;
   }[];
 }
+
+// --- model catalog (Phase 34, GET /models) ---
+
+export interface ModelProviderInfo {
+  name: string;
+  kind: "local" | "remote" | "builtin";
+  configured: boolean;
+  /** null: not probed (remote providers would be a paid call). */
+  available: boolean | null;
+  detail: string;
+  models: string[];
+}
+
+export interface ModelCatalog {
+  provider_mode: string;
+  routing_policy: string;
+  ucb_exploration_weight: number;
+  roles: Record<"cheap" | "strong" | "eval" | "judge", string | null>;
+  role_status: Record<"cheap" | "strong" | "eval" | "judge", string | null>;
+  providers: ModelProviderInfo[];
+}
