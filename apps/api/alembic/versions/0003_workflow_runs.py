@@ -11,6 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from alembic import op
+from app.db.migration_guard import guard_downgrade
 
 # revision identifiers, used by Alembic.
 revision: str = "0003_workflow_runs"
@@ -66,6 +67,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    guard_downgrade("0003_workflow_runs")
     op.drop_index("ix_workflow_runs_created_at", table_name="workflow_runs")
     op.drop_index("ix_workflow_runs_status", table_name="workflow_runs")
     op.drop_index("ix_workflow_runs_workflow_version_id", table_name="workflow_runs")

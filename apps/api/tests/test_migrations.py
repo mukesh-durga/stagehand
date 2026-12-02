@@ -74,3 +74,53 @@ def test_single_migration_head() -> None:
     out = subprocess.run([sys.executable, "-m", "alembic", "heads"], cwd=API_ROOT,
                          capture_output=True, text=True, timeout=60).stdout
     assert out.count("(head)") == 1, out
+
+
+def _alembic_raw(url: str, *args: str, extra_env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
+    env = {k: v for k, v in os.environ.items() if k != "STAGEHAND_ALLOW_DESTRUCTIVE_DOWNGRADE"}
+    env.update({"DATABASE_URL": url, **(extra_env or {})})
+    return subprocess.run([sys.executable, "-m", "alembic", *args], cwd=API_ROOT, env=env,
+                          capture_output=True, text=True, timeout=180)
+
+
+def test_downgrade_refuses_to_delete_data_without_explicit_consent(scratch_db_url: str) -> None:
+    """Phase 28: a downgrade that would drop non-empty tables or columns stops,
+    in one transaction, so schema and data stay as they were."""
+    _alembic(scratch_db_url, "upgrade", "head")
+    engine = create_engine(scratch_db_url)
+    with engine.begin() as c:
+        c.execute(text("INSERT INTO users (id, name, email, password_hash, role) "
+                       "VALUES (gen_random_uuid(), 'keep', 'keep@example.com', 'x', 'admin')"))
+        head = c.execute(text("SELECT version_num FROM alembic_version")).scalar()
+
+    refused = _alembic_raw(scratch_db_url, "downgrade", "0017_routing_decisions")
+    assert refused.returncode != 0
+    assert "would delete data in: users.role" in refused.stderr
+    assert "STAGEHAND_ALLOW_DESTRUCTIVE_DOWNGRADE=1" in refused.stderr
+    with engine.connect() as c:
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == head
+        assert c.execute(text("SELECT role FROM users WHERE email = 'keep@example.com'")).scalar() == "admin"
+
+    allowed = _alembic_raw(scratch_db_url, "downgrade", "0017_routing_decisions",
+                           extra_env={"STAGEHAND_ALLOW_DESTRUCTIVE_DOWNGRADE": "1"})
+    assert allowed.returncode == 0, allowed.stderr[-2000:]
+    with engine.connect() as c:
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0017_routing_decisions"
+        assert c.execute(text("SELECT count(*) FROM users")).scalar() == 1  # only the column went
+    engine.dispose()
+
+
+def test_every_dropping_downgrade_is_guarded() -> None:
+    """Each migration whose downgrade drops a table or column calls the guard,
+    and the guard's registry names that revision."""
+    import re
+
+    from app.db.migration_guard import DESTRUCTIVE_DOWNGRADES
+
+    for path in sorted((API_ROOT / "alembic" / "versions").glob("0*.py")):
+        source = path.read_text()
+        rev = re.search(r'^revision: str = "([^"]+)"', source, re.M).group(1)
+        downgrade = source.split("def downgrade()", 1)[1]
+        if "drop_table" in downgrade or "drop_column" in downgrade:
+            assert f'guard_downgrade("{rev}")' in downgrade, path.name
+            assert rev in DESTRUCTIVE_DOWNGRADES, rev

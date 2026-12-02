@@ -11,6 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from alembic import op
+from app.db.migration_guard import guard_downgrade
 
 # revision identifiers, used by Alembic.
 revision: str = "0010_users"
@@ -44,5 +45,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    guard_downgrade("0010_users")
     op.drop_index("ix_users_email", table_name="users")
     op.drop_table("users")

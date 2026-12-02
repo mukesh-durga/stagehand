@@ -11,6 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from alembic import op
+from app.db.migration_guard import guard_downgrade
 
 # revision identifiers, used by Alembic.
 revision: str = "0008_usage_events"
@@ -87,6 +88,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    guard_downgrade("0008_usage_events")
     op.drop_table("billing_customers")
     for col in (
         "created_at",

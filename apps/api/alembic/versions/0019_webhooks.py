@@ -16,6 +16,7 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
+from app.db.migration_guard import guard_downgrade
 from sqlalchemy.dialects import postgresql
 
 revision: str = "0019_webhooks"
@@ -49,5 +50,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    guard_downgrade("0019_webhooks")
     op.drop_table("webhook_deliveries")
     op.drop_table("webhook_endpoints")

@@ -11,6 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from alembic import op
+from app.db.migration_guard import guard_downgrade
 
 # revision identifiers, used by Alembic.
 revision: str = "0009_trace_events_pg"
@@ -55,6 +56,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    guard_downgrade("0009_trace_events_pg")
     for col in ("node_id", "event_type", "timestamp", "workflow_id", "run_id"):
         op.drop_index(f"ix_trace_events_pg_{col}", table_name="trace_events_pg")
     op.drop_table("trace_events_pg")

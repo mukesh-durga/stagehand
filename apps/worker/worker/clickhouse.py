@@ -2,7 +2,7 @@
 
 import json
 import logging
-from datetime import timezone
+from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Any
 
@@ -83,11 +83,17 @@ def ensure_trace_table(client: Client) -> None:
     client.command(CREATE_TRACE_TABLE)
 
 
+def utc_aware(ts: datetime) -> datetime:
+    """An aware UTC datetime; a naive one is taken to be UTC already."""
+    return ts.replace(tzinfo=timezone.utc) if ts.tzinfo is None else ts.astimezone(timezone.utc)
+
+
 def _event_to_row(event: TraceEvent) -> list[Any]:
-    # Store timestamp as naive UTC for DateTime64; metadata as a JSON string.
-    ts = event.timestamp
-    if ts.tzinfo is not None:
-        ts = ts.astimezone(timezone.utc).replace(tzinfo=None)
+    # Timestamps are passed as *aware* UTC. clickhouse_connect converts a naive
+    # datetime using the client process's local timezone, so the naive UTC value
+    # used before Phase 28 was stored shifted by the host's UTC offset
+    # (+5 h on a US-Eastern laptop; correct only in UTC containers).
+    ts = utc_aware(event.timestamp)
     return [
         event.event_id,
         event.run_id,

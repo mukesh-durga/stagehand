@@ -31,18 +31,24 @@ def queue_status(db: Session, redis_client: redis.Redis) -> dict[str, Any]:
     by_status = {status: count for status, count in rows}
     active = by_status.get("queued", 0) + by_status.get("running", 0)
 
-    stream: dict[str, Any] | None
-    try:
-        stream = {"key": settings.run_stream_key, "length": redis_client.xlen(settings.run_stream_key)}
-        groups = redis_client.xinfo_groups(settings.run_stream_key)
+    def lane_stats(key: str) -> dict[str, Any]:
+        info: dict[str, Any] = {"key": key, "length": redis_client.xlen(key)}
+        try:
+            groups = redis_client.xinfo_groups(key)
+        except Exception:  # noqa: BLE001 - lane not created yet
+            groups = []
         group = next((g for g in groups if _s(g.get("name")) == settings.run_consumer_group), None)
         if group is not None:
-            stream.update(
-                pending=group.get("pending"),
-                lag=group.get("lag"),
-                consumers=group.get("consumers"),
-            )
-        stream["dead_letter_length"] = redis_client.xlen(f"{settings.run_stream_key}:dlq")
+            info.update(pending=group.get("pending"), lag=group.get("lag"), consumers=group.get("consumers"))
+        info["dead_letter_length"] = redis_client.xlen(f"{key}:dlq")
+        return info
+
+    stream: dict[str, Any] | None
+    try:
+        # Top-level fields describe the standard lane (unchanged shape); the
+        # long lane (Phase 28) is reported under "lanes".
+        stream = lane_stats(settings.run_stream_key)
+        stream["lanes"] = {"standard": dict(stream), "long": lane_stats(f"{settings.run_stream_key}:long")}
     except Exception:  # noqa: BLE001 - report what is available
         stream = None
 

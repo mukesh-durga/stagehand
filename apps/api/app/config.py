@@ -153,6 +153,10 @@ class Settings(BaseSettings):
     # Run limits / defaults
     # Durable run queue (Redis Stream). Must match the worker's RUN_STREAM_KEY.
     run_stream_key: str = "stream:workflow_runs"
+    # Queue lanes (Phase 28): workflows whose recent runs take at least this long
+    # (median, seconds) are queued on RUN_STREAM_KEY:long. Must match the worker.
+    run_lanes_enabled: bool = True
+    long_run_threshold_seconds: float = 2.0
     run_consumer_group: str = "stagehand-workers"
 
     # Local LLM judge (optional): an Ollama model name enables llm_as_judge.

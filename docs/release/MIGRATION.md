@@ -79,14 +79,19 @@ Then:
 
 ## Runs queued before the upgrade (from `main` only)
 
-`main` queued runs on a Redis list that the new worker does not read.
-Migration 0012 marks those runs as already dispatched. The dispatcher sweep
-re-publishes them to the durable stream once they have waited
-`REDISPATCH_AFTER_SECONDS` (default **300 s**). They then run normally.
+`main` queued runs on a Redis list (`queue:workflow_runs`) that the new
+worker does not consume. Migration 0012 marks those runs as already
+dispatched.
 
-The rehearsal confirmed it: the old queued run completed after the upgrade,
-with 10 trace events. Lower the value temporarily if you cannot wait five
-minutes.
+- **Since Phase 28 (A-RC-4 fixed):** the outbox sweeper drains that list on
+  its next pass (every `SWEEP_INTERVAL_SECONDS`, 15 s by default). It
+  publishes each run that is still `queued` to the durable stream at once.
+  Only the run id is taken from the old entry; the job is rebuilt from the
+  database row.
+- **Before Phase 28** these runs waited `REDISPATCH_AFTER_SECONDS` (300 s)
+  first.
+- **Safety net.** If a worker dies between popping an entry and publishing
+  it, the run is still `queued`, and the 300 s re-dispatch picks it up.
 
 ## `.env` changes
 
@@ -114,6 +119,37 @@ release, a blank boolean stopped the API from starting.
 ```bash
 cd apps/api && .venv/bin/alembic downgrade <your old revision>   # 0016_analytics_indexes or 0010_users
 ```
+
+**Since Phase 28 a downgrade refuses to delete data.** If any table or column
+it would drop holds data, it stops with the list of what would be lost.
+Alembic runs the whole downgrade in one transaction, so the schema and data
+are left as they were. To proceed after taking a backup:
+
+```bash
+STAGEHAND_ALLOW_DESTRUCTIVE_DOWNGRADE=1 .venv/bin/alembic downgrade <revision>
+```
+
+Empty tables are dropped without asking, so rolling back a fresh database
+still works. Tested in `tests/test_migrations.py` with real data in a scratch
+database.
+
+### What each downgrade deletes
+
+The source of truth is `DESTRUCTIVE_DOWNGRADES` in
+`apps/api/app/db/migration_guard.py`.
+
+| Downgrading below | Deletes |
+|---|---|
+| 0019_webhooks | `webhook_endpoints`, `webhook_deliveries` |
+| 0018_auth_sessions | `auth_sessions`, `refresh_tokens`, `users.role` (admins become users) |
+| 0017_routing_decisions | `routing_decisions` (the adaptive router's history) |
+| 0016_analytics_indexes | nothing (indexes only) |
+| 0015_workflow_ownership | `workflows.owner_id` (ownership) |
+| 0014_run_cancellation | `workflow_runs.cancel_requested_at` |
+| 0013_tool_receipts | `tool_receipts`, `mock_tickets`, `mock_notifications` (side-effect receipts) |
+| 0012_durable_execution | `node_executions` (checkpoints), lease and dispatch columns |
+| 0011_run_budget | `workflow_runs.budget_json`, `run_config_json`, `termination_reason` |
+| 0010 and below | users, trace fallback, usage, templates, routing stats, evals, runs, workflows |
 
 Then redeploy the old code. A rollback is lossy:
 

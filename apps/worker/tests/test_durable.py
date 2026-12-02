@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import threading
 import time
+from datetime import datetime, timezone
 import uuid
 from collections import Counter
 
@@ -291,12 +292,73 @@ def test_outbox_sweeper_dispatches_unpublished_run(r, stream, settings, created,
     run_id = _make_run(created, dispatched_at=None)
     w = _worker(r, stream, settings, "worker-A")
     r.delete(SWEEP_LOCK_KEY)
-    counts = sweep(SessionLocal, w.queue, r, settings, "test")
+    counts = sweep(SessionLocal, w.queue, r, settings, "test", legacy_key=None)
     assert counts["dispatched"] >= 1
     assert _run(run_id).dispatched_at is not None
     for _ in range(counts["dispatched"]):
         w.tick(block_ms=200)
     assert _run(run_id).status == "completed"
+
+
+def test_runs_on_the_legacy_list_are_bridged_without_waiting(r, stream, settings, created, calls):
+    """A-RC-4: runs queued by a pre-upgrade API sit on main's Redis list, and
+    migration 0012 marks them dispatched. They used to wait the 300 s
+    re-dispatch; the sweeper now bridges them on its next pass."""
+    import json
+
+    settings.redispatch_after_seconds = 300.0  # the production default
+    legacy_key = f"{stream}:legacy"
+    queued = _make_run(created, dispatched_at=datetime.now(timezone.utc))
+    finished = _make_run(created, status="completed", dispatched_at=datetime.now(timezone.utc))
+    r.rpush(legacy_key, json.dumps({"run_id": str(queued), "workflow_id": "x"}),
+            json.dumps({"run_id": str(finished)}), "not json{")
+    w = _worker(r, stream, settings, "worker-A")
+    r.delete(SWEEP_LOCK_KEY)
+    try:
+        counts = sweep(SessionLocal, w.queue, r, settings, "test", legacy_key=legacy_key)
+        assert counts["legacy_bridged"] == 1  # the finished run and the bad entry are skipped
+        assert r.llen(legacy_key) == 0
+        w.tick(block_ms=200)
+        assert _run(queued).status == "completed"
+        assert _run(finished).attempt_count == 0
+        # Nothing left to bridge: a second pass is a no-op.
+        r.delete(SWEEP_LOCK_KEY)
+        assert sweep(SessionLocal, w.queue, r, settings, "test", legacy_key=legacy_key)["legacy_bridged"] == 0
+    finally:
+        r.delete(legacy_key)
+
+
+def test_long_workflows_are_swept_onto_the_long_lane_and_complete(r, stream, settings, created, calls):
+    """Phase 28: a workflow whose completed runs took >= the threshold is
+    re-published on the long lane; the worker reads, heartbeats, completes and
+    acks it there (ids carry the lane prefix end to end)."""
+    from datetime import timedelta
+
+    from worker.models import WorkflowRun
+
+    settings.long_run_threshold_seconds = 2.0
+    run_id = _make_run(created, dispatched_at=None)
+    with SessionLocal() as db:
+        wf_id = db.get(WorkflowRun, run_id).workflow_id
+        version = db.get(WorkflowRun, run_id).workflow_version_id
+        now = datetime.now(timezone.utc)
+        for i in range(3):  # history: three completed runs of about 5 s
+            db.add(WorkflowRun(workflow_id=wf_id, workflow_version_id=version, status="completed",
+                               input_json={}, run_config_json={}, started_at=now - timedelta(seconds=60 + i),
+                               completed_at=now - timedelta(seconds=55 + i)))
+        db.commit()
+    w = _worker(r, stream, settings, "worker-A")
+    r.delete(SWEEP_LOCK_KEY)
+    try:
+        counts = sweep(SessionLocal, w.queue, r, settings, "test", legacy_key=None)
+        assert counts["dispatched"] >= 1
+        assert r.xlen(f"{stream}:long") == 1
+        for _ in range(counts["dispatched"]):
+            w.tick(block_ms=200)
+        assert _run(run_id).status == "completed"
+        assert r.xpending(f"{stream}:long", w.queue.group)["pending"] == 0  # acked on its own lane
+    finally:
+        r.delete(f"{stream}:long", f"{stream}:long:dlq")
 
 
 def test_outbox_sweeper_redispatches_orphaned_running_run(r, stream, settings, created, calls):
@@ -310,7 +372,7 @@ def test_outbox_sweeper_redispatches_orphaned_running_run(r, stream, settings, c
         db.commit()
     w = _worker(r, stream, settings, "worker-A")
     r.delete(SWEEP_LOCK_KEY)
-    counts = sweep(SessionLocal, w.queue, r, settings, "test")
+    counts = sweep(SessionLocal, w.queue, r, settings, "test", legacy_key=None)
     assert counts["orphans_redispatched"] >= 1
     for _ in range(counts["orphans_redispatched"] + counts["dispatched"]):
         w.tick(block_ms=200)

@@ -333,13 +333,110 @@ for 60 s each, which is up to about 480 model calls/s.
   5,052 entries at 280 runs/s, and it returned to near zero after each
   experiment.
 
+## Phase 28: queue lanes, the request gate and the admission lock
+
+Same harness and host. Results: `apps/worker/benchmarks/results/phase28/`.
+Each A/B alternated off and on so that slow drift on the host (load average
+4–12 during these runs) hits both sides.
+
+### Queue lanes (A-SC-3)
+
+`saturation_mixed`, 25 → 35 → 45 runs/s for 40 s each, 4 workers × 4 slots.
+The mix is 50% short, 15% large, 15% parallel, 15% side-effect, 5% long
+(about 6 s each).
+
+**First design, weighted round-robin 3:1: harmful, replaced.**
+
+| | Throughput | Short-run queue wait p50 / p99 | Long-run queue wait p99 |
+|---|---|---|---|
+| lanes off, pair 1 | 30.4 runs/s | 1.6 s / 22.5 s | 22.1 s |
+| WRR on, pair 1 | 23.4 runs/s | 6.3 s / 36.7 s | 7.8 s |
+| lanes off, pair 2 | 30.0 runs/s | 2.6 s / 26.3 s | 25.9 s |
+| WRR on, pair 2 | 20.6 runs/s | 18.2 s / 43.7 s | 7.0 s |
+
+Why it failed:
+- Long runs were 5% of arrivals but got 25% of pulls whenever both lanes had
+  work.
+- Each long run then held its slot about 80 times longer than a short run.
+- Under saturation that is close to strict priority for the longest jobs.
+  Slots filled with long runs, throughput fell by about 30%, and the short
+  runs the change was meant to help waited longer.
+
+**Replacement: short-first with aging and a long-slot cap.** A free slot
+takes:
+- the standard lane;
+- the long lane when the standard lane is empty (borrowing);
+- a long run ahead of the standard backlog once the oldest one has waited
+  `LONG_LANE_MAX_WAIT_SECONDS` (10 s), while the worker runs fewer than
+  `LONG_LANE_SLOTS` (1) long runs.
+
+| | Throughput | Short-run queue wait p50 / p99 | Long-run queue wait p50 / p99 | All runs p99 | Stuck |
+|---|---|---|---|---|---|
+| lanes off, pair 1 | 29.6 runs/s | 4.9 s / 26.0 s | 5.0 s / 25.7 s | 26.0 s | 0 |
+| **short-first, pair 1** | **35.9 runs/s** | **0.34 s / 3.1 s** | 4.1 s / 27.4 s | 24.3 s | 0 |
+| lanes off, pair 2 | 29.9 runs/s | 2.7 s / 25.4 s | 2.7 s / 24.9 s | 25.4 s | 0 |
+| **short-first, pair 2** | **34.9 runs/s** | **0.77 s / 4.4 s** | 9.2 s / 33.3 s | 29.4 s | 0 |
+
+What it changes:
+- Throughput rose by 17–21%.
+- Short-run p99 queue wait fell from 25–26 s to 3–4 s.
+- Every run completed in all four runs.
+- **The cost falls on long runs.** Their p99 queue wait rose by 7–34%,
+  and their median rose in pair 2.
+
+Why long runs pay:
+- Under contention, the cap allows at most 4 long runs at a time (1 per
+  worker), which is about 0.7 long runs/s at 6 s each.
+- At 45 runs/s offered, long runs arrive at about 2.25/s, so they queue
+  until the standard lane drains.
+- `LONG_LANE_MAX_WAIT_SECONDS` bounds when a long run becomes **eligible**
+  to jump the backlog. It does not bound its total wait when long-run demand
+  exceeds the capped capacity.
+- A deployment with many long runs should raise `LONG_LANE_SLOTS`.
+
+**Unit tests** (`apps/worker/tests/test_lanes.py`): short-first order,
+borrowing, the aging jump and the slot cap, release on ack and on
+dead-letter, and no starvation under a continuous standard backlog.
+
+### Request gate (A-P27-1 follow-up)
+
+`ConcurrencyLimitMiddleware` fixed a deadlock: a burst of requests could
+exhaust the thread pool while the requests already holding database
+connections waited for a thread. The question here is whether the gate costs
+throughput.
+
+`saturation`, 120/160/200 runs/s offered, 8 slots:
+
+| | Run 1 | Run 2 |
+|---|---|---|
+| gate off | 109.5 runs/s | 129.2 runs/s |
+| gate on | 130.1 runs/s | 98.5 runs/s |
+
+The spread between repeats (±15%) is larger than any difference between the
+two settings, so no throughput effect is detectable either way. The gate
+stays because it prevents the deadlock.
+
+### Admission lock: profiled, not redesigned
+
+The advisory-lock admission (A-SC-2) still serializes run creation.
+- Phase 24's profile: 4,533 wait samples on `pg_advisory_xact_lock`; ceiling
+  about 205 runs/s with 2 API processes.
+- The execution knee on this host is about 30 runs/s (mixed workload): run
+  slots, not admission, bind first, by a factor of about 7.
+
+The program allows a new admission design only if it keeps atomic capacity
+enforcement **and** improves a relevant workload. No workload measured here
+is limited by admission, so a redesign could only raise a run-creation
+benchmark number. The decision stays as in Phase 24. The options not taken
+are listed under A-SC-2 above.
+
 ## Saturation points on this machine
 
 | Path | Knee | Limited by |
 |---|---|---|
 | Run creation, 1 API process | ~155 runs/s | API process CPU (GIL) plus the admission lock |
 | Run creation, 2 API processes | ~180 → ~205 runs/s (after the fix) | global admission lock (A-SC-2) |
-| Mixed execution, 16 run slots | ~30 runs/s | run slots held during provider calls |
+| Mixed execution, 16 run slots | ~30 runs/s (~35 with short-first lanes, Phase 28) | run slots held during provider calls |
 | Parallel fan-out, 16 run slots | > 60 runs/s (not reached) | — |
 
 **How execution capacity scales.** It scales with run slots (workers ×

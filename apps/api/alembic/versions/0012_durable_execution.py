@@ -11,6 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from alembic import op
+from app.db.migration_guard import guard_downgrade
 
 revision: str = "0012_durable_execution"
 down_revision: str | None = "0011_run_budget"
@@ -106,6 +107,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    guard_downgrade("0012_durable_execution")
     op.drop_table("node_executions")
     op.drop_index("ix_workflow_runs_status_lease", table_name="workflow_runs")
     op.drop_index("ix_workflow_runs_status_dispatched", table_name="workflow_runs")

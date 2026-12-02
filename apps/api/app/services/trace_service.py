@@ -2,6 +2,7 @@
 
 import json
 import uuid
+from datetime import datetime, timezone
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -22,6 +23,14 @@ def _load_metadata(raw: Any) -> dict[str, Any]:
         return {}
 
 
+def _as_utc(ts: Any) -> Any:
+    """ClickHouse returns DateTime64 as naive UTC; mark it, so the JSON carries
+    an offset and browsers do not read it as their local time (A-P28-1)."""
+    if isinstance(ts, datetime) and ts.tzinfo is None:
+        return ts.replace(tzinfo=timezone.utc)
+    return ts
+
+
 def _row_to_response(row: tuple[Any, ...]) -> TraceEventResponse:
     return TraceEventResponse(
         event_id=str(row[0]),
@@ -31,7 +40,7 @@ def _row_to_response(row: tuple[Any, ...]) -> TraceEventResponse:
         node_id=row[4] or "",
         event_type=row[5],
         status=row[6],
-        timestamp=row[7],
+        timestamp=_as_utc(row[7]),
         latency_ms=int(row[8]),
         model_name=row[9] or "",
         input_tokens=int(row[10]),

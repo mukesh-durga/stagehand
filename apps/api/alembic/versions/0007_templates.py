@@ -11,6 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from alembic import op
+from app.db.migration_guard import guard_downgrade
 
 # revision identifiers, used by Alembic.
 revision: str = "0007_templates"
@@ -54,6 +55,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    guard_downgrade("0007_templates")
     op.drop_index("ix_templates_created_at", table_name="templates")
     op.drop_index("ix_templates_is_public", table_name="templates")
     op.drop_index("ix_templates_category", table_name="templates")

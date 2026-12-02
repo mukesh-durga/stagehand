@@ -19,6 +19,7 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
+from app.db.migration_guard import guard_downgrade
 from sqlalchemy.dialects import postgresql
 
 revision: str = "0017_routing_decisions"
@@ -68,6 +69,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    guard_downgrade("0017_routing_decisions")
     op.drop_index("ix_routing_decisions_model_finished", table_name="routing_decisions")
     op.drop_index("ix_routing_decisions_workflow_id", table_name="routing_decisions")
     op.drop_index("ix_routing_decisions_route_policy_decided", table_name="routing_decisions")

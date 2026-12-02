@@ -156,6 +156,9 @@ def _dispatch_run(
             execute_demo_run(run.id)
         return
 
+    from app.services import run_lanes
+
+    lane = run_lanes.classify(db, run.workflow_id)
     job = {
         "run_id": str(run.id),
         "workflow_id": str(run.workflow_id),
@@ -163,12 +166,13 @@ def _dispatch_run(
         "input": run.input_json or {},
         "run_config": run_config,
         "created_at": run.created_at.isoformat(),
+        "lane": lane,
     }
     # Transactional outbox: the run row is already committed with
     # dispatched_at=NULL. If XADD fails (or this process dies before the stamp
     # below), the worker's outbox sweeper publishes the run later.
     try:
-        redis_client.xadd(settings.run_stream_key, {"job": json.dumps(job)})
+        redis_client.xadd(run_lanes.stream_for(lane), {"job": json.dumps(job)})
     except Exception:  # noqa: BLE001 - dispatch is recovered by the sweeper
         logger.warning("XADD failed for run %s; left for outbox sweeper", run.id, exc_info=True)
         return

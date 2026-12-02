@@ -111,6 +111,13 @@ class Settings(BaseSettings):
     # Durable queue + leases (runtime upgrade phase 2). See docs/durable-execution.md.
     run_stream_key: str = "stream:workflow_runs"
     run_consumer_group: str = "stagehand-workers"
+    # Queue lanes (Phase 28, worker/lanes.py). Must match the API.
+    run_lanes_enabled: bool = True
+    long_run_threshold_seconds: float = 2.0
+    # Short-first with aging: a long run jumps the standard backlog once it has
+    # waited this long, while this worker runs fewer than long_lane_slots of them.
+    long_lane_max_wait_seconds: float = 10.0
+    long_lane_slots: int = 1
     lease_ttl_seconds: float = 30.0
     heartbeat_interval_seconds: float = 10.0
     # A pending message idle this long is reclaimed (must exceed heartbeat interval).

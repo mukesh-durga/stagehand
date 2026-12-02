@@ -209,3 +209,25 @@ def test_trace_pages_are_windows_of_the_ordered_trace(client: TestClient, db_ses
         offset += len(body)
     assert pages == [["n0", "n1", "n2"], ["n3", "n4", "n5"], ["n6"]]
     assert client.get(f"/runs/{run.id}/trace?offset=-1").status_code == 422
+
+
+def test_trace_timestamps_are_written_and_returned_as_utc() -> None:
+    """A-P28-1: naive datetimes were converted by clickhouse_connect with the
+    host's local timezone (stored +5 h on a US-Eastern host), and naive
+    timestamps were returned without an offset, so browsers read them as local
+    time. Writes are aware UTC now, and responses carry the offset."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.db.trace_store import ClickHouseTraceStore, TraceRecord
+    from app.services.trace_service import _row_to_response
+
+    eastern = timezone(timedelta(hours=-5))
+    rec = TraceRecord(event_id="e", run_id="r", workflow_id="w", workflow_version_id="v", event_type="run_started",
+                      status="running", timestamp=datetime(2026, 12, 2, 9, 0, tzinfo=eastern))
+    written = ClickHouseTraceStore(client=None)._row(rec)[7]
+    assert written == datetime(2026, 12, 2, 14, 0, tzinfo=timezone.utc) and written.tzinfo is timezone.utc
+
+    row = ("e", "r", "w", "v", "", "run_started", "running", datetime(2026, 12, 2, 14, 0), 0, "", 0, 0, 0.0, "", 0,
+           "", "{}")
+    body = _row_to_response(row).model_dump(mode="json")
+    assert body["timestamp"].endswith("Z") or body["timestamp"].endswith("+00:00")

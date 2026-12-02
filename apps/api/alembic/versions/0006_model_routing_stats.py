@@ -11,6 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from alembic import op
+from app.db.migration_guard import guard_downgrade
 
 # revision identifiers, used by Alembic.
 revision: str = "0006_routing_stats"
@@ -63,6 +64,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    guard_downgrade("0006_routing_stats")
     op.drop_index("ix_model_routing_stats_route_key", table_name="model_routing_stats")
     op.drop_index("ix_model_routing_stats_model_name", table_name="model_routing_stats")
     op.drop_index("ix_model_routing_stats_node_id", table_name="model_routing_stats")

@@ -11,6 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from alembic import op
+from app.db.migration_guard import guard_downgrade
 
 revision: str = "0013_tool_receipts"
 down_revision: str | None = "0012_durable_execution"
@@ -82,6 +83,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    guard_downgrade("0013_tool_receipts")
     op.drop_table("mock_notifications")
     op.drop_table("mock_tickets")
     op.drop_index("ix_tool_receipts_reconciliation", table_name="tool_receipts")

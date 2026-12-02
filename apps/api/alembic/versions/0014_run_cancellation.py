@@ -10,6 +10,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 
 from alembic import op
+from app.db.migration_guard import guard_downgrade
 
 revision: str = "0014_run_cancellation"
 down_revision: str | None = "0013_tool_receipts"
@@ -26,4 +27,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    guard_downgrade("0014_run_cancellation")
     op.drop_column("workflow_runs", "cancel_requested_at")

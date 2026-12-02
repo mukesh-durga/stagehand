@@ -17,8 +17,8 @@ Release hardening, product experience and demonstration readiness
 
 | Phase | Title | Status | Commit |
 |---|---|---|---|
-| 27 | Final security remediation | done | (this commit) |
-| 28 | Runtime correctness and migration fixes | pending | |
+| 27 | Final security remediation | done | `4e7cbc2` |
+| 28 | Runtime correctness and migration fixes | done | (this commit) |
 | 29 | Design system and visual identity | pending | |
 | 30 | Animated landing page | pending | |
 | 31 | Dashboard command center | pending | |
@@ -105,3 +105,60 @@ Release hardening, product experience and demonstration readiness
 - an independent penetration test;
 - a CSP validated on a real deployment;
 - sandboxing of plugins.
+
+## Phase 28: runtime correctness and migration fixes
+
+**Done.**
+
+- **Legacy queue delay (A-RC-4).** Runs queued on `main`'s Redis list after
+  an upgrade used to wait for the 300 s re-dispatch. The outbox sweeper now
+  bridges that list onto the stream on its next pass.
+- **Future-dated traces (A-P28-1).** `clickhouse_connect` read naive
+  datetimes as local time, so every event on this EST host was stored
+  +5 h in the future.
+  - Fixed on write in the worker and the API, and on read.
+  - The test sets `TZ=America/New_York` against a scratch ClickHouse
+    database.
+- **Worker failure under load.** Not reproduced: 4 worker suites with 6 CPU
+  burners passed.
+- **Health status initialization (A-FE-5).** The app shell now polls health
+  through a shared store with one in-flight request. Before, the header read
+  "Unknown" until the Dashboard was visited. The web part of this fix ships
+  in the Phase 29 commit because it shares `AppShell.tsx` with the redesign.
+- **ClickHouse memory (A-P28-5).** `infra/clickhouse/config.d/low-memory.xml`:
+  - a 1 GiB server cap and smaller caches;
+  - vertical merges;
+  - log rotation.
+
+  RSS fell from 505 to 252 MiB.
+  - **Incident (A-P28-4).** A first version of the file caused 10 restarts
+    of `stagehand-clickhouse` over about 2 minutes. It was fixed and
+    start-tested in a throwaway container. No data was lost, and no other
+    container was affected.
+- **Migration safety (A-P28-2).**
+  - Every data-dropping downgrade refuses to run while its data exists,
+    unless `STAGEHAND_ALLOW_DESTRUCTIVE_DOWNGRADE=1`.
+  - What each downgrade deletes is listed in `docs/release/MIGRATION.md`.
+- **Queue priority and fairness (A-SC-3).**
+  - The first design, weighted round-robin 3:1, was **measured as harmful**
+    in two A/B pairs: throughput −23% to −31%, short-run p99 up 63–66%.
+  - It was replaced by short-first with aging and a long-slot cap.
+  - Two new A/B pairs:
+    - throughput +17–21%;
+    - short-run p99 queue wait 25–26 s → 3–4 s;
+    - long runs' p99 +7–34%, the stated cost.
+
+  No run got stuck, and every run completed.
+- **Request gate A/B.** No detectable throughput effect: the difference is
+  within ±15% noise.
+- **Admission lock.** Profiled in Phase 24 and not redesigned. Its ceiling,
+  about 205 runs/s, is about 7× above the execution knee of about 30 runs/s,
+  so no relevant workload is admission-bound.
+  - Write-up: `docs/scalability.md`, "Phase 28".
+
+**Tests:**
+- API: 327 → 330 or more;
+- worker: 444 → 455 or more, including the new `test_lanes.py` and
+  `test_trace_timestamps.py`, plus new sweeper tests.
+
+The exact final counts are in the Phase 37 report.

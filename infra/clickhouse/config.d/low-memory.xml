@@ -1,0 +1,44 @@
+<!--
+  Local development: bound ClickHouse's memory and disk use in the shared
+  Docker VM (Phase 28, audit A-SC-4).
+
+  Phase 26 disabled the high-volume system logs, but the container still
+  restarted once (Phase 28). The leftover system.metric_log parts, written
+  before that change, kept failing to merge:
+  - the table has about 1,400 columns;
+  - its parts were below the vertical-merge row threshold, so every column
+    was merged at once;
+  - that hit the server limit of 2.55 GiB, which is 90% of a VM shared with
+    Postgres, Redis and other projects' containers.
+
+  The settings below:
+  - cap the server at 1 GiB, so ClickHouse cannot take memory from the
+    rest of the VM;
+  - shrink the caches, whose defaults are sized for dedicated servers;
+  - always merge wide tables column by column (vertical merge);
+  - rotate the server logs.
+
+  background_pool_size is left at its default: lowering it below the
+  mutation-pool thresholds stops the server at start-up (sanity check).
+  This file is verified by starting a real server on it (Phase 28).
+
+  The error log had reached 876 MB inside the
+    container, repeating the failed merge.
+
+  Mounted by docker-compose.yml. For a hosted ClickHouse, follow the
+  provider's sizing instead.
+-->
+<clickhouse>
+    <max_server_memory_usage>1073741824</max_server_memory_usage>
+    <mark_cache_size>268435456</mark_cache_size>
+    <index_mark_cache_size>67108864</index_mark_cache_size>
+    <uncompressed_cache_size>134217728</uncompressed_cache_size>
+    <merge_tree>
+        <vertical_merge_algorithm_min_rows_to_activate>1</vertical_merge_algorithm_min_rows_to_activate>
+        <vertical_merge_algorithm_min_columns_to_activate>11</vertical_merge_algorithm_min_columns_to_activate>
+    </merge_tree>
+    <logger>
+        <size>50M</size>
+        <count>2</count>
+    </logger>
+</clickhouse>

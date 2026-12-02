@@ -55,8 +55,11 @@ class TraceRecord:
     metadata_json: dict[str, Any] = field(default_factory=dict)
 
 
-def _naive_utc(ts: datetime) -> datetime:
-    return ts.astimezone(timezone.utc).replace(tzinfo=None) if ts.tzinfo else ts
+def _utc_aware(ts: datetime) -> datetime:
+    """Aware UTC. clickhouse_connect reads a naive datetime as the client's
+    *local* time, so naive UTC was stored shifted by the host's UTC offset
+    (audit A-P28-1); a naive input here is taken to be UTC already."""
+    return ts.replace(tzinfo=timezone.utc) if ts.tzinfo is None else ts.astimezone(timezone.utc)
 
 
 class TraceStore(ABC):
@@ -93,7 +96,7 @@ class ClickHouseTraceStore(TraceStore):
             e.node_id,
             e.event_type,
             e.status,
-            _naive_utc(e.timestamp),
+            _utc_aware(e.timestamp),
             int(e.latency_ms),
             e.model_name,
             int(e.input_tokens),

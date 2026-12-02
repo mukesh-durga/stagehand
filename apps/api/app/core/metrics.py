@@ -68,11 +68,20 @@ class StateCollector:
         try:
             r = get_redis()
             key = get_settings().run_stream_key
-            queue.add_metric(["length"], r.xlen(key))
-            queue.add_metric(["dead_letters"], r.xlen(f"{key}:dlq"))
-            for g in r.xinfo_groups(key):
-                queue.add_metric(["pending"], g.get("pending") or 0)
-                queue.add_metric(["lag"], g.get("lag") or 0)
+            keys = [key, f"{key}:long"]  # both queue lanes (Phase 28)
+            totals = {"length": 0, "dead_letters": 0, "pending": 0, "lag": 0}
+            for k in keys:
+                totals["length"] += r.xlen(k)
+                totals["dead_letters"] += r.xlen(f"{k}:dlq")
+                try:
+                    groups = r.xinfo_groups(k)
+                except Exception:  # noqa: BLE001 - lane not created yet
+                    groups = []
+                for g in groups:
+                    totals["pending"] += g.get("pending") or 0
+                    totals["lag"] += g.get("lag") or 0
+            for name, value in totals.items():
+                queue.add_metric([name], value)
         except Exception:  # noqa: BLE001
             logger.debug("queue gauge unavailable", exc_info=True)
         yield runs

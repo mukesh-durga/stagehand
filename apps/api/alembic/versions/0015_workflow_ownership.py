@@ -11,6 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from alembic import op
+from app.db.migration_guard import guard_downgrade
 
 revision: str = "0015_workflow_ownership"
 down_revision: str | None = "0014_run_cancellation"
@@ -34,5 +35,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    guard_downgrade("0015_workflow_ownership")
     op.drop_index("ix_workflows_owner_id", table_name="workflows")
     op.drop_column("workflows", "owner_id")

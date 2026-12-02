@@ -21,6 +21,7 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
+from app.db.migration_guard import guard_downgrade
 from sqlalchemy.dialects import postgresql
 
 revision: str = "0018_auth_sessions"
@@ -62,6 +63,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    guard_downgrade("0018_auth_sessions")
     op.drop_table("refresh_tokens")
     op.drop_table("auth_sessions")
     op.drop_constraint("ck_users_role", "users", type_="check")

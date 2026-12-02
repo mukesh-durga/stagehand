@@ -51,6 +51,7 @@ from worker import metrics
 from worker.engine.trace_emitter import TraceEmitter
 from worker.engine.trace_sinks import BatchingWriter, ClickHouseSink, LivePublisher, PostgresSink
 from worker.models import WorkflowRun
+from worker.lanes import LaneQueue
 from worker.queue import QueueMessage, RunQueue
 
 logger = logging.getLogger(__name__)
@@ -232,11 +233,14 @@ class Worker:
             self.redis, live_ttl_s=self.settings.live_events_ttl_seconds)
         self.started_at = time.time()
         self._last_registry = 0.0
-        self.queue = RunQueue(
+        self.queue = LaneQueue(
             self.redis,
             stream=stream or self.settings.run_stream_key,
             group=self.settings.run_consumer_group,
             consumer=self.worker_id,
+            enabled=self.settings.run_lanes_enabled,
+            long_max_wait_s=self.settings.long_lane_max_wait_seconds,
+            long_slots=self.settings.long_lane_slots,
         )
         # stop_event: stop taking new messages. handoff_event: in-flight runs
         # stop at the next step boundary and hand off (set after the grace period).
@@ -393,6 +397,11 @@ class Worker:
             # repeated failures end in dead-letter (attempt-based, below).
             logger.exception("worker=%s msg=%s: unexpected error; left pending", self.worker_id, msg.id)
             outcome = "error"
+        finally:
+            # Frees this worker's long-lane slot whatever happened (Phase 28 lanes).
+            release = getattr(self.queue, "release", None)
+            if release is not None:
+                release(msg.id)
         self._bump(outcome)
         metrics.QUEUE_OUTCOMES.labels(outcome).inc()
         if outcome == "dead_lettered":

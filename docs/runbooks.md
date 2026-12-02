@@ -223,3 +223,82 @@ table is in [integrations.md](integrations.md#typed-errors).
   - in development, webhook secrets are derived from this key too;
   - restart all API processes together, because they must share the key.
 
+
+## API answers 503 `server_busy` (Phase 27)
+
+**Symptom.** Requests get `503 {"detail": {"error": "server_busy"}}` with
+`Retry-After: 1`. The log says `request refused after 10.0s: all N slots
+busy`.
+
+**Cause.** More than `MAX_CONCURRENT_REQUESTS` HTTP requests (default: the
+database pool, `DB_POOL_SIZE + DB_MAX_OVERFLOW`) were in flight for 10 s.
+The gate exists because, without it, a burst larger than the pool deadlocked
+the process: threads waited for connections that only threads could release
+(audit A-P27-1).
+
+**Do:**
+- Add API processes or replicas.
+- Find slow requests: `stagehand_api_request_duration_seconds` by route.
+- Raise the pool and the gate together, staying within Postgres
+  `max_connections` across all processes.
+
+**Do not** set the gate above AnyIO's 40 threads or above the pool size.
+
+## Long runs and short runs (queue lanes, Phase 28)
+
+Runs of workflows whose recent completed runs took at least
+`LONG_RUN_THRESHOLD_SECONDS` (median of the last 20; default 2 s) are queued
+on `stream:workflow_runs:long`. Workers serve the standard lane first and
+take from the long lane when the standard lane is empty. Under contention,
+a long run goes ahead of the standard backlog once it has waited
+`LONG_LANE_MAX_WAIT_SECONDS` (default 10), and only while the worker runs
+fewer than `LONG_LANE_SLOTS` long runs (default 1 per worker).
+
+- **Long runs wait too long:** raise `LONG_LANE_SLOTS` or lower
+  `LONG_LANE_MAX_WAIT_SECONDS`.
+- **Short runs wait behind long ones:** check `LONG_LANE_SLOTS` is small
+  relative to `WORKER_MAX_CONCURRENT_RUNS`.
+
+- `GET /ops/queue` (admin) reports both lanes under `stream.lanes`.
+- `/metrics` sums them.
+- A new workflow starts in the standard lane. It moves once its completed
+  runs establish a median (cached 30 s per API process).
+- **To turn lanes off,** set `RUN_LANES_ENABLED=false` on the API **and**
+  the workers.
+  - Messages already on the long lane are not read by a worker with lanes
+    off.
+  - Turn the API off first, wait for `stream.lanes.long.pending` and `lag`
+    to reach 0, then turn the workers off.
+- The dead-letter stream for long runs is `stream:workflow_runs:long:dlq`.
+  The dead-letter recovery steps above apply with that key.
+
+## ClickHouse restarts locally (A-SC-4)
+
+**Symptom.** `stagehand-clickhouse` RestartCount grows. Its error log shows
+`Memory limit (total) exceeded` in `MergeTreeBackgroundExecutor`.
+
+**Cause found in Phase 28.** Leftover `system.metric_log` parts (about 1,400
+columns, from before the Phase 26 config) were merged with all columns at
+once, which needed more than the 2.55 GiB server limit. That limit was 90%
+of a Docker VM shared with other containers.
+
+**Fix in the repo:** `infra/clickhouse/config.d/low-memory.xml`:
+- 1 GiB server cap;
+- small caches;
+- vertical merges for wide tables;
+- 50 MB × 2 server logs.
+
+After the fix, the stuck merge finished (6 parts → 1) and resident memory
+fell from 505 to 252 MiB.
+
+**Applying a config change** recreates only Stagehand's ClickHouse
+container; its data volume is kept:
+
+```bash
+docker compose up -d --no-deps clickhouse
+```
+
+Start-test a changed file first with a throwaway container. A setting that
+fails ClickHouse's start-up sanity check (for example a small
+`background_pool_size`) makes the server restart-loop. This happened once
+during Phase 28.

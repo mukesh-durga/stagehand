@@ -11,6 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 from alembic import op
+from app.db.migration_guard import guard_downgrade
 
 # revision identifiers, used by Alembic.
 revision: str = "0004_run_replay"
@@ -39,6 +40,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    guard_downgrade("0004_run_replay")
     op.drop_index(_IX, table_name="workflow_runs")
     op.drop_constraint(_FK, "workflow_runs", type_="foreignkey")
     op.drop_column("workflow_runs", "replay_of_run_id")
