@@ -187,7 +187,7 @@ flowchart LR
   E --> B["BatchingWriter (100 events / 500 ms / terminal flush)"]
   B --> CH[(ClickHouse trace_events)]
   B -. no ClickHouse .-> PG[(Postgres trace_events_pg<br/>ON CONFLICT DO NOTHING)]
-  L --> WS["WebSocket ?after=n (resume)"]
+  L --> WS["WebSocket stream_offset · ?after=n&last_event_id<br/>(resume, reset detection, pause)"]
   CH --> API["GET /trace (ordered by ts, seq; de-duplicated)<br/>diff · evals · ops overview"]
   PG --> API
 ```
@@ -221,6 +221,7 @@ flowchart LR
 | Dynamic tool-calling agents | yes | 8 engine tests (allowlist, limits, invalid args, structured fallback, crash recovery); real-model probe on 3 local models ([agents.md](agents.md)) | small local models over-call tools; see probe |
 | In-flight call cancellation | yes | 9 tests incl. 3 mutation-checked; real Ollama stop measured (9 reps, [cancellation.md](cancellation.md)) | only Ollama and mock providers register aborters; side effects are not interrupted, by design |
 | Security / multi-tenancy | yes | Security, session and trace tests: IDOR probes, a route-authorization inventory, refresh rotation with an 8-way race, CSRF, revocation (REST and WebSocket), admin role, limiter failure policy, trace allowlist, log scrubbing ([security.md](security.md)) | **not independently audited**; no CSP or MFA |
+| Live execution view (reliable delivery, explanations, summary) | yes | Phase 22: 8 WebSocket contract tests (reset, pause/resume, offsets; mutation-checked), 29 web unit tests (stream client, trace model, feed, canvas; mutation-checked); local-stack e2e (drop → resume, recreated list, reconciliation pause → resume, parallel run); scale audit at 20k/100k events ([live-tracing.md](live-tracing.md)) | live list stays best-effort; gaps are reported and backfilled from the trace store; browser layout/paint not measured |
 | Observability (metrics, batched traces, ops page) | yes | tests + container end-to-end | no alerting rules shipped |
 | Adaptive routing on real models | yes | Phase 18: production policies in simulation (50 seeds), offline replay (30 orderings) and an online experiment with real inference ([routing.md](routing.md)) | small task set; one machine; few online seeds |
 | Agent-quality evaluation | measured | Phase 19: 63-task suite through the real engine on 3 local models, split-guarded (tuning/dev/held-out/adversarial), bootstrap intervals, hand review of unauthorized-tool answers; judge validity checked against constructed degradations ([eval-suite.md](eval-suite.md)) | synthetic tasks, one annotator; small models falsely claimed unauthorized actions in 5 of 36 runs (engine blocked the actions) |

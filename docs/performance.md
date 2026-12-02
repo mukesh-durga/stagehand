@@ -219,11 +219,51 @@ of run time. The overhead matters only for very fast steps.
 
 ## Frontend
 
-- **Run page:** renders the first 300 trace events, with "Show all N events"
-  on demand.
-- **Builder live panel:** keeps the most recent 500 events.
-- **WebSocket:** reconnects with offset catch-up (Phase 9).
-- **Ops page:** polls every 10 s.
+Phase 22 audit: `apps/web/scripts/trace-scale.tsx`. Results are in
+`apps/web/benchmarks/results/trace_scale.json`.
+
+**Setup:**
+
+- synthetic traces with 500 nodes in parallel waves of 25, and agent tool
+  calls;
+- Node 23 on an Apple M3 Pro, median of 5;
+- rendering is measured with `renderToString`. That is markup generation
+  only, not browser layout or paint, which were not measured.
+
+| | 19.5k events | 99.5k events |
+|---|---|---|
+| Run page timeline, before ("show all": every row) | 248 ms, 19,502 rows, 8.3 MB markup | 1,333 ms, 99,502 rows, 43 MB |
+| Run page timeline, after (paged, 200 rows) | **3.3 ms**, 200 rows, 91 KB | **2.5 ms**, 200 rows, 91 KB |
+| Node lanes (500 nodes, 400 drawn) | 3.2 ms | 3.5 ms |
+| Trace model: bulk load + fold | 18 ms | 94 ms |
+| Trace model: live arrival, 50 events/frame, p99 per frame | 0.88 ms | 0.82 ms |
+| Summary + explanations + gap check | 2.2 ms | 10.2 ms |
+| Builder React renders, before (one per WebSocket message) | 19,502 | 99,502 |
+| Builder React renders, after (one per frame) | **391** (41 change the canvas) | **1,991** (41 change the canvas) |
+| Builder JS per update path, before / after | 3.1 ms / 22.8 ms | 5.6 ms / 110.7 ms |
+
+**Reading the results:**
+
+- **Builder JS cost went up.** The after path folds every model, tool, and
+  agent event into node state; the old code ignored them. Spread over 391
+  frames, that is 0.06 ms per frame.
+- **The saving is in renders.** Each WebSocket message is its own task, so the
+  old per-message `setState` calls could not be batched by React. Each one
+  re-rendered the canvas. That React Flow render cost is the dominant browser
+  cost, and it is not in this table.
+- **Total live-arrival time grows faster than linearly.**
+  - The log copies its array on each append, so React sees a new reference.
+  - At 100k events: 299 ms in total, spread over about 2,000 frames.
+- **Summary at 100k events.** It costs 10 ms per pass, so the run page
+  recomputes it at most every 500 ms while live.
+
+**Bounds that remain:**
+
+- the builder live panel renders the newest 500 events;
+- the run page timeline renders 200 rows per page;
+- node lanes draw 400 nodes;
+- history loads stop at 100,000 events, with a notice;
+- the Ops page polls every 10 s.
 
 ## Not optimized (no measured problem)
 

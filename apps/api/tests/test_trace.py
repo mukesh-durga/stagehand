@@ -187,3 +187,25 @@ def test_checkpoint_worker_ids_hide_host_and_pid_from_owners(client: TestClient,
     node = client.get(f"/runs/{run.id}/nodes").json()[0]
     assert node["worker_id"] == "ab12cd34" and node["attempts"][0]["worker_id"] == "ab12cd34"
     assert "build-host" not in str(node)
+
+
+def test_trace_pages_are_windows_of_the_ordered_trace(client: TestClient, db_session) -> None:
+    """Phase 22: long traces are read page by page; every page reports the total."""
+    from datetime import timedelta
+
+    run = _make_run(db_session)
+    t0 = datetime(2026, 12, 2, tzinfo=timezone.utc)
+    rows = [_trace_row("node_started", t0 + timedelta(milliseconds=i), f"n{i}") for i in range(7)]
+    _use_clickhouse(list(reversed(rows)))  # stored out of order
+    pages, offset = [], 0
+    while True:
+        resp = client.get(f"/runs/{run.id}/trace?offset={offset}&limit=3")
+        assert resp.status_code == 200 and resp.headers["X-Trace-Total"] == "7"
+        body = resp.json()
+        if not body:
+            break
+        assert ("X-Trace-Truncated" in resp.headers) == (offset + 3 < 7)
+        pages.append([e["node_id"] for e in body])
+        offset += len(body)
+    assert pages == [["n0", "n1", "n2"], ["n3", "n4", "n5"], ["n6"]]
+    assert client.get(f"/runs/{run.id}/trace?offset=-1").status_code == 422

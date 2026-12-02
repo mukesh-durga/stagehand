@@ -196,23 +196,29 @@ def get_run_trace(
     user: CurrentUser,
     response: Response,
     limit: int = Query(default=5000, ge=1, le=20000),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     store: TraceStore = Depends(get_trace_store),
 ) -> list[TraceEventResponse]:
-    """Ordered, de-duplicated trace. Bounded: longer traces are truncated to
-    ``limit`` events and the response carries ``X-Trace-Truncated: <total>``."""
+    """Ordered, de-duplicated trace, one page at a time.
+
+    ``offset``/``limit`` select a window of the ordered trace. ``X-Trace-Total``
+    always carries the full count. ``X-Trace-Truncated: <total>`` is set when
+    events remain after this page, which keeps older clients informed.
+    """
     require_run(db, user, run_id)
     try:
         events = trace_service.get_run_trace(db, store, run_id)
     except RunNotFoundError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found")
+    total = len(events)
+    page = events[offset: offset + limit]
     admin = user.role == "admin"
-    events = [e.model_copy(update={"metadata_json": trace_fields.for_viewer(e.metadata_json, admin=admin)})
-              for e in events]
-    if len(events) > limit:
-        response.headers["X-Trace-Truncated"] = str(len(events))
-        return events[:limit]
-    return events
+    response.headers["X-Trace-Total"] = str(total)
+    if offset + limit < total:
+        response.headers["X-Trace-Truncated"] = str(total)
+    return [e.model_copy(update={"metadata_json": trace_fields.for_viewer(e.metadata_json, admin=admin)})
+            for e in page]
 
 
 @router.get("/runs/{run_id}/nodes", response_model=list[NodeExecutionResponse])

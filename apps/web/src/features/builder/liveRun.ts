@@ -1,0 +1,52 @@
+import type { NodeStates } from "@/lib/runTrace";
+import type { NodeRunStatus } from "@/types";
+
+import type { BuilderEdge, BuilderNode } from "./graph";
+
+/**
+ * Apply per-node run state to the canvas. Only nodes whose state object
+ * changed are replaced; if none changed, the same array is returned (no
+ * re-render). With per-frame batching this is one canvas update per frame,
+ * however many events arrived.
+ */
+export function applyNodeStates(nodes: BuilderNode[], prev: NodeStates, next: NodeStates): BuilderNode[] {
+  let changed = false;
+  const out = nodes.map((n) => {
+    const s = next[n.id];
+    if (!s || s === prev[n.id] || n.data.runStatus === s.phase) return n;
+    changed = true;
+    return { ...n, data: { ...n.data, runStatus: s.phase as NodeRunStatus } };
+  });
+  return changed ? out : nodes;
+}
+
+/** Edge classes during a run (styled in index.css). */
+export type EdgeRunClass = "run-taken" | "run-not-taken" | "run-active" | undefined;
+
+function edgeClass(e: BuilderEdge, states: NodeStates): EdgeRunClass {
+  const source = states[e.source];
+  const target = states[e.target];
+  if (source?.branch && e.sourceHandle) {
+    return source.branch.selected.includes(e.sourceHandle) ? "run-taken" : "run-not-taken";
+  }
+  if (target?.phase === "skipped") return "run-not-taken";
+  if (target?.phase === "running") return "run-active";
+  return undefined;
+}
+
+/**
+ * Show conditional routing on the canvas: the branch a router took is
+ * highlighted, branches it did not take (and edges into skipped nodes) are
+ * dimmed and dashed, and edges into running nodes are animated.
+ */
+export function decorateEdges(edges: BuilderEdge[], states: NodeStates): BuilderEdge[] {
+  let changed = false;
+  const out = edges.map((e) => {
+    const cls = edgeClass(e, states);
+    const animated = cls === "run-active";
+    if ((e.className || undefined) === cls && Boolean(e.animated) === animated) return e;
+    changed = true;
+    return { ...e, className: cls, animated };
+  });
+  return changed ? out : edges;
+}

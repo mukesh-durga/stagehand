@@ -217,3 +217,119 @@ def test_ws_events_carry_only_allowlisted_metadata(client: TestClient, db_sessio
     with client.websocket_connect(f"/ws/runs/{run.id}", subprotocols=_bearer(client)) as websocket:
         websocket.receive_json()
         assert websocket.receive_json()["metadata_json"] == {"seq": 1, "worker_id": "abc"}
+
+
+# --- Phase 22: delivery contract ---------------------------------------------------------
+
+
+@pytest.fixture
+def fast_polls(monkeypatch):
+    from app.api.routes import ws as ws_route
+
+    monkeypatch.setattr(ws_route, "_POLL_INTERVAL_SECONDS", 0.01)
+    monkeypatch.setattr(ws_route, "_STATUS_CHECK_EVERY", 1)
+
+
+def test_ws_events_carry_their_list_offset(client: TestClient, db_session) -> None:
+    run = _make_run(db_session)
+    _use_redis([_event(run.id, "run_started"), "not json", _event(run.id, "run_completed")])
+    with client.websocket_connect(f"/ws/runs/{run.id}", subprotocols=_bearer(client)) as ws:
+        ws.receive_json()
+        assert ws.receive_json()["stream_offset"] == 0
+        assert ws.receive_json()["stream_offset"] == 2  # the unreadable item keeps its slot
+
+
+def test_ws_reports_a_recreated_list_and_restarts_from_zero(client: TestClient, db_session) -> None:
+    """The client held 3 events of a list that expired; the new list is longer
+    but its element 2 is a different event: offsets no longer line up."""
+    run = _make_run(db_session)
+    items = [_event(run.id, "node_started", f"n{i}") for i in range(5)]
+    _use_redis(items)
+    with client.websocket_connect(f"/ws/runs/{run.id}?after=3&last_event_id=not-the-same",
+                                  subprotocols=_bearer(client)) as ws:
+        assert ws.receive_json()["type"] == "connected"
+        assert ws.receive_json()["type"] == "stream_reset"
+        replayed = [ws.receive_json() for _ in range(5)]
+        assert [e["stream_offset"] for e in replayed] == [0, 1, 2, 3, 4]
+
+
+def test_ws_reconnect_with_matching_last_event_is_not_reset(client: TestClient, db_session) -> None:
+    run = _make_run(db_session)
+    items = [_event(run.id, "run_started"), _event(run.id, "node_started", "n1"), _event(run.id, "run_completed")]
+    _use_redis(items)
+    last = json.loads(items[1])["event_id"]
+    with client.websocket_connect(f"/ws/runs/{run.id}?after=2&last_event_id={last}",
+                                  subprotocols=_bearer(client)) as ws:
+        ws.receive_json()
+        nxt = ws.receive_json()
+        assert nxt["event_type"] == "run_completed" and nxt["stream_offset"] == 2
+
+
+def test_ws_reports_a_shorter_list_as_reset(client: TestClient, db_session, fast_polls) -> None:
+    run = _make_run(db_session)
+    run.status = "running"
+    db_session.flush()
+    _use_redis([_event(run.id, "run_started")])  # the client already had 10
+    with client.websocket_connect(f"/ws/runs/{run.id}?after=10", subprotocols=_bearer(client)) as ws:
+        ws.receive_json()
+        assert ws.receive_json()["type"] == "stream_reset"
+        assert ws.receive_json()["event_type"] == "run_started"
+
+
+def test_ws_pauses_for_reconciliation_instead_of_ending(client: TestClient, db_session) -> None:
+    """Audit A-TR-4: needs_reconciliation is a pause; the client resumes later."""
+    run = _make_run(db_session)
+    run.status = "needs_reconciliation"
+    db_session.flush()
+    _use_redis([_event(run.id, "run_started"), _event(run.id, "run_needs_reconciliation")])
+    with client.websocket_connect(f"/ws/runs/{run.id}", subprotocols=_bearer(client)) as ws:
+        ws.receive_json()
+        ws.receive_json()
+        assert ws.receive_json()["event_type"] == "run_needs_reconciliation"
+        paused = ws.receive_json()
+        assert paused == {"type": "paused", "run_id": str(run.id), "status": "needs_reconciliation",
+                          "after": 2, "reason": "run paused for reconciliation"}
+        with pytest.raises(WebSocketDisconnect):
+            ws.receive_json()
+
+
+def test_ws_streams_past_an_old_pause_of_a_resumed_run(client: TestClient, db_session) -> None:
+    """Before Phase 22 a fresh viewer of a resumed run stopped at the old pause."""
+    run = _make_run(db_session)
+    run.status = "completed"
+    db_session.flush()
+    _use_redis([
+        _event(run.id, "run_started"),
+        _event(run.id, "run_needs_reconciliation"),
+        _event(run.id, "run_recovered"),
+        _event(run.id, "run_completed"),
+    ])
+    with client.websocket_connect(f"/ws/runs/{run.id}", subprotocols=_bearer(client)) as ws:
+        ws.receive_json()
+        types = [ws.receive_json()["event_type"] for _ in range(4)]
+        assert types == ["run_started", "run_needs_reconciliation", "run_recovered", "run_completed"]
+
+
+def test_ws_keeps_streaming_when_the_pause_was_already_resolved(client: TestClient, db_session, fast_polls) -> None:
+    """The pause event is the newest listed, but the run is running again."""
+    run = _make_run(db_session)
+    run.status = "running"
+    db_session.flush()
+    items = [_event(run.id, "run_needs_reconciliation")]
+    _use_redis(items)
+    with client.websocket_connect(f"/ws/runs/{run.id}", subprotocols=_bearer(client)) as ws:
+        ws.receive_json()
+        assert ws.receive_json()["event_type"] == "run_needs_reconciliation"
+        items.append(_event(run.id, "run_completed"))  # the resumed run finishes
+        assert ws.receive_json()["event_type"] == "run_completed"
+
+
+def test_ws_paused_run_without_live_events_reports_paused(client: TestClient, db_session, fast_polls) -> None:
+    run = _make_run(db_session)
+    run.status = "needs_reconciliation"
+    db_session.flush()
+    _use_redis([])
+    with client.websocket_connect(f"/ws/runs/{run.id}", subprotocols=_bearer(client)) as ws:
+        ws.receive_json()
+        msg = ws.receive_json()
+        assert msg["type"] == "paused" and msg["status"] == "needs_reconciliation"

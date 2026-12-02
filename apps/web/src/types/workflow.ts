@@ -272,6 +272,8 @@ export interface TraceEvent {
   retry_count: number;
   error_message: string;
   metadata_json: Record<string, unknown>;
+  /** Live stream only: the event's index in the run's live list (Phase 22). */
+  stream_offset?: number;
 }
 
 // --- run diff (Milestone 13) ---

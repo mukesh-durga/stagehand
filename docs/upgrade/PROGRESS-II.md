@@ -49,7 +49,7 @@ Disk free at start: 108 GiB.
 | 19 | Evaluation framework expansion | done (API 257, worker 321, web 11) | see git log |
 | 20 | Auth, sessions, tenant isolation | done (API 294, worker 323, web 20; one unreproduced worker failure in 8 runs under host load, name not captured) | see git log |
 | 21 | Durability overhead & DB performance | done (worker 332, API 294, web 20; one loaded run (221 s) showed 3 unnamed setup errors, then 3 clean runs) | see git log |
-| 22 | Reliable event delivery & frontend UX | pending | |
+| 22 | Reliable event delivery & frontend UX | done (API 304, worker 332 (worker code unchanged), web 49) | see git log |
 | 23 | Browser E2E tests | pending | |
 | 24 | Scalability & sustained reliability | pending | |
 | 25 | Integration boundaries (connectors) | pending | |
@@ -172,6 +172,59 @@ Disk free at start: 108 GiB.
   profiler bug (pipeline hook) once hid Redis work; caught via publisher
   failure counters, fixed, all "after" numbers re-measured.
 
+- E10. Phase 22:
+  - **Delivery contract:**
+    - each live event carries `stream_offset`;
+    - reconnect with `after` + `last_event_id`;
+    - the server detects a recreated list (shorter, or a different anchor
+      element) and sends `stream_reset`;
+    - the client de-duplicates by `event_id`;
+    - the run page backfills from the trace store when the stream stops,
+      pauses or resets;
+    - per-attempt `seq` holes are reported, never hidden.
+  - **Reconciliation (A-TR-4):** `paused` + `resume()`; replay streams past an
+    old pause.
+  - **Trace API:** `offset`/`limit` + `X-Trace-Total` (exposed via CORS).
+  - **Web:**
+    - pure trace model (`runTrace.ts`: log, node state, summary, "why"
+      explanations);
+    - `RunTraceFeed` applies events once per frame;
+    - run page streams live: what-happened card, execution summary, node
+      lanes, node detail (routing, branch conditions, agent steps, tool
+      calls), paged/filterable timeline, stream status pill;
+    - builder: per-frame canvas updates, taken/not-taken branch edges.
+  - **Scale audit (`apps/web/scripts/trace-scale.tsx`):**
+    - paged timeline 3 ms vs 248 ms / 1.3 s for "show all" (20k / 100k
+      events);
+    - builder renders: one per frame instead of one per message;
+    - builder JS cost per update is higher (it folds more events); reported,
+      not hidden.
+  - **E2E on the local stack:**
+    - drop → resume: contiguous, no duplicates;
+    - stored pages match the live ids;
+    - a recreated list yields `stream_reset`;
+    - a real reconciliation pause → resolve → resume continued at the next
+      offset with 0 duplicates;
+    - invoice workflow peaked at 3 parallel nodes.
+  - **Found and fixed:**
+    - the receipts API leaked raw worker ids to owners (A-SEC-11);
+    - my own reducer let `node_failed` overwrite "needs reconciliation" (the
+      engine emits both).
+  - **Found, not fixed (environment):**
+    - `stagehand-clickhouse` restarts often (RestartCount 23);
+    - its error log shows `system.metric_log` background merges hitting the
+      2.55 GiB memory cap. That is ClickHouse's own telemetry table, not
+      Stagehand data (`trace_events`: 2 parts, 9k rows);
+    - the 11:46 restart cause is not in the logs;
+    - candidate for Phase 24/26: disable or TTL `metric_log` in
+      `infra/clickhouse` config.
+  - **Not verified:** browser layout and paint. Visual checks come with
+    Phase 23 (Playwright).
+  - **Cleanup:**
+    - deleted 4 throwaway `e2e22-*@example.com` users (cascade to their
+      workflows and runs);
+    - stopped my API (8011) and worker processes.
+
 ## Phase backlog from the audit
 
 - P15: A-DX-1..8, S-DX-1..3, A-TL-6, A-TR-2/3/5.
@@ -185,8 +238,19 @@ Disk free at start: 108 GiB.
 
 ## Next task
 
-Phase 22 (reliable event delivery and frontend UX). Fetch the exact spec from
-the transcript (search "Phase 22"). Known context: live trace = Redis list
-`run:<id>:events` read by WS with ?after offset; LivePublisher (Phase 21) can
-drop when its 10k buffer is full (counted) and best-effort on Redis errors;
-history in ClickHouse/PG; audit item A-TR-4.
+Phase 23 (browser E2E tests, Playwright). Fetch the exact spec from the
+transcript (search "Phase 23"). Before installing Playwright, check what is
+already present (no global installs; project devDependency + a single
+Chromium if needed, size noted).
+
+**Phase 22 surfaces to cover:**
+
+- `data-testid`: `stream-status`, `run-explanation`, `execution-summary`,
+  `node-lanes`, `node-detail`, `trace-timeline`;
+- builder edge classes `run-taken` / `run-not-taken` / `run-active`.
+
+**Local stack:**
+
+- the API must use port 8011 (8000 is an ssh tunnel);
+- one worker;
+- stop both afterwards.

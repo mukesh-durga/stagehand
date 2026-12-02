@@ -25,7 +25,7 @@ learns, per step, when a smaller model is good enough.
 | Parallel DAG scheduling | Dependency-aware, bounded concurrency, fail-fast cancellation, deadlines, admission control (HTTP 429), provider rate-limit handling | [scheduling.md](docs/scheduling.md) |
 | Conditional routing | Router nodes with a validated JSON condition language; skip propagation; checkpointed decisions | [router.md](docs/router.md) |
 | Adaptive model routing | UCB1 per workflow step, rewarded by reference-based evaluations; evaluated on real local models | [evals.md](docs/evals.md) |
-| Observability | Live trace over WebSocket (resumable), batched trace history (ClickHouse or Postgres), Prometheus metrics, ops dashboard, runbooks | [observability.md](docs/observability.md) |
+| Observability | Live trace over WebSocket (resumable, de-duplicated, gap-reporting; [live-tracing.md](docs/live-tracing.md)), run explanations and execution summary, batched trace history (ClickHouse or Postgres), Prometheus metrics, ops dashboard, runbooks | [observability.md](docs/observability.md) |
 | Multi-tenancy & hardening | Ownership on every resource (404 for foreign ids), rate limits, size limits, secret redaction | [security.md](docs/security.md) |
 
 Architecture, diagrams and trade-offs: [docs/architecture.md](docs/architecture.md).
@@ -338,6 +338,7 @@ outage logs a warning but never fails the run.
 | Local-model routing evaluation (Ollama) | see [docs/experiments.md](docs/experiments.md#local-model-routing-evaluation-real-inference) |
 | Query plans on a seeded 50k-run dataset | `cd apps/api && .venv/bin/python benchmarks/query_plans.py --label check` |
 | Where a durable run's time goes (in-process profile) | `cd apps/worker && .venv/bin/python benchmarks/durability_profile.py --runs 40 --latency-ms 20` |
+| Frontend trace-scale audit (20k / 100k events) | `cd apps/web && npx vite-node scripts/trace-scale.tsx --out benchmarks/results/trace_scale.json` |
 
 Run one worker test suite at a time per database. Some tests sweep or consume
 every due run in the shared database, so two concurrent suites can pick up

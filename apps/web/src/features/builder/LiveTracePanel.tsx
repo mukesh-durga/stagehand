@@ -3,38 +3,40 @@ import { Link } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import type { ExecutionSummary } from "@/lib/runTrace";
 import { agentSummary } from "@/lib/traceSummary";
 import { cn } from "@/lib/utils";
+import type { StreamState } from "@/lib/ws";
 import type { TraceEvent } from "@/types";
+
+import { eventBadgeVariant } from "../runs/eventStyle";
+import { StreamStatus } from "../runs/StreamStatus";
 
 interface LiveTracePanelProps {
   runId: string;
   runStatus: string;
+  /** The newest events (bounded); the run page has the full trace. */
   events: TraceEvent[];
+  totalEvents: number;
+  summary: ExecutionSummary;
+  stream: StreamState | null;
+  streamDetail?: string;
+  onRetry: () => void;
   onClose: () => void;
 }
 
-function eventBadgeVariant(eventType: string) {
-  if (eventType.endsWith("_failed") || eventType === "tool_request_rejected")
-    return "destructive" as const;
-  if (eventType.endsWith("_completed")) return "success" as const;
-  if (eventType === "retry_scheduled" || eventType === "fallback_used")
-    return "muted" as const;
-  return "default" as const;
-}
-
-/** Nodes started but not yet finished, i.e. branches running in parallel now. */
-function activeNodes(events: TraceEvent[]): number {
-  const active = new Set<string>();
-  for (const e of events) {
-    if (e.event_type === "node_started") active.add(e.node_id);
-    if (e.event_type === "node_completed" || e.event_type === "node_failed")
-      active.delete(e.node_id);
-  }
-  return active.size;
-}
-
-export function LiveTracePanel({ runId, runStatus, events, onClose }: LiveTracePanelProps) {
+export function LiveTracePanel({
+  runId,
+  runStatus,
+  events,
+  totalEvents,
+  summary,
+  stream,
+  streamDetail,
+  onRetry,
+  onClose,
+}: LiveTracePanelProps) {
+  const running = summary.nodes.running;
   return (
     <div className="flex h-56 shrink-0 flex-col rounded-lg border border-border bg-card">
       <div className="flex items-center justify-between border-b border-border px-4 py-2">
@@ -54,9 +56,20 @@ export function LiveTracePanel({ runId, runStatus, events, onClose }: LiveTraceP
           >
             {runStatus}
           </Badge>
-          {activeNodes(events) > 1 && (
-            <span className="text-xs text-primary">{activeNodes(events)} branches running</span>
-          )}
+          <StreamStatus state={stream} detail={streamDetail} onRetry={onRetry} />
+          {running > 1 && <span className="text-xs text-primary">{running} branches running</span>}
+          <span className="hidden text-xs text-muted-foreground md:inline">
+            {[
+              summary.peakParallel > 1 && `peak ${summary.peakParallel} parallel`,
+              summary.modelCalls && `${summary.modelCalls} model calls`,
+              summary.toolCalls && `${summary.toolCalls} tool calls`,
+              summary.retries && `${summary.retries} retries`,
+              summary.recoveries && `${summary.recoveries} recoveries`,
+              summary.nodes.skipped && `${summary.nodes.skipped} skipped`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
         </div>
         <div className="flex items-center gap-2">
           <Link
@@ -75,6 +88,12 @@ export function LiveTracePanel({ runId, runStatus, events, onClose }: LiveTraceP
         {events.length === 0 ? (
           <span className="text-muted-foreground">Waiting for events…</span>
         ) : (
+          <>
+          {totalEvents > events.length && (
+            <div className="mb-1 text-muted-foreground">
+              Showing the newest {events.length} of {totalEvents} events; the run page has all of them.
+            </div>
+          )}
           <ul className="flex flex-col gap-1">
             {events.map((e) => (
               <li key={e.event_id} className="flex items-center gap-2">
@@ -118,6 +137,7 @@ export function LiveTracePanel({ runId, runStatus, events, onClose }: LiveTraceP
               </li>
             ))}
           </ul>
+          </>
         )}
       </div>
     </div>

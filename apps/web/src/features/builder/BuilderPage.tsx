@@ -12,7 +12,7 @@ import {
   type NodeTypes,
 } from "@xyflow/react";
 import { AlertCircle, Loader2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import {
@@ -22,10 +22,9 @@ import {
   getWorkflow,
   updateWorkflow,
 } from "@/lib/api";
-import { connectRunTrace, type TraceConnection } from "@/lib/ws";
+import { executionSummary, type NodeStates } from "@/lib/runTrace";
 import { useBuilderStore } from "@/stores/builderStore";
 import type {
-  NodeRunStatus,
   TraceEvent,
   WorkflowNodeConfig,
   WorkflowNodeType,
@@ -35,10 +34,12 @@ import { BuilderTopBar } from "./BuilderTopBar";
 import { CustomNode } from "./CustomNode";
 import { fromWorkflowGraph, toWorkflowGraph, type BuilderEdge, type BuilderNode } from "./graph";
 import { LiveTracePanel } from "./LiveTracePanel";
+import { applyNodeStates, decorateEdges } from "./liveRun";
 import { NODE_META } from "./nodeMeta";
 import { NodeConfigPanel } from "./NodeConfigPanel";
 import { NodeSidebar } from "./NodeSidebar";
 import { validateWorkflow } from "./validation";
+import { useRunTrace } from "../runs/useRunTrace";
 
 const nodeTypes: NodeTypes = {
   input: CustomNode,
@@ -98,19 +99,6 @@ export function BuilderPage() {
   // --- live run / trace state ---
   const [runId, setRunId] = useState<string | null>(null);
   const [runStatus, setRunStatus] = useState<string>("");
-  const [traceEvents, setTraceEvents] = useState<TraceEvent[]>([]);
-  const socketRef = useRef<TraceConnection | null>(null);
-
-  const setNodeRunStatus = useCallback(
-    (nodeId: string, status: NodeRunStatus) => {
-      setNodes((nds) =>
-        nds.map((n) =>
-          n.id === nodeId ? { ...n, data: { ...n.data, runStatus: status } } : n,
-        ),
-      );
-    },
-    [setNodes],
-  );
 
   const clearNodeRunStatuses = useCallback(() => {
     setNodes((nds) =>
@@ -133,55 +121,56 @@ export function BuilderPage() {
     );
   }, [setNodes]);
 
-  const handleTraceEvent = useCallback(
-    (event: TraceEvent) => {
-      // Keep the live panel bounded on very long runs (full trace: run page).
-      setTraceEvents((prev) => (prev.length >= 500 ? [...prev.slice(-499), event] : [...prev, event]));
-      const t = event.event_type;
-      if (event.node_id) {
-        if (t === "node_started") setNodeRunStatus(event.node_id, "running");
-        else if (t === "node_completed") setNodeRunStatus(event.node_id, "completed");
-        else if (t === "checkpoint_reused") setNodeRunStatus(event.node_id, "reused");
-        else if (t === "node_skipped") setNodeRunStatus(event.node_id, "skipped");
-        else if (t === "tool_reconciliation_required")
-          setNodeRunStatus(event.node_id, "needs_reconciliation");
-        else if (t === "node_failed")
-          setNodeRunStatus(
-            event.node_id,
-            event.error_message.includes("cancelled") ? "cancelled" : "failed",
+  // Run-level status line from run-level events (node state comes from the
+  // trace model below, applied once per frame).
+  const handleRunEvents = useCallback(
+    (fresh: TraceEvent[]) => {
+      for (const event of fresh) {
+        const t = event.event_type;
+        if (t === "run_recovered") setRunStatus("recovered · running");
+        else if (t === "run_started") setRunStatus("running");
+        else if (t === "run_completed") setRunStatus("completed");
+        else if (t === "run_needs_reconciliation") setRunStatus("needs reconciliation");
+        else if (t === "run_cancelled") setRunStatus("cancelled");
+        else if (t === "budget_exceeded") setRunStatus("failed · budget exceeded");
+        else if (t === "run_failed")
+          // Older runs recorded cancellation as run_failed("cancelled: ...").
+          setRunStatus((cur) =>
+            event.error_message.startsWith("cancelled") ? "cancelled" : cur.startsWith("failed") ? cur : "failed",
           );
       }
-      if (t === "run_recovered") setRunStatus("recovered · running");
-      if (t === "run_completed") setRunStatus("completed");
-      if (t === "run_needs_reconciliation") {
-        setRunStatus("needs reconciliation");
-        markUnstarted();
-      }
-      if (t === "run_cancelled") {
-        setRunStatus("cancelled");
-        markUnstarted();
-      }
-      if (t === "run_failed") {
-        // Older runs recorded cancellation as run_failed("cancelled: ...").
-        setRunStatus(event.error_message.startsWith("cancelled") ? "cancelled" : "failed");
-        markUnstarted();
-      }
     },
-    [setNodeRunStatus, markUnstarted],
+    [],
   );
 
-  const closeSocket = useCallback(() => {
-    socketRef.current?.close();
-    socketRef.current = null;
-  }, []);
+  const trace = useRunTrace(runId, {
+    history: false,
+    live: runId !== null,
+    onEvents: handleRunEvents,
+    onStreamStopped: (state) => {
+      if (state === "ended" || state === "paused") markUnstarted();
+    },
+  });
 
-  // Close the socket when leaving the builder.
-  useEffect(() => closeSocket, [closeSocket]);
+  // Apply node state to the canvas: only changed nodes, at most once per frame.
+  const appliedStates = useRef<NodeStates>({});
+  useEffect(() => {
+    const prev = appliedStates.current;
+    if (prev === trace.states) return;
+    appliedStates.current = trace.states;
+    setNodes((nds) => applyNodeStates(nds, prev, trace.states));
+    setEdges((eds) => decorateEdges(eds, trace.states));
+  }, [trace.states, setNodes, setEdges]);
+
+  const panelEvents = useMemo(() => trace.events.slice(-500), [trace.events]);
+  const panelSummary = useMemo(
+    () => executionSummary(null, trace.events, trace.states),
+    [trace.events, trace.states],
+  );
 
   const handleRun = useCallback(async () => {
     if (!workflowId) return;
-    closeSocket();
-    setTraceEvents([]);
+    setRunId(null); // closes the previous run's stream
     clearNodeRunStatuses();
     markAllWaiting();
     setRunStatus("queued");
@@ -189,24 +178,15 @@ export function BuilderPage() {
       const run = await createRun(workflowId, { query: "manual run from builder" });
       setRunId(run.id);
       setRunStatus(run.status);
-      socketRef.current = connectRunTrace(run.id, { onEvent: handleTraceEvent });
     } catch (err) {
       clearNodeRunStatuses();
       // 429 = admission control: the queue is full; the message carries retry guidance.
       setRunStatus(err instanceof ApiError && err.status === 429 ? "rejected: queue full" : "failed");
-      setTraceEvents([]);
       setValidationErrors([
         err instanceof ApiError ? err.message : "Failed to start run.",
       ]);
     }
-  }, [
-    workflowId,
-    closeSocket,
-    clearNodeRunStatuses,
-    markAllWaiting,
-    handleTraceEvent,
-    setValidationErrors,
-  ]);
+  }, [workflowId, clearNodeRunStatuses, markAllWaiting, setValidationErrors]);
 
   const onConnect = useCallback(
     (connection: Connection) => {
@@ -369,11 +349,13 @@ export function BuilderPage() {
         <LiveTracePanel
           runId={runId}
           runStatus={runStatus}
-          events={traceEvents}
-          onClose={() => {
-            closeSocket();
-            setRunId(null);
-          }}
+          events={panelEvents}
+          totalEvents={trace.events.length}
+          summary={panelSummary}
+          stream={trace.stream}
+          streamDetail={trace.streamDetail}
+          onRetry={trace.resume}
+          onClose={() => setRunId(null)}
         />
       )}
     </div>

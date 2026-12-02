@@ -54,3 +54,17 @@
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
 }
+
+/* Live run on the canvas (Phase 22): the branch a router took, branches it did
+   not take (and edges into skipped nodes), and edges into running nodes. */
+.react-flow__edge.run-taken .react-flow__edge-path {
+  stroke: hsl(var(--success));
+  stroke-width: 2;
+}
+.react-flow__edge.run-not-taken .react-flow__edge-path {
+  opacity: 0.3;
+  stroke-dasharray: 4 4;
+}
+.react-flow__edge.run-active .react-flow__edge-path {
+  stroke: hsl(var(--primary));
+}

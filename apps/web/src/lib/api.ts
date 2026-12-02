@@ -47,7 +47,16 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, options: RequestInit = {}, retried = false): Promise<T> {
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const res = await send(path, options);
+  if (res.status === 204) {
+    return undefined as T;
+  }
+  return (await res.json()) as T;
+}
+
+/** Perform a request; resolves with the OK response, throws ApiError otherwise. */
+async function send(path: string, options: RequestInit = {}, retried = false): Promise<Response> {
   const cookieAuth = COOKIE_PATHS.has(path);
   // After a reload the access token is gone; restore it from the refresh cookie.
   const token = cookieAuth ? getToken() : await ensureAccessToken();
@@ -71,7 +80,7 @@ async function request<T>(path: string, options: RequestInit = {}, retried = fal
 
   // Expired access token (or revoked session): refresh once and retry.
   if (res.status === 401 && !cookieAuth && !retried) {
-    if (await refreshAccessToken()) return request<T>(path, options, true);
+    if (await refreshAccessToken()) return send(path, options, true);
     clearSession();
   }
 
@@ -94,11 +103,7 @@ async function request<T>(path: string, options: RequestInit = {}, retried = fal
     }
     throw new ApiError(res.status, detail ?? `Request failed (${res.status})`);
   }
-
-  if (res.status === 204) {
-    return undefined as T;
-  }
-  return (await res.json()) as T;
+  return res;
 }
 
 // --- health ---
@@ -205,6 +210,20 @@ export function getRun(runId: string): Promise<WorkflowRun> {
 
 export function getRunTrace(runId: string): Promise<TraceEvent[]> {
   return request<TraceEvent[]>(`/runs/${runId}/trace`);
+}
+
+export interface TracePage {
+  events: TraceEvent[];
+  /** All events in the run's stored trace (not just this page). */
+  total: number;
+}
+
+/** One window of the ordered, de-duplicated stored trace. */
+export async function getRunTracePage(runId: string, offset: number, limit: number): Promise<TracePage> {
+  const res = await send(`/runs/${runId}/trace?offset=${offset}&limit=${limit}`);
+  const events = (await res.json()) as TraceEvent[];
+  const header = Number(res.headers.get("X-Trace-Total"));
+  return { events, total: Number.isFinite(header) && header > 0 ? header : offset + events.length };
 }
 
 export function listRuns(workflowId?: string): Promise<WorkflowRun[]> {

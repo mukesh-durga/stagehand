@@ -128,3 +128,18 @@ def test_resume_clears_an_old_cancel_request(client: TestClient, fake_redis: Fak
     assert client.post(f"/runs/{run_id}/resume").status_code == 200
     db_session.expire_all()
     assert db_session.get(WorkflowRun, uuid.UUID(run_id)).cancel_requested_at is None
+
+
+def test_receipt_worker_ids_hide_host_and_pid_from_owners(client: TestClient, db_session: Session) -> None:
+    """Phase 22 (found in e2e): receipts listed raw worker ids (host:pid:suffix)
+    although the trace and checkpoint APIs already reduced them for owners."""
+    run_id, rid = _paused_run(client, db_session)
+    rec = db_session.get(ToolReceipt, uuid.UUID(rid))
+    rec.attempts_json = [{"status": "started", "worker_id": "build-host-7:4242:ab12cd"},
+                         {"status": "unknown", "worker_id": "build-host-7:4242:ab12cd"}]
+    db_session.commit()
+    listed = client.get(f"/runs/{run_id}/tool-receipts").json()[0]["attempts"]
+    assert [a["worker_id"] for a in listed] == ["ab12cd", "ab12cd"]
+    resolved = client.post(f"/runs/{run_id}/tool-receipts/{rid}/resolve",
+                           json={"outcome": "failed", "note": "not delivered"}).json()
+    assert "build-host-7" not in str(resolved["attempts"])
