@@ -19,12 +19,13 @@ interface NodeConfigPanelProps {
   onDelete: (id: string) => void;
 }
 
+/** The label wraps its control, so the control is named for assistive tech. */
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-1">
-      <Label>{label}</Label>
+    <Label className="flex flex-col gap-1">
+      <span>{label}</span>
       {children}
-    </div>
+    </Label>
   );
 }
 
@@ -117,14 +118,6 @@ export function NodeConfigPanel({ node, onChange, onDelete }: NodeConfigPanelPro
               type="number"
               value={config.timeoutMs ?? ""}
               onChange={(e) => onChange({ timeoutMs: num(e.target.value) })}
-            />
-          </Field>
-          <Field label="Max cost (USD)">
-            <Input
-              type="number"
-              step="0.01"
-              value={config.maxCostUsd ?? ""}
-              onChange={(e) => onChange({ maxCostUsd: num(e.target.value) })}
             />
           </Field>
           <Field label="Fallback model">

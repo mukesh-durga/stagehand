@@ -35,17 +35,20 @@ export function SettingsPage() {
     void loadSessions();
   }, [loadSessions]);
 
+  // Revoke first, then leave for the public site. Clearing the session makes
+  // the route guard redirect to /signin, so navigate before clearing it.
   const handleSignOut = async () => {
-    await logout(); // revokes this session on the server
+    const done = logout(); // revokes this session on the server, then clears it
     navigate("/");
+    await done;
   };
 
   const handleSignOutEverywhere = async () => {
     try {
       await logoutEverywhere();
     } finally {
-      clearSession();
       navigate("/");
+      clearSession();
     }
   };
 

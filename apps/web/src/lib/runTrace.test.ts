@@ -218,6 +218,10 @@ describe("explainRun", () => {
     const t = titles(run(), events);
     expect(t).toContain("ag: small chosen by the ucb policy");
     expect(t).toContain("rt: took urgent");
+    const branchDetail = explainRun(run(), [
+      ev("branch_selected", 4, { node_id: "r2" }, { selected: ["b"], evaluations: { a: false, b: true, c: false }, default_used: false }),
+    ], states([ev("branch_selected", 4, { node_id: "r2" }, { selected: ["b"], evaluations: { a: false, b: true, c: false }, default_used: false })]));
+    expect(branchDetail.find((x) => x.kind === "branch")?.detail).toBe("Conditions: b matched; a did not match; c did not match.");
     expect(t).toContain("Skipped 1 node: slow_path");
   });
 });

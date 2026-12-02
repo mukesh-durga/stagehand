@@ -38,7 +38,6 @@ export const NODE_META: Record<WorkflowNodeType, NodeMeta> = {
       allowedTools: [],
       maxRetries: 2,
       timeoutMs: 30000,
-      maxCostUsd: 0.1,
     }),
   },
   tool: {

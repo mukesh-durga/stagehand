@@ -200,3 +200,11 @@ def test_recovery_resumes_agent_loop_without_repeating_tool_calls(r, stream, set
     agent = run.output_json["agent"]
     assert agent["resumed"] is True
     assert [(c["index"], c["name"]) for c in agent["tool_calls"]] == [(0, "kb_search"), (1, "mock_create_ticket")]
+
+
+def test_mock_delay_is_configurable_per_node(db_session: Session, make_run):
+    """Phase 23: browser tests need one deliberately slow (abortable) step."""
+    run, em = _exec(db_session, make_run, _agent_graph(executionMode="single", mockDelayMs=250))
+    assert run.status == "completed", run.error_message
+    (done,) = _types(em, "model_completed")
+    assert done.latency_ms >= 250

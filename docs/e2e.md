@@ -1,0 +1,143 @@
+# Browser end-to-end tests
+
+Playwright tests drive the real web app, API, and worker processes in a
+browser. They live in `apps/web/e2e/`; Phase 23 added them.
+
+## Running
+
+```bash
+cd apps/web
+npm run e2e                          # full suite
+npm run e2e:smoke                    # the CI subset (@smoke)
+npx playwright test e2e/routing.spec.ts
+E2E_REAL_MODEL=qwen2.5:0.5b npm run e2e -- real-model   # optional, local Ollama
+npx playwright show-report e2e/.report                   # after a run
+```
+
+**Prerequisites:**
+
+- Stagehand's Postgres and Redis are running (`docker compose up -d postgres
+  redis`).
+- The API and worker venvs exist (`apps/api/.venv`, `apps/worker/.venv`).
+- Locally, the tests drive the installed **Google Chrome**
+  (`channel: "chrome"`), so no browser download is needed. To use
+  Playwright's own Chromium instead, run `npx playwright install chromium`
+  and set `E2E_BROWSER_CHANNEL=`.
+
+## Isolation
+
+The global setup (`e2e/global-setup.ts` → `e2e/stack.ts`) builds a stack that
+belongs only to the suite:
+
+| Resource | E2E | The developer's own |
+|---|---|---|
+| Postgres database | `stagehand_e2e`, dropped and recreated each suite run (the script refuses any name not ending in `_e2e`) | `stagehand`, untouched |
+| Redis | logical DB **13**, flushed each run (the script refuses any other index) | DB 0, untouched |
+| Trace history | Postgres sink (`TRACE_STORAGE=postgres`) | ClickHouse, untouched |
+| API | `127.0.0.1:8012` | 8000 |
+| Web (Vite dev) | `localhost:5174` | 5173 |
+| Workers | spawned by the suite; every PID tracked in `e2e/.stack/state.json` and killed in teardown | — |
+| Model calls | deterministic mock provider (`MODEL_PROVIDER=mock`) | — |
+
+**Environment:**
+
+- Environment variables override `.env`, so the developer's `.env` is read
+  but not changed.
+- Leases are short (4 s), so recovery happens within seconds.
+- Auth rate limits are raised, because many accounts are created. The rate
+  limits themselves are covered by API tests.
+
+**Deterministic behaviour per node** uses mock-only agent config keys. They
+are honoured only by the mock provider:
+
+- `mockPlan`: scripted tool calls (Phase 16);
+- `forceFailure` and `failTimes`;
+- `mockDelayMs`: a slow, abortable call (Phase 23).
+
+**No fixed sleeps.** Every wait is an observable condition:
+
+- an element or attribute, e.g. `data-status` on canvas nodes or `run-status`
+  on the run page;
+- a process exit;
+- a log line ("consuming stream");
+- an HTTP readiness check.
+
+**On failure:** a screenshot and a Playwright trace are kept (`e2e/.results`),
+and service logs are in `e2e/.stack/logs`. CI uploads all three.
+
+## Coverage
+
+| Scenario | Spec | What is asserted in the browser |
+|---|---|---|
+| Account creation, sign-in, sign-out | `auth` @smoke | sign-up form → dashboard; reload restores the session from the refresh cookie; sign-out returns to the public site; protected routes redirect; a wrong password shows an error |
+| Workflow creation, editing, validation, versions | `builder` @smoke | nodes added from the sidebar, edges drawn by dragging handles; client validation (name, nodes, unconnected); server validation (a cycle); edit → `v2` |
+| Execution, live trace, parallel execution | `run-live` @smoke | both branches observed `running` at once; "2 branches running"; run page streams to completion without refresh; summary peak parallel = 2 |
+| Dynamic agent tool calling | `agent-tools` | an allowed tool completes; a tool outside the allowlist is rejected and never runs; node detail lists agent steps and tool outcomes |
+| Conditional routing | `routing` @smoke | taken and not-taken edges on the canvas; skipped node; "took refund … other did not match"; a different input takes the other branch |
+| Budget termination | `budget-cancel` | run cost limit set in the builder; "Stopped: the cost budget was exceeded at node writer"; no model call |
+| Run cancellation | `budget-cancel` | a 60 s model call cancelled; the run is `cancelled` in under 20 s (about 2 s measured); explanation names the abort |
+| Worker recovery | `recovery` | a worker armed with `STAGEHAND_FAULTS=after_checkpoint:exit@1` dies with exit code 137; a new worker takes over; "Recovered on attempt 2 … reused N completed checkpoints" |
+| Reconciliation | `reconciliation` | paused with the reason; "It happened" form pre-filled from the output schema; an incomplete result is refused (422 shown); resume → completed with `tool_receipt_reused` |
+| Evaluation results | `analysis` | LLM judge without `JUDGE_MODEL` shows the server's reason; latency and cost evals produce scores |
+| Model routing statistics | `analysis` | the evaluated adaptive decision appears on the Routing page |
+| Replay, run comparison | `analysis` | replay is linked to the original; the diff page shows node and event comparisons |
+| Tenant isolation | `access` @smoke | another account sees no foreign workflow or run; direct URLs show "not found" |
+| Administrative access | `access` | ops queue and workers are hidden for users and shown after `python -m app.cli set-role … admin`; an admin still cannot open another tenant's run |
+| Real model (optional) | `real-model` | with `E2E_REAL_MODEL`, a browser-started run uses the local model and reports its usage |
+
+**Results on this machine** (Apple M3 Pro, installed Chrome):
+
+- **Full suite:** 13 passed, 1 skipped (the real-model test), about 56 s
+  including stack start-up, two consecutive runs.
+- **Timing-sensitive specs** (live/parallel, budget/cancel, recovery,
+  reconciliation): 30 of 30 passed with `--repeat-each=5`.
+- **Real-model smoke:** passed with `qwen2.5:0.5b`.
+- **Smoke subset:** 6 passed in 50 s.
+
+## Defects the browser tests found (fixed in Phase 23)
+
+- **Unusable reconciliation.**
+  - "It happened" stored a placeholder result; the resumed run then failed
+    output validation.
+  - The API now validates the observed result (422), and the UI collects it.
+- **"Run eval" always failed without a judge model.**
+  - It always requested `llm_as_judge`, and the generic error hid the reason.
+  - Evaluators are now selectable (judge opt-in), and the server's message is
+    shown.
+- **Sign-out landed on `/signin`** instead of the public site. The route guard
+  redirected first.
+- **Builder config labels** were not associated with their inputs (screen
+  readers could not name them).
+- **A dead "Max cost (USD)" agent field.**
+  - The engine never read it.
+  - It was replaced by a real per-run cost limit in the builder (`run_config`).
+
+**Noted, not changed:**
+
+- the header's API/DB status reads "Unknown" until the Dashboard is visited;
+- the "Saved" indicator disappears after the first save of a new workflow
+  (the page reloads it).
+
+## CI
+
+The `e2e-smoke` job in `.github/workflows/ci.yml`:
+
+- runs the @smoke subset with Playwright's Chromium against Postgres and Redis
+  service containers;
+- installs Chromium with `npx playwright install --with-deps chromium`;
+- uploads screenshots, traces, and service logs on failure.
+
+`scripts/ci_local.sh` runs the smoke suite when `E2E=1`.
+
+**Status:** the job is written, not yet run on GitHub. Pushing requires
+authorization. Locally the same smoke suite passes with Chrome; Playwright's
+Chromium was not downloaded here.
+
+## Limits
+
+- One browser engine: Chrome/Chromium.
+- One shared stack, so tests run serially (`workers: 1`). That is deliberate:
+  they start and kill real worker processes.
+- Mock inference covers behaviour, not model quality. The real-model test is
+  a smoke check only.
+- Visual layout is asserted through structure and text, not pixel snapshots.

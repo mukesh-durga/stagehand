@@ -143,3 +143,20 @@ def test_receipt_worker_ids_hide_host_and_pid_from_owners(client: TestClient, db
     resolved = client.post(f"/runs/{run_id}/tool-receipts/{rid}/resolve",
                            json={"outcome": "failed", "note": "not delivered"}).json()
     assert "build-host-7" not in str(resolved["attempts"])
+
+
+def test_succeeded_resolution_needs_a_result_the_tool_could_return(client: TestClient, db_session: Session) -> None:
+    """Phase 23 (found by the browser test): "It happened" without a result was
+    stored as {"resolved_by_operator": true}; the resumed run then failed output
+    validation. The API now refuses such a resolution and says what is missing."""
+    run_id, rid = _paused_run(client, db_session)
+    bad = client.post(f"/runs/{run_id}/tool-receipts/{rid}/resolve", json={"outcome": "succeeded"})
+    assert bad.status_code == 422
+    assert "notification_id" in bad.json()["detail"] and "recipient" in bad.json()["detail"]
+    wrong_type = client.post(f"/runs/{run_id}/tool-receipts/{rid}/resolve",
+                             json={"outcome": "succeeded", "result": {"notification_id": 7, "recipient": "a@b.co"}})
+    assert wrong_type.status_code == 422
+    assert client.get(f"/runs/{run_id}/tool-receipts").json()[0]["reconciliation_state"] == "required"
+    ok = client.post(f"/runs/{run_id}/tool-receipts/{rid}/resolve",
+                     json={"outcome": "succeeded", "result": {"notification_id": "n-9", "recipient": "a@b.co"}})
+    assert ok.status_code == 200 and ok.json()["result"] == {"notification_id": "n-9", "recipient": "a@b.co"}

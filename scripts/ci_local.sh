@@ -20,6 +20,11 @@ echo "==> web"
 cd "$ROOT/apps/web"
 npm test
 npm run build
+npm run typecheck:e2e
+if [[ "${E2E:-0}" == "1" ]]; then
+  # Isolated stack (stagehand_e2e DB, Redis DB 13, ports 8012/5174); uses installed Chrome.
+  npm run e2e:smoke
+fi
 
 echo "==> docker"
 docker build -q -t stagehand-api "$ROOT/apps/api" >/dev/null

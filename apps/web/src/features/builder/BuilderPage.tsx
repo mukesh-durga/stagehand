@@ -175,7 +175,13 @@ export function BuilderPage() {
     markAllWaiting();
     setRunStatus("queued");
     try {
-      const run = await createRun(workflowId, { query: "manual run from builder" });
+      const { runQuery, runMaxCostUsd } = useBuilderStore.getState();
+      const maxCost = Number(runMaxCostUsd);
+      const run = await createRun(
+        workflowId,
+        { query: runQuery.trim() || "manual run from builder" },
+        runMaxCostUsd.trim() !== "" && Number.isFinite(maxCost) && maxCost > 0 ? { max_cost_usd: maxCost } : undefined,
+      );
       setRunId(run.id);
       setRunStatus(run.status);
     } catch (err) {

@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import redis
+from jsonschema import Draft202012Validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -29,6 +30,7 @@ from app.schemas.run import WorkflowRunResponse
 from app.schemas.tools import ResolveReceiptRequest, ToolCatalogEntry, ToolReceiptResponse
 from app.services import run_service
 from app.services.exceptions import (
+    InvalidResolutionError,
     InvalidRunStateError,
     ReceiptNotFoundError,
     ReceiptNotReconcilableError,
@@ -47,6 +49,27 @@ def _catalog() -> list[dict[str, Any]]:
 
 def list_tools() -> list[ToolCatalogEntry]:
     return [ToolCatalogEntry(**t) for t in _catalog()]
+
+
+def _output_schema(tool_name: str) -> dict[str, Any] | None:
+    return next((t.get("output_schema") for t in _catalog() if t["name"] == tool_name), None)
+
+
+def _check_observed_result(tool_name: str, result: dict[str, Any] | None) -> None:
+    """The result an operator records must be one the tool could have returned.
+
+    Before Phase 23 a missing result became ``{"resolved_by_operator": true}``.
+    Resuming then failed output validation, and the run ended "failed" after
+    the operator had confirmed the effect happened.
+    """
+    schema = _output_schema(tool_name)
+    if not schema or not schema.get("required"):
+        return
+    problems = sorted(e.message for e in Draft202012Validator(schema).iter_errors(result or {}))
+    if problems:
+        raise InvalidResolutionError(
+            f"{tool_name}: record the result observed in the target system ({'; '.join(problems)})."
+        )
 
 
 def known_tool_names() -> set[str]:
@@ -114,6 +137,9 @@ def resolve_receipt(
         raise ReceiptNotFoundError(str(receipt_id))
     if rec.reconciliation_state != "required":
         raise ReceiptNotReconcilableError(rec.reconciliation_state)
+    observed = req.result if req.result is not None else rec.result_json
+    if req.outcome == "succeeded":
+        _check_observed_result(rec.tool_name, observed)
     rec.reconciliation_state = "resolved"
     rec.resolution = req.outcome
     rec.resolution_note = req.note
@@ -121,7 +147,7 @@ def resolve_receipt(
     rec.resolved_at = datetime.now(timezone.utc)
     if req.outcome == "succeeded":
         rec.state = "succeeded"
-        rec.result_json = req.result or rec.result_json or {"resolved_by_operator": True}
+        rec.result_json = observed if observed is not None else {"resolved_by_operator": True}
     else:
         rec.state = "failed"
     rec.attempts_json = [

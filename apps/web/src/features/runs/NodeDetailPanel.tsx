@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import type { NodeRunState, ToolCall } from "@/lib/runTrace";
+import { branchEvaluations, type NodeRunState, type ToolCall } from "@/lib/runTrace";
 import { cn } from "@/lib/utils";
 
 const TOOL_TONE: Record<ToolCall["status"], string> = {
@@ -69,7 +69,7 @@ export function NodeDetailPanel({ state, onClose }: { state: NodeRunState; onClo
         <div>
           <span className="text-xs text-muted-foreground">Branch decision</span>
           <ul className="mt-1 flex flex-col gap-0.5 font-mono text-xs">
-            {Object.entries(s.branch.evaluations).map(([k, v]) => (
+            {branchEvaluations(s.branch).map(([k, v]) => (
               <li key={k} className={cn(s.branch!.selected.includes(k) ? "text-success" : "text-muted-foreground")}>
                 {s.branch!.selected.includes(k) ? "→" : "·"} {k}: condition {v ? "true" : "false"}
               </li>

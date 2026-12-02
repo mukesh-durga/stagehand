@@ -60,6 +60,14 @@ class ReceiptNotReconcilableError(Exception):
     """The receipt does not require reconciliation (-> HTTP 409)."""
 
 
+class InvalidResolutionError(Exception):
+    """A "succeeded" resolution whose result the tool's output schema rejects (-> HTTP 422).
+
+    Resuming would fail on it: the worker validates a reused result before
+    passing it downstream.
+    """
+
+
 class RefreshInProgressError(Exception):
     """A just-rotated refresh token was presented again within the grace window."""
 

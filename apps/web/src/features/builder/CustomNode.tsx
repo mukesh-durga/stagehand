@@ -40,6 +40,8 @@ export function CustomNode({ type, data, selected }: NodeProps<BuilderNode>) {
         </div>
         {data.runStatus && (
           <span
+            data-testid="node-status"
+            data-status={data.runStatus}
             className={cn(
               "ml-auto rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase",
               data.runStatus === "running" && "animate-pulse bg-primary/20 text-primary",

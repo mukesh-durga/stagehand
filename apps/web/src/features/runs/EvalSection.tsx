@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getRunEvals, runEval } from "@/lib/api";
+import { ApiError, getRunEvals, runEval } from "@/lib/api";
 import type { EvalResult } from "@/types";
 
 const SCORE_FIELDS: { key: keyof EvalResult; label: string }[] = [
@@ -16,10 +16,22 @@ const SCORE_FIELDS: { key: keyof EvalResult; label: string }[] = [
   { key: "latency_score", label: "latency" },
 ];
 
+/**
+ * Evaluators the run page can request without extra inputs. The LLM judge
+ * needs a local judge model (JUDGE_MODEL); it is opt-in so the default works
+ * everywhere, and the server's reason is shown when it is not configured.
+ */
+const EVALUATORS: { type: string; label: string; defaultOn: boolean }[] = [
+  { type: "latency", label: "latency", defaultOn: true },
+  { type: "cost", label: "cost", defaultOn: true },
+  { type: "llm_as_judge", label: "LLM judge (needs JUDGE_MODEL)", defaultOn: false },
+];
+
 export function EvalSection({ runId }: { runId: string }) {
   const [evals, setEvals] = useState<EvalResult[]>([]);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string[]>(EVALUATORS.filter((e) => e.defaultOn).map((e) => e.type));
 
   const load = useCallback(async () => {
     try {
@@ -38,23 +50,36 @@ export function EvalSection({ runId }: { runId: string }) {
     setError(null);
     try {
       await runEval(runId, {
-        eval_types: ["latency", "cost", "llm_as_judge"],
+        eval_types: selected,
         max_latency_ms: 5000,
         max_cost_usd: 0.05,
       });
       await load();
-    } catch {
-      setError("Failed to run eval.");
+    } catch (err) {
+      setError(err instanceof ApiError ? `Eval not run: ${err.message}` : "Failed to run eval.");
     } finally {
       setRunning(false);
     }
-  }, [runId, load]);
+  }, [runId, load, selected]);
 
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between">
         <CardTitle>Evals ({evals.length})</CardTitle>
-        <Button size="sm" onClick={() => void handleRunEval()} disabled={running}>
+        <div className="flex flex-wrap items-center gap-3">
+          {EVALUATORS.map((e) => (
+            <label key={e.type} className="flex items-center gap-1 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={selected.includes(e.type)}
+                onChange={(ev) =>
+                  setSelected((cur) => (ev.target.checked ? [...cur, e.type] : cur.filter((t) => t !== e.type)))
+                }
+              />
+              {e.label}
+            </label>
+          ))}
+        <Button size="sm" onClick={() => void handleRunEval()} disabled={running || selected.length === 0}>
           {running ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
           ) : (
@@ -62,6 +87,7 @@ export function EvalSection({ runId }: { runId: string }) {
           )}
           Run eval
         </Button>
+        </div>
       </CardHeader>
       <CardContent>
         <p className="mb-2 text-[11px] text-muted-foreground">

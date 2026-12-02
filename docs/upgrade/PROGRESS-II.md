@@ -50,7 +50,7 @@ Disk free at start: 108 GiB.
 | 20 | Auth, sessions, tenant isolation | done (API 294, worker 323, web 20; one unreproduced worker failure in 8 runs under host load, name not captured) | see git log |
 | 21 | Durability overhead & DB performance | done (worker 332, API 294, web 20; one loaded run (221 s) showed 3 unnamed setup errors, then 3 clean runs) | see git log |
 | 22 | Reliable event delivery & frontend UX | done (API 304, worker 332 (worker code unchanged), web 49) | see git log |
-| 23 | Browser E2E tests | pending | |
+| 23 | Browser E2E tests | done (API 305, worker 333, web 51 unit + 13 browser (+1 optional real-model)) | see git log |
 | 24 | Scalability & sustained reliability | pending | |
 | 25 | Integration boundaries (connectors) | pending | |
 | 26 | Release candidate validation | pending | |
@@ -225,6 +225,44 @@ Disk free at start: 108 GiB.
       workflows and runs);
     - stopped my API (8011) and worker processes.
 
+- E11. Phase 23:
+  - **Tooling:** Playwright 1.52.0 (devDependency) driving the installed
+    Chrome. No browser download; CI installs Chromium.
+  - **Isolated stack** (`e2e/stack.ts`):
+    - database `stagehand_e2e` (guarded drop/create) and Redis DB 13
+      (guarded flush);
+    - API on 8012, Vite on 5174;
+    - Postgres trace sink, mock provider, 4 s leases;
+    - every spawned PID tracked and killed in teardown.
+  - **Scenarios:** 13 tests cover all 22 listed scenarios; one optional
+    real-model test (`E2E_REAL_MODEL`, passed with `qwen2.5:0.5b`, no
+    download).
+    - Recovery uses a real `os._exit(137)` worker death
+      (`STAGEHAND_FAULTS`).
+    - Admin access uses the real operator CLI.
+  - **Stability:**
+    - full suite 2× green (about 56 s each);
+    - timing-sensitive specs 5× each, 30 of 30;
+    - smoke subset 6 tests, 50 s;
+    - no fixed sleeps (attributes, process exits, log lines, readiness
+      URLs).
+  - **CI:** `e2e-smoke` job with failure artifacts. Written, not run on
+    GitHub (needs a push). `npm test` scoped to `src` (Vitest otherwise picks
+    up the Playwright specs). `typecheck:e2e`.
+  - **Engine:** `mockDelayMs` per agent (mock only).
+  - **Defects found by the browser tests and fixed:**
+    - A-TL-9: "It happened" made the resumed run fail; the API now validates
+      the observed result (422) and the UI collects it;
+    - A-FE-1: dead node "Max cost" field, replaced by a run cost limit;
+    - A-FE-2: "Run eval" always needed `JUDGE_MODEL`, with the reason hidden;
+    - A-FE-3: sign-out landed on `/signin`;
+    - A-FE-4: config labels not associated with their inputs.
+  - **Open (cosmetic):** A-FE-5.
+  - **Added dev dependencies:**
+    - `@playwright/test` 1.52.0 and `@types/node` 20.17.10.
+    - `npm audit` lists dev-dependency advisories. Checked: none are in
+      production dependencies, and the CI security job audits `--omit=dev`.
+
 ## Phase backlog from the audit
 
 - P15: A-DX-1..8, S-DX-1..3, A-TL-6, A-TR-2/3/5.
@@ -238,19 +276,17 @@ Disk free at start: 108 GiB.
 
 ## Next task
 
-Phase 23 (browser E2E tests, Playwright). Fetch the exact spec from the
-transcript (search "Phase 23"). Before installing Playwright, check what is
-already present (no global installs; project devDependency + a single
-Chromium if needed, size noted).
+Phase 24 (scalability and sustained reliability). Fetch the exact spec from
+the transcript (search "Phase 24").
 
-**Phase 22 surfaces to cover:**
+**Relevant open items:**
 
-- `data-testid`: `stream-status`, `run-explanation`, `execution-summary`,
-  `node-lanes`, `node-detail`, `trace-timeline`;
-- builder edge classes `run-taken` / `run-not-taken` / `run-active`.
+- the `stagehand-clickhouse` `metric_log` merge memory pressure (E10; restart
+  count 23 at the time);
+- the `infra_bench.py` harness and the durability profiler (Phase 21) exist.
 
-**Local stack:**
+**Isolation:**
 
-- the API must use port 8011 (8000 is an ssh tunnel);
-- one worker;
-- stop both afterwards.
+- load tests must use Stagehand-only resources: separate DB/Redis index, as
+  the e2e stack does;
+- never restart Colima/Docker or other projects' containers.

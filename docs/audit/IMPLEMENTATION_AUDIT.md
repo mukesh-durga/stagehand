@@ -141,6 +141,17 @@ fix (with the test that reproduces the defect) or the phase that owns it.
 | A-TR-7 | Low | **The run page did not stream.** A running run showed a snapshot until Refresh. The builder re-rendered on every event (one React render per WebSocket message), and "show all" rendered every row (1.3 s of markup at 100k events). | measured (`scripts/trace-scale.tsx`) | **Fixed (P22)**: run page streams; one render per frame; paged timeline |
 | A-TR-5 | Low | **Dead-lettered runs emit no terminal trace event**, so the live list gets no TTL. | confirmed (reading) | **Fixed (P15)**: the poison dead-letter emits a terminal event |
 
+### Browser-level findings (FE), Phase 23
+
+| ID | Sev | Finding | Evidence | Status |
+|---|---|---|---|---|
+| A-TL-9 | Medium | **Reconciliation through the UI could not succeed.** "It happened" stored `{"resolved_by_operator": true}`; on resume the worker validated it against the tool's output schema, and the run ended `failed` after the operator confirmed the effect. | `e2e/reconciliation.spec.ts` (failed before); `test_succeeded_resolution_needs_a_result_the_tool_could_return` | **Fixed (P23)**: the API validates the observed result (422 names the fields); the UI collects it, pre-filled from the output schema |
+| A-FE-1 | Low | **"Max cost (USD)" on agent nodes did nothing.** The engine never read it, and the UI had no way to set the real per-run budget. | `grep maxCostUsd apps/worker` (no reader) | **Fixed (P23)**: field removed; the builder has a run cost limit (`run_config.max_cost_usd`); `e2e/budget-cancel.spec.ts` |
+| A-FE-2 | Low | **"Run eval" always requested `llm_as_judge`.** It failed (409) wherever `JUDGE_MODEL` is unset, which is the default, and showed only "Failed to run eval." | `e2e/analysis.spec.ts` | **Fixed (P23)**: evaluators selectable (judge opt-in); the server's reason is shown |
+| A-FE-3 | Low | **Sign-out landed on `/signin`, not the public site.** Clearing the session let the route guard redirect first. | `e2e/auth.spec.ts` | **Fixed (P23)** |
+| A-FE-4 | Low | **Builder config labels were not associated with their inputs** (accessibility). | `getByLabel` found nothing | **Fixed (P23)**: labels wrap their controls |
+| A-FE-5 | Info | **Header API/DB status reads "Unknown" until the Dashboard is visited.** The "Saved" indicator also disappears after a new workflow's first save. | screenshots | open (cosmetic) |
+
 ## Scenario verdicts
 
 These are the scenarios the program asked about specifically.

@@ -122,6 +122,8 @@ class AgentNode(NodeExecutor):
         if isinstance(provider, MockModelProvider):
             provider.fail_times = int(config.get("failTimes") or 0)
             provider.force_failure = bool(config.get("forceFailure") or False)
+            # A slow, abortable call (cancellation and live-view tests/demos).
+            provider.delay_ms = int(config.get("mockDelayMs") or provider.delay_ms)
 
         if isinstance(provider, MockModelProvider):
             provider.plan = list(config.get("mockPlan") or [])  # scripted tool use (tests/demos)

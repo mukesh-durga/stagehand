@@ -37,6 +37,7 @@ export function StreamStatus({
       )}
       title={detail}
       data-testid="stream-status"
+      data-state={state}
     >
       <Icon className={cn("h-3 w-3", (state === "connecting" || state === "reconnecting") && "animate-spin",
                           state === "live" && "animate-pulse")} />

@@ -248,7 +248,9 @@ export function RunDetailPage() {
           <div>
             <h1 className="font-mono text-sm text-muted-foreground">{run.id}</h1>
             <div className="mt-1 flex items-center gap-2">
-              <RunStatusBadge status={run.status} />
+              <span data-testid="run-status" data-status={run.status}>
+                <RunStatusBadge status={run.status} />
+              </span>
               <StreamStatus state={trace.stream} detail={trace.streamDetail} onRetry={trace.resume} />
               {run.replay_of_run_id && (
                 <span className="text-xs text-muted-foreground">

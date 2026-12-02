@@ -19,6 +19,10 @@ export function BuilderTopBar({ onSave, onBack, onRun, canRun }: BuilderTopBarPr
     validationErrors,
     setWorkflowName,
     setWorkflowDescription,
+    runQuery,
+    runMaxCostUsd,
+    setRunQuery,
+    setRunMaxCostUsd,
   } = useBuilderStore();
 
   return (
@@ -59,6 +63,24 @@ export function BuilderTopBar({ onSave, onBack, onRun, canRun }: BuilderTopBarPr
         <Button size="sm" variant="outline" onClick={onSave} disabled={saveStatus === "saving"}>
           <Save className="h-3.5 w-3.5" /> Save
         </Button>
+        <Input
+          className="w-48"
+          aria-label="Run input"
+          placeholder="Run input (query)"
+          value={runQuery}
+          onChange={(e) => setRunQuery(e.target.value)}
+        />
+        <Input
+          className="w-28"
+          aria-label="Run cost limit (USD)"
+          title="Stop the run before a step would exceed this cost (empty = server default)"
+          type="number"
+          step="0.0001"
+          min="0"
+          placeholder="max $"
+          value={runMaxCostUsd}
+          onChange={(e) => setRunMaxCostUsd(e.target.value)}
+        />
         <Button
           size="sm"
           onClick={onRun}

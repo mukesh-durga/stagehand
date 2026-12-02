@@ -1,11 +1,30 @@
 import { AlertTriangle, CheckCircle2, Loader2, Play, XCircle } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { resolveToolReceipt, resumeRun } from "@/lib/api";
-import type { ToolReceipt, WorkflowRun } from "@/types";
+import { Textarea } from "@/components/ui/textarea";
+import { listTools, resolveToolReceipt, resumeRun } from "@/lib/api";
+import type { ToolCatalogEntry, ToolReceipt, WorkflowRun } from "@/types";
+
+const BLANK: Record<string, unknown> = { string: "", number: 0, integer: 0, boolean: false, array: [], object: {} };
+
+/**
+ * A starting point for "what the target system shows": the tool's required
+ * output fields, pre-filled from the call's input where the names match.
+ * The operator replaces the rest with what they observed.
+ */
+export function observedResultTemplate(
+  outputSchema: Record<string, unknown> | undefined,
+  input: Record<string, unknown>,
+): Record<string, unknown> {
+  const props = (outputSchema?.properties ?? {}) as Record<string, { type?: string }>;
+  const required = Array.isArray(outputSchema?.required) ? (outputSchema!.required as string[]) : [];
+  return Object.fromEntries(
+    required.map((k) => [k, k in input ? input[k] : BLANK[props[k]?.type ?? "string"] ?? ""]),
+  );
+}
 
 function stateVariant(r: ToolReceipt) {
   if (r.reconciliation_state === "required") return "destructive" as const;
@@ -30,7 +49,36 @@ export function ReceiptsPanel({
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null); // receipt whose result is being recorded
+  const [draft, setDraft] = useState("");
+  const [catalog, setCatalog] = useState<ToolCatalogEntry[]>([]);
+  const needsInput = receipts.some((r) => r.reconciliation_state === "required");
+  useEffect(() => {
+    if (needsInput && catalog.length === 0) void listTools().then(setCatalog).catch(() => undefined);
+  }, [needsInput, catalog.length]);
   if (receipts.length === 0) return null;
+
+  const startHappened = (r: ToolReceipt) => {
+    const schema = catalog.find((t) => t.name === r.tool_name)?.output_schema;
+    const input = r.input && typeof r.input === "object" ? (r.input as Record<string, unknown>) : {};
+    setDraft(JSON.stringify(observedResultTemplate(schema, input), null, 2));
+    setEditing(r.id);
+    setError(null);
+  };
+
+  const recordHappened = (r: ToolReceipt) => {
+    let result: Record<string, unknown>;
+    try {
+      result = JSON.parse(draft) as Record<string, unknown>;
+    } catch {
+      setError("The observed result must be valid JSON.");
+      return;
+    }
+    void act(`${r.id}:s`, async () => {
+      await resolveToolReceipt(run.id, r.id, { outcome: "succeeded", result, note: "confirmed in target system" });
+      setEditing(null);
+    });
+  };
 
   const unresolved = receipts.filter((r) => r.reconciliation_state === "required");
   const canResume = run.status === "needs_reconciliation" && unresolved.length === 0;
@@ -98,21 +146,10 @@ export function ReceiptsPanel({
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={busy !== null}
-                    onClick={() =>
-                      void act(`${r.id}:s`, () =>
-                        resolveToolReceipt(run.id, r.id, {
-                          outcome: "succeeded",
-                          note: "confirmed in target system",
-                        }),
-                      )
-                    }
+                    disabled={busy !== null || editing === r.id}
+                    onClick={() => startHappened(r)}
                   >
-                    {busy === `${r.id}:s` ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                    )}
+                    <CheckCircle2 className="h-3.5 w-3.5" />
                     It happened
                   </Button>
                   <Button
@@ -135,6 +172,31 @@ export function ReceiptsPanel({
                     )}
                     It did not happen
                   </Button>
+                </div>
+              )}
+              {r.reconciliation_state === "required" && editing === r.id && (
+                <div className="mt-2 flex flex-col gap-2">
+                  <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+                    Result observed in the target system (JSON, as the tool would have returned it)
+                    <Textarea
+                      className="min-h-24 font-mono text-xs"
+                      value={draft}
+                      onChange={(e) => setDraft(e.target.value)}
+                    />
+                  </label>
+                  <div className="flex gap-2">
+                    <Button size="sm" disabled={busy !== null} onClick={() => recordHappened(r)}>
+                      {busy === `${r.id}:s` ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                      )}
+                      Record as happened
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setEditing(null)}>
+                      Cancel
+                    </Button>
+                  </div>
                 </div>
               )}
             </li>

@@ -77,11 +77,20 @@ Errors that are definitely free of effects (`ToolTransientError`,
    and the trace shows `tool_reconciliation_required` and
    `run_needs_reconciliation`.
 2. `GET /runs/{id}/tool-receipts` lists the receipts. The run detail page shows
-   **It happened / It did not happen** buttons.
+   **It happened / It did not happen** buttons. **It happened** asks for the
+   result observed in the target system. The form is pre-filled with the
+   tool's required output fields, taken from the call's input where the names
+   match.
 3. `POST /runs/{id}/tool-receipts/{rid}/resolve` with
    `{"outcome": "succeeded"|"failed", "result"?, "note"?}`:
    - `succeeded`: the step reuses the recorded or operator-supplied result, and
      the effect is not repeated.
+     - The result must satisfy the tool's output schema; otherwise the API
+       returns **422** and names the missing or invalid fields.
+     - Phase 23: before this check, a resolution without a result was stored
+       as `{"resolved_by_operator": true}`. The resumed run then failed
+       output validation, so the run ended `failed` after the operator had
+       confirmed the effect happened. A browser test found this.
    - `failed`: the operator confirmed nothing happened, so the step may execute
      once more.
 4. `POST /runs/{id}/resume` is refused (409) while any receipt is unresolved.

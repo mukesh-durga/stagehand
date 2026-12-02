@@ -51,7 +51,6 @@ export interface WorkflowNodeConfig {
   toolCallMode?: "auto" | "native" | "structured";
   maxRetries?: number;
   timeoutMs?: number;
-  maxCostUsd?: number;
   fallbackModel?: string;
   // mock-only failure triggers (for testing retry/fallback)
   failTimes?: number;

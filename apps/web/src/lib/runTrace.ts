@@ -307,6 +307,16 @@ export function reduceNodeStates(prev: NodeStates, batch: readonly TraceEvent[])
   return { ...prev, ...Object.fromEntries(touched) };
 }
 
+/**
+ * Branch conditions in a stable order: matched first, then by id. The stored
+ * trace (JSONB) does not keep the router's key order.
+ */
+export function branchEvaluations(branch: NonNullable<NodeRunState["branch"]>): [string, boolean][] {
+  return Object.entries(branch.evaluations).sort(
+    ([a, va], [b, vb]) => Number(vb) - Number(va) || a.localeCompare(b),
+  );
+}
+
 // --- execution summary ------------------------------------------------------------
 
 export interface ExecutionSummary {
@@ -571,7 +581,7 @@ export function explainRun(run: WorkflowRun | null, events: readonly TraceEvent[
       });
     }
     if (s.branch) {
-      const evals = Object.entries(s.branch.evaluations).map(([k, v]) => `${k} ${v ? "matched" : "did not match"}`);
+      const evals = branchEvaluations(s.branch).map(([k, v]) => `${k} ${v ? "matched" : "did not match"}`);
       out.push({
         kind: "branch", tone: "info", nodeId: s.nodeId,
         title: `${s.nodeId}: took ${s.branch.selected.join(", ") || "no branch"}${s.branch.defaultUsed ? " (default)" : ""}`,

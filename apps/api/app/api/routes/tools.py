@@ -15,6 +15,7 @@ from app.schemas.tools import ResolveReceiptRequest, ToolCatalogEntry, ToolRecei
 from app.services import reconciliation_service as svc
 from app.api.routes.runs import _queue_full
 from app.services.exceptions import (
+    InvalidResolutionError,
     InvalidRunStateError,
     QueueFullError,
     ReceiptNotFoundError,
@@ -80,6 +81,8 @@ def resolve_receipt(
         )
     except InvalidRunStateError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    except InvalidResolutionError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
     return _for_viewer(receipt, user.role == "admin")
 
 
