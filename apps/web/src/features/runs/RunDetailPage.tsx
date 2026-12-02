@@ -1,9 +1,10 @@
-import { AlertCircle, ArrowLeft, Ban, Loader2, RefreshCw, Repeat } from "lucide-react";
+import { AlertCircle, ArrowLeft, Ban, GitCompare, Loader2, RefreshCw, Repeat, Workflow } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Stat } from "@/components/ui/states";
 import {
   ApiError,
   cancelRun,
@@ -13,16 +14,19 @@ import {
   getRunToolReceipts,
   replayRun,
 } from "@/lib/api";
-import { ACTIVE_STATUSES, executionSummary, explainRun, timestampMicros } from "@/lib/runTrace";
+import { ACTIVE_STATUSES, executionSummary, explainRun, FINAL_STATUSES, timestampMicros } from "@/lib/runTrace";
 import type { NodeExecution, ToolReceipt, TraceEvent, WorkflowRun } from "@/types";
 
 import { BudgetPanel } from "./BudgetPanel";
+import { CallsPanel } from "./CallsPanel";
 import { CheckpointsPanel } from "./CheckpointsPanel";
 import { ReceiptsPanel } from "./ReceiptsPanel";
 import { EvalSection } from "./EvalSection";
 import { ExecutionSummaryCard } from "./ExecutionSummaryCard";
 import { NodeDetailPanel } from "./NodeDetailPanel";
 import { NodeLanes } from "./NodeLanes";
+import { RecoveryTimeline } from "./RecoveryTimeline";
+import { RunGraph } from "./RunGraph";
 import { RunExplanation } from "./RunExplanation";
 import { RunStatusBadge } from "./RunStatusBadge";
 import { StreamStatus } from "./StreamStatus";
@@ -30,24 +34,58 @@ import { TraceEventDetail } from "./TraceEventDetail";
 import { TraceTimeline } from "./TraceTimeline";
 import { useRunTrace } from "./useRunTrace";
 
-function MetricCard({ title, value }: { title: string; value: React.ReactNode }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <span className="text-lg font-semibold text-foreground">{value}</span>
-      </CardHeader>
-    </Card>
-  );
-}
-
 function JsonBlock({ data }: { data: unknown }) {
   return (
-    <pre className="max-h-64 overflow-auto rounded-md bg-background p-3 text-xs">
+    <pre className="max-h-72 overflow-auto rounded-lg border border-border bg-surface-sunken p-3 font-mono text-xs leading-relaxed text-muted-foreground">
       {JSON.stringify(data ?? {}, null, 2)}
     </pre>
   );
 }
+
+/** Debugger sections, in page order; the nav scrolls to them and tracks the one in view. */
+const SECTIONS = [
+  ["story", "Story"],
+  ["graph", "Graph"],
+  ["timeline", "Timeline"],
+  ["calls", "Models & tools"],
+  ["budget", "Budget"],
+  ["recovery", "Recovery"],
+  ["io", "Input & output"],
+  ["evals", "Evals"],
+] as const;
+
+function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  return (
+    <section id={`run-${id}`} aria-label={title} className="flex scroll-mt-28 flex-col gap-3">
+      <h2 className="eyebrow">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function useActiveSection(ids: readonly string[]): string {
+  const [active, setActive] = useState(ids[0]);
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const top = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (top) setActive(top.target.id.replace(/^run-/, ""));
+      },
+      { rootMargin: "-20% 0px -65% 0px" },
+    );
+    ids.forEach((id) => {
+      const el = document.getElementById(`run-${id}`);
+      if (el) io.observe(el);
+    });
+    return () => io.disconnect();
+  }, [ids]);
+  return active;
+}
+
+const fmtDuration = (ms: number | null | undefined) =>
+  ms == null ? "—" : ms >= 60_000 ? `${(ms / 60_000).toFixed(1)} min` : ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${ms} ms`;
+const fmtInt = (n: number | null | undefined) => (n == null ? "—" : n.toLocaleString());
 
 /** While a run is live, re-read the run record (status, budget) this often. */
 const RUN_REFRESH_MS = 4000;
@@ -142,6 +180,7 @@ export function RunDetailPage() {
   const live = run != null && ACTIVE_STATUSES.has(run.status);
   const trace = useRunTrace(runId ?? null, {
     live,
+    final: run != null && FINAL_STATUSES.has(run.status),
     // Finished, paused, or gave up: the run record has the final word.
     onStreamStopped: () => void refreshRun(),
   });
@@ -169,6 +208,9 @@ export function RunDetailPage() {
     setSelectedNode((cur) => (cur === id ? null : id));
     setSelected(null);
   }, []);
+
+  const sectionIds = useMemo(() => SECTIONS.map(([id]) => id), []);
+  const activeSection = useActiveSection(loading ? [] : sectionIds);
 
   const handleReplay = useCallback(async () => {
     if (!runId) return;
@@ -238,22 +280,29 @@ export function RunDetailPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6">
+    <div className="mx-auto flex max-w-7xl flex-col gap-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Button size="icon" variant="ghost" onClick={() => navigate("/runs")} title="Runs">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 items-start gap-3">
+          <Button size="icon" variant="ghost" onClick={() => navigate("/runs")} aria-label="Runs" title="Runs">
             <ArrowLeft className="h-4 w-4" />
           </Button>
-          <div>
-            <h1 className="font-mono text-sm text-muted-foreground">{run.id}</h1>
-            <div className="mt-1 flex items-center gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-lg font-semibold tracking-tight">Run</h1>
               <span data-testid="run-status" data-status={run.status}>
                 <RunStatusBadge status={run.status} />
               </span>
               <StreamStatus state={trace.stream} detail={trace.streamDetail} onRetry={trace.resume} />
+            </div>
+            <p className="mt-1 truncate font-mono text-xs text-subtle">{run.id}</p>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              <Link to={`/workflows/${run.workflow_id}/builder`} className="inline-flex items-center gap-1 hover:text-foreground">
+                <Workflow className="size-3" /> open workflow
+              </Link>
+              <span>started {fmtTime(run.started_at)}</span>
               {run.replay_of_run_id && (
-                <span className="text-xs text-muted-foreground">
+                <span>
                   replay of{" "}
                   <Link
                     to={`/runs/${run.replay_of_run_id}`}
@@ -311,23 +360,19 @@ export function RunDetailPage() {
         </div>
       </div>
 
-      {/* Summary cards */}
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
-        <MetricCard title="Status" value={<RunStatusBadge status={run.status} />} />
-        <MetricCard
-          title="Latency"
-          value={run.total_latency_ms != null ? `${run.total_latency_ms} ms` : "—"}
-        />
-        <MetricCard title="Input tokens" value={run.total_input_tokens ?? "—"} />
-        <MetricCard title="Output tokens" value={run.total_output_tokens ?? "—"} />
-        <MetricCard
-          title="Est. cost"
-          value={
-            run.estimated_cost_usd != null ? `$${run.estimated_cost_usd.toFixed(6)}` : "—"
-          }
-        />
-        <MetricCard title="Started" value={<span className="text-xs">{fmtTime(run.started_at)}</span>} />
-      </div>
+      {/* Key numbers */}
+      <Card className="grid grid-cols-2 gap-x-6 gap-y-5 p-5 sm:grid-cols-4 lg:grid-cols-7">
+        <Stat label="Duration" value={fmtDuration(run.total_latency_ms)} />
+        <Stat label="Tokens" value={fmtInt((run.total_input_tokens ?? 0) + (run.total_output_tokens ?? 0))}
+              hint={`${fmtInt(run.total_input_tokens)} in · ${fmtInt(run.total_output_tokens)} out`} />
+        <Stat label="Est. cost" value={run.estimated_cost_usd != null ? `$${run.estimated_cost_usd.toFixed(6)}` : "—"} />
+        <Stat label="Model calls" value={fmtInt(summary.modelCalls)} hint={summary.byModel.map((m) => m.model).slice(0, 2).join(", ") || undefined} />
+        <Stat label="Tool calls" value={fmtInt(summary.toolCalls)} hint={summary.receiptsReused ? `${summary.receiptsReused} from receipts` : undefined} />
+        <Stat label="Retries" value={fmtInt(summary.retries)} tone={summary.retries > 0 ? "warning" : "default"}
+              hint={summary.fallbacks ? `${summary.fallbacks} fallback${summary.fallbacks === 1 ? "" : "s"}` : undefined} />
+        <Stat label="Attempts" value={fmtInt(run.attempt_count ?? 1)} tone={run.recovered ? "violet" : "default"}
+              hint={run.recovered ? "recovered after worker loss" : undefined} />
+      </Card>
 
       {run.cancel_requested_at && ACTIVE_STATUSES.has(run.status) && (
         <div className="rounded-md border border-border bg-secondary/40 px-3 py-2 text-sm text-muted-foreground">
@@ -360,82 +405,130 @@ export function RunDetailPage() {
         </div>
       )}
 
-      <RunExplanation items={explanations} onSelectNode={selectNode} />
+      {/* Section navigation */}
+      <nav aria-label="Run sections" className="sticky top-0 z-20 -mx-1 overflow-x-auto border-b border-border bg-background/85 px-1 backdrop-blur">
+        <ul className="flex min-w-max gap-1 py-2">
+          {SECTIONS.map(([id, label]) => (
+            <li key={id}>
+              <a
+                href={`#run-${id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  document.getElementById(`run-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+                aria-current={activeSection === id ? "true" : undefined}
+                className={
+                  "rounded-md px-2.5 py-1 text-xs transition-colors duration-fast " +
+                  (activeSection === id ? "bg-surface-raised text-foreground" : "text-muted-foreground hover:text-foreground")
+                }
+              >
+                {label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
-      <ExecutionSummaryCard summary={summary} />
+      <Section id="story" title="What happened">
+        <RunExplanation items={explanations} onSelectNode={selectNode} />
+        <ExecutionSummaryCard summary={summary} />
+      </Section>
 
-      <BudgetPanel run={run} />
-
-      <ReceiptsPanel run={run} receipts={receipts} onChanged={() => void refreshRun()} />
-
-      <CheckpointsPanel run={run} nodes={nodes} />
-
-      {/* Input / output / error */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Input</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <JsonBlock data={run.input} />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>{run.status === "failed" ? "Error" : "Output"}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {run.error_message ? (
-              <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-                {run.error_message}
-              </div>
-            ) : (
-              <JsonBlock data={run.output} />
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Evals */}
-      <EvalSection runId={run.id} />
-
-      {/* Node lanes + node detail */}
-      <div className="flex flex-col gap-4 lg:flex-row">
-        <div className="min-w-0 flex-1">
-          <NodeLanes
-            states={states}
-            runStart={runStart}
-            now={laneEnd}
-            selected={selectedNode}
-            onSelect={selectNode}
-          />
+      <Section id="graph" title="Execution graph">
+        <div className="flex flex-col gap-4 lg:flex-row">
+          <div className="flex min-w-0 flex-1 flex-col gap-4">
+            <RunGraph run={run} states={states} selected={selectedNode} onSelect={selectNode} />
+            <NodeLanes
+              states={states}
+              runStart={runStart}
+              now={laneEnd}
+              selected={selectedNode}
+              onSelect={selectNode}
+            />
+          </div>
+          {selectedNode && states[selectedNode] && (
+            <NodeDetailPanel state={states[selectedNode]} onClose={() => setSelectedNode(null)} />
+          )}
         </div>
-        {selectedNode && states[selectedNode] && (
-          <NodeDetailPanel state={states[selectedNode]} onClose={() => setSelectedNode(null)} />
-        )}
-      </div>
+      </Section>
 
-      {/* Trace timeline + event detail */}
-      <div className="flex flex-col gap-4 lg:flex-row">
-        <TraceTimeline
-          events={events}
-          live={live}
-          nodeFilter={selectedNode}
-          onClearNodeFilter={() => setSelectedNode(null)}
-          selected={selected}
-          onSelect={setSelected}
-          header={
-            trace.historyLoading ? (
-              <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                <Loader2 className="h-3 w-3 animate-spin" /> loading stored trace
-                {trace.historyTotal ? ` (${events.length} of ${trace.historyTotal})` : "…"}
-              </span>
-            ) : undefined
-          }
-        />
+      <Section id="timeline" title="Event timeline">
+        <div className="flex flex-col gap-4 lg:flex-row">
+          <TraceTimeline
+            events={events}
+            live={live}
+            nodeFilter={selectedNode}
+            onClearNodeFilter={() => setSelectedNode(null)}
+            selected={selected}
+            onSelect={setSelected}
+            header={
+              trace.historyLoading ? (
+                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <Loader2 className="h-3 w-3 animate-spin" /> loading stored trace
+                  {trace.historyTotal ? ` (${events.length} of ${trace.historyTotal})` : "…"}
+                </span>
+              ) : undefined
+            }
+          />
 
-        {selected && <TraceEventDetail event={selected} onClose={() => setSelected(null)} />}
-      </div>
+          {selected && <TraceEventDetail event={selected} onClose={() => setSelected(null)} />}
+        </div>
+      </Section>
+
+      <Section id="calls" title="Models and tools">
+        <CallsPanel events={derived.events} states={derived.states} runStart={runStart} onSelectEvent={setSelected} />
+      </Section>
+
+      <Section id="budget" title="Budget">
+        <BudgetPanel run={run} />
+      </Section>
+
+      <Section id="recovery" title="Recovery and side effects">
+        <RecoveryTimeline events={derived.events} runStart={runStart} onSelectEvent={setSelected} />
+        <ReceiptsPanel run={run} receipts={receipts} onChanged={() => void refreshRun()} />
+        <CheckpointsPanel run={run} nodes={nodes} />
+      </Section>
+
+      <Section id="io" title="Input and output">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Input</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <JsonBlock data={run.input} />
+            </CardContent>
+          </Card>
+          <Card className={run.error_message ? "border-destructive/40" : undefined}>
+            <CardHeader>
+              <CardTitle>{run.status === "failed" ? "Error" : "Output"}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {run.error_message ? (
+                <div className="flex flex-col gap-2">
+                  <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+                    {run.error_message}
+                  </div>
+                  {explanations[0] && explanations[0].tone === "error" && explanations[0].nodeId && (
+                    <button type="button" className="w-fit text-xs text-muted-foreground underline hover:text-foreground" onClick={() => {
+                      selectNode(explanations[0].nodeId!);
+                      document.getElementById("run-graph")?.scrollIntoView({ behavior: "smooth" });
+                    }}>
+                      Inspect the failing step
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <JsonBlock data={run.output} />
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </Section>
+
+      <Section id="evals" title="Evaluation">
+        <EvalSection runId={run.id} />
+      </Section>
 
       {/* Replays of this run */}
       {replays.length > 0 && (
@@ -460,9 +553,9 @@ export function RunDetailPage() {
                     <RunStatusBadge status={r.status} />
                     <Link
                       to={`/runs/${run.id}/diff/${r.id}`}
-                      className="rounded-md border border-border px-2 py-1 text-xs hover:bg-secondary"
+                      className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs hover:bg-secondary"
                     >
-                      Compare
+                      <GitCompare className="size-3" /> Compare
                     </Link>
                   </span>
                 </li>

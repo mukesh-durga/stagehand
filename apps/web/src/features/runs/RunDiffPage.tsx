@@ -11,21 +11,35 @@ import type { RunDiffResponse } from "@/types";
 
 import { RunStatusBadge } from "./RunStatusBadge";
 
+/**
+ * One compared measure. `better` says which direction is an improvement
+ * (lower latency, cost, retries); B is compared with A.
+ */
 function ChangeCard({
   title,
   value,
   changed,
+  better,
 }: {
   title: string;
   value: React.ReactNode;
   changed: boolean;
+  better?: boolean | null;
 }) {
   return (
-    <Card className={cn(changed && "border-primary/60")}>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <span className="text-lg font-semibold text-foreground">{value}</span>
-      </CardHeader>
+    <Card className={cn("p-4 transition-colors", changed && "border-violet/50")}>
+      <span className="eyebrow">{title}</span>
+      <div className="mt-1.5 flex items-baseline gap-1.5">
+        <span className={cn(
+          "font-mono text-lg font-medium tabular-nums",
+          !changed ? "text-subtle" : better === true ? "text-success" : better === false ? "text-warning" : "text-foreground",
+        )}>
+          {value}
+        </span>
+        {changed && better != null && (
+          <span className={cn("text-2xs", better ? "text-success" : "text-warning")}>{better ? "▼ better" : "▲ worse"}</span>
+        )}
+      </div>
     </Card>
   );
 }
@@ -112,7 +126,7 @@ export function RunDiffPage() {
         </Button>
         <div className="flex flex-1 items-center gap-6 text-sm">
           <div>
-            <div className="text-xs text-muted-foreground">Run A</div>
+            <div className="eyebrow">Run A · baseline</div>
             <button onClick={() => navigate(`/runs/${run_a.id}`)} className="font-mono hover:underline">
               {run_a.id.slice(0, 8)}…
             </button>{" "}
@@ -120,7 +134,7 @@ export function RunDiffPage() {
           </div>
           <span className="text-muted-foreground">vs</span>
           <div>
-            <div className="text-xs text-muted-foreground">Run B</div>
+            <div className="eyebrow">Run B · compared</div>
             <button onClick={() => navigate(`/runs/${run_b.id}`)} className="font-mono hover:underline">
               {run_b.id.slice(0, 8)}…
             </button>{" "}
@@ -142,12 +156,13 @@ export function RunDiffPage() {
       )}
 
       {/* Summary cards */}
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-7">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
         <ChangeCard title="Status" value={yesNo(summary.status_changed)} changed={summary.status_changed} />
         <ChangeCard
           title="Latency Δ"
           value={`${delta(summary.latency_delta_ms)} ms`}
           changed={summary.latency_delta_ms !== 0}
+          better={summary.latency_delta_ms < 0}
         />
         <ChangeCard
           title="Output tok Δ"
@@ -158,8 +173,9 @@ export function RunDiffPage() {
           title="Cost Δ"
           value={`$${summary.cost_delta.toFixed(6)}`}
           changed={summary.cost_delta !== 0}
+          better={summary.cost_delta < 0}
         />
-        <ChangeCard title="Retries Δ" value={delta(summary.retry_count_delta)} changed={summary.retry_count_delta !== 0} />
+        <ChangeCard title="Retries Δ" value={delta(summary.retry_count_delta)} changed={summary.retry_count_delta !== 0} better={summary.retry_count_delta < 0} />
         <ChangeCard title="Fallback" value={yesNo(summary.fallback_changed)} changed={summary.fallback_changed} />
         <ChangeCard title="Model/Tool" value={yesNo(summary.model_changed || summary.tool_changed)} changed={summary.model_changed || summary.tool_changed} />
       </div>
@@ -189,22 +205,22 @@ export function RunDiffPage() {
               {node_diffs.map((n) => (
                 <tr key={n.node_id} className="border-b border-border/50">
                   <td className="py-1 pr-3">{n.node_id}</td>
-                  <td className={cn("py-1 pr-3", n.status_changed && "text-primary")}>
+                  <td className={cn("py-1 pr-3", n.status_changed && "text-accent-foreground")}>
                     {n.status_a || "—"} / {n.status_b || "—"}
                   </td>
-                  <td className={cn("py-1 pr-3", n.model_changed && "text-primary")}>
+                  <td className={cn("py-1 pr-3", n.model_changed && "text-accent-foreground")}>
                     {n.model_a || "—"} / {n.model_b || "—"}
                   </td>
-                  <td className={cn("py-1 pr-3", n.tool_changed && "text-primary")}>
+                  <td className={cn("py-1 pr-3", n.tool_changed && "text-accent-foreground")}>
                     {n.tool_a || "—"} / {n.tool_b || "—"}
                   </td>
-                  <td className={cn("py-1 pr-3", n.latency_delta_ms !== 0 && "text-primary")}>
+                  <td className={cn("py-1 pr-3", n.latency_delta_ms !== 0 && "text-accent-foreground")}>
                     {delta(n.latency_delta_ms)} ms
                   </td>
                   <td className="py-1 pr-3">
                     {n.output_tokens_a} / {n.output_tokens_b}
                   </td>
-                  <td className={cn("py-1 pr-3", n.cost_delta !== 0 && "text-primary")}>
+                  <td className={cn("py-1 pr-3", n.cost_delta !== 0 && "text-accent-foreground")}>
                     ${n.cost_delta.toFixed(6)}
                   </td>
                   <td className="py-1 pr-3">
@@ -243,7 +259,7 @@ export function RunDiffPage() {
               {event_diffs.map((e) => (
                 <tr
                   key={`${e.event_type}:${e.node_id}`}
-                  className={cn("border-b border-border/50", e.changed && "text-primary")}
+                  className={cn("border-b border-border/50", e.changed && "text-accent-foreground")}
                 >
                   <td className="py-1 pr-3">{e.event_type}</td>
                   <td className="py-1 pr-3">{e.node_id || "—"}</td>

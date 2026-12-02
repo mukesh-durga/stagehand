@@ -440,6 +440,7 @@ export type ExplanationKind =
   | "branch"
   | "retry"
   | "policy"
+  | "tool"
   | "completed";
 
 export interface Explanation {
@@ -593,6 +594,19 @@ export function explainRun(run: WorkflowRun | null, events: readonly TraceEvent[
         kind: "retry", tone: "info", nodeId: s.nodeId,
         title: `${s.nodeId}: retried ${s.retries} time${s.retries === 1 ? "" : "s"}`,
         detail: s.lastRetryReason,
+      });
+    }
+    // Why a tool was invoked: the agent's own decision, within its allowlist.
+    const asked = s.agentSteps.filter((st) => st.tools.length > 0);
+    if (asked.length) {
+      const tools = [...new Set(asked.flatMap((st) => st.tools))];
+      const reused = s.toolCalls.filter((c) => c.status === "reused").length;
+      out.push({
+        kind: "tool", tone: "info", nodeId: s.nodeId,
+        title: `${s.nodeId}: the model asked for ${tools.join(", ")} in ${asked.length} step${asked.length === 1 ? "" : "s"}`,
+        detail: `Each request was checked against the node's tool allowlist and the tool's input schema before it ran`
+          + (asked.some((st) => st.forced) ? "; the final step was forced to answer after the step limit" : "")
+          + (reused ? `; ${reused} call${reused === 1 ? " was" : "s were"} answered from a stored receipt instead of running again.` : "."),
       });
     }
     const rejected = s.toolCalls.filter((c) => c.status === "rejected");

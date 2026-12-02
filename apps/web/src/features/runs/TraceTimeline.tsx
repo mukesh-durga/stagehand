@@ -80,7 +80,7 @@ export const TraceTimeline = memo(function TraceTimeline({
             {nodeFilter && (
               <button
                 onClick={onClearNodeFilter}
-                className="rounded-md border border-primary/40 px-2 py-0.5 text-primary"
+                className="rounded-md border border-violet/40 px-2 py-0.5 text-accent-foreground"
                 title="Clear node filter"
               >
                 node: {nodeFilter} ×
@@ -98,19 +98,20 @@ export const TraceTimeline = memo(function TraceTimeline({
             {rows.map((e) => {
               const summary = agentSummary(e);
               return (
-                <li key={e.event_id}>
+                // Live: rows mount as events arrive over the WebSocket and slide in (CSS only; reduced motion disables it).
+                <li key={e.event_id} className={live ? "animate-event-in" : undefined}>
                   <button
                     onClick={() => onSelect(e)}
                     className={cn(
-                      "flex w-full items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-secondary",
-                      selected?.event_id === e.event_id && "bg-secondary",
+                      "flex w-full items-center gap-2 rounded-md px-2 py-1 text-left transition-colors duration-fast hover:bg-surface-raised",
+                      selected?.event_id === e.event_id && "bg-surface-raised ring-1 ring-inset ring-violet/30",
                     )}
                   >
                     <Badge variant={eventBadgeVariant(e.event_type)}>{e.event_type}</Badge>
                     {e.node_id && <span className="text-muted-foreground">{e.node_id}</span>}
-                    {e.model_name && <span className="text-violet-400">{e.model_name}</span>}
-                    {e.tool_name && <span className="text-amber-400">{e.tool_name}</span>}
-                    {summary && <span className="text-sky-400">{summary}</span>}
+                    {e.model_name && <span className="text-accent-foreground">{e.model_name}</span>}
+                    {e.tool_name && <span className="text-amber-300">{e.tool_name}</span>}
+                    {summary && <span className="text-cyan">{summary}</span>}
                     {e.input_tokens + e.output_tokens > 0 && (
                       <span className="text-muted-foreground">
                         {e.input_tokens}/{e.output_tokens} tok

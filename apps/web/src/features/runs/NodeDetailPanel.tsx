@@ -5,7 +5,7 @@ import { branchEvaluations, type NodeRunState, type ToolCall } from "@/lib/runTr
 import { cn } from "@/lib/utils";
 
 const TOOL_TONE: Record<ToolCall["status"], string> = {
-  running: "text-primary",
+  running: "text-accent-foreground",
   completed: "text-success",
   reused: "text-success",
   failed: "text-destructive",

@@ -25,6 +25,13 @@ export interface RunTraceView {
 interface Options {
   /** Load the stored trace (run page). The builder only streams. */
   history?: boolean;
+  /**
+   * The run record says the run is over. Trace rows are written in batches
+   * (up to TRACE_FLUSH_INTERVAL_MS after the event), so a history read right
+   * after the run ends can miss the last events, or all of them. While the
+   * stored trace has no run-ending event, it is read again with backoff.
+   */
+  final?: boolean;
   /** Stream live events while true; turning it on again resumes the stream. */
   live: boolean;
   onEvents?: (fresh: TraceEvent[]) => void;
@@ -37,7 +44,7 @@ interface Options {
  */
 export function useRunTrace(
   runId: string | null,
-  { history = true, live, onEvents, onStreamStopped }: Options,
+  { history = true, live, final = false, onEvents, onStreamStopped }: Options,
 ): RunTraceView {
   const [, rerender] = useReducer((x: number) => x + 1, 0);
   const callbacks = useRef({ onEvents, onStreamStopped });
@@ -67,6 +74,19 @@ export function useRunTrace(
   }, [feed, live]);
 
   const events = feed?.events ?? EMPTY;
+
+  // Catch up with the batched trace writer once the run is over (see `final`).
+  const settled = useRef(0);
+  useEffect(() => { settled.current = 0; }, [feed]);
+  const ended = events.some((e) => RUN_END.has(e.event_type));
+  useEffect(() => {
+    if (!feed || !history || !final || ended || feed.historyLoading || live) return;
+    if (settled.current >= HISTORY_RETRIES) return;
+    const delay = 300 * 2 ** settled.current;
+    settled.current += 1;
+    const t = setTimeout(() => void feed.loadHistory(), delay);
+    return () => clearTimeout(t);
+  }, [feed, history, final, ended, live, feed?.historyLoading, events.length]);
   // Gaps are only meaningful once nothing more is coming: while streaming they
   // are usually transient (the post-stream backfill fills them).
   const streaming = feed?.stream === "live" || feed?.stream === "connecting" || feed?.stream === "reconnecting";
@@ -91,4 +111,8 @@ export function useRunTrace(
 }
 
 const EMPTY: TraceEvent[] = [];
+/** Events after which a run's trace is complete. */
+const RUN_END = new Set(["run_completed", "run_failed", "run_cancelled", "run_needs_reconciliation"]);
+/** 300 ms doubling: about 9 s in total, well past the default 500 ms flush interval. */
+const HISTORY_RETRIES = 5;
 const NO_STATES: NodeStates = {};
