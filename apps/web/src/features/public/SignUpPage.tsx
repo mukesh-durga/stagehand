@@ -1,10 +1,11 @@
-import { AlertCircle, Loader2, Workflow } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AuthShell } from "@/features/public/AuthShell";
 import { ApiError, authSignup } from "@/lib/api";
 import { setSession } from "@/lib/auth";
 
@@ -38,23 +39,18 @@ export function SignUpPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-6 py-12">
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-b from-primary/10 via-background to-background" />
-      <div aria-hidden className="pointer-events-none absolute -top-40 left-1/2 h-[32rem] w-[32rem] -translate-x-1/2 rounded-full bg-primary/15 blur-3xl" />
-
-      <div className="relative z-10 w-full max-w-sm">
-        <Link to="/" className="mb-6 flex items-center justify-center gap-2">
-          <Workflow className="h-5 w-5 text-primary" />
-          <span className="text-lg font-semibold tracking-tight">Stagehand</span>
-        </Link>
-
-        <div className="rounded-xl border border-border bg-card p-6 shadow-lg">
-          <h1 className="text-center text-xl font-semibold tracking-tight">
-            Create your Stagehand account
-          </h1>
-
+    <AuthShell
+      title="Create your Stagehand account"
+      subtitle="Free, local and open source. No API keys needed."
+      footer={<>
+        Already have an account?{" "}
+            <Link to="/signin" className="font-medium text-accent-foreground hover:underline">
+              Sign in
+            </Link>
+      </>}
+    >
           {error && (
-            <div className="mt-4 flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <div role="alert" className="mt-4 flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
@@ -98,20 +94,10 @@ export function SignUpPage() {
                 autoComplete="new-password"
               />
             </div>
-            <Button type="submit" className="mt-1 h-10" disabled={submitting}>
-              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            <Button type="submit" size="lg" className="mt-1 w-full" loading={submitting}>
               Create Account
             </Button>
           </form>
-
-          <p className="mt-4 text-center text-sm text-muted-foreground">
-            Already have an account?{" "}
-            <Link to="/signin" className="font-medium text-primary hover:underline">
-              Sign in
-            </Link>
-          </p>
-        </div>
-      </div>
-    </div>
+    </AuthShell>
   );
 }
