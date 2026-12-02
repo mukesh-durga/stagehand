@@ -11,7 +11,6 @@ import time
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from app.db.models.routing import ModelRoutingStats
 from app.db.models.workflow import Workflow
 
 from app.config import get_settings
@@ -138,8 +137,9 @@ _PROVIDER_SQL = text(
 )
 
 
-def overview(db: Session, redis_client: redis.Redis, owner_id: Any, hours: int = 24) -> dict[str, Any]:
-    """Operational overview: global queue/workers + the caller's run statistics."""
+def overview(db: Session, redis_client: redis.Redis, owner_id: Any, hours: int = 24,
+             include_global: bool = False) -> dict[str, Any]:
+    """The caller's run statistics, plus global queue/worker data for admins."""
     params = {"owner": owner_id, "hours": hours}
     row = db.execute(_OVERVIEW_SQL, params).mappings().one()
     runs = {k: (round(float(v), 1) if isinstance(v, float) else v) for k, v in row.items()}
@@ -148,21 +148,20 @@ def overview(db: Session, redis_client: redis.Redis, owner_id: Any, hours: int =
         for r in db.execute(_TREND_SQL, params).all()
     ]
     providers, provider_source = _provider_stats(db, owner_id, hours)
+    # Phase 18 moved routing state to the decision log; model_routing_stats is
+    # no longer written, so the overview reads the same aggregates as /routing.
+    from app.services.routing_service import list_stats
+
     routing = [
-        {"route_key": r.route_key, "model": r.model_name, "pulls": r.pulls,
-         "avg_reward": round(r.average_reward, 4), "avg_quality": round(r.average_quality_score, 4)}
-        for r in db.execute(
-            select(ModelRoutingStats)
-            .join(Workflow, Workflow.id == ModelRoutingStats.workflow_id)
-            .where(Workflow.owner_id == owner_id)
-            .order_by(ModelRoutingStats.route_key, ModelRoutingStats.model_name)
-            .limit(100)
-        ).scalars()
+        {"route_key": r.route_key, "model": r.model_name, "policy": r.policy, "pulls": r.pulls,
+         "pending": r.pending, "avg_reward": round(r.average_reward, 4),
+         "avg_quality": round(r.average_quality_score, 4)}
+        for r in list_stats(db, workflow_ids=select(Workflow.id).where(Workflow.owner_id == owner_id))[:100]
     ]
     return {
         "window_hours": hours,
-        "queue": queue_status(db, redis_client),
-        "workers": workers(redis_client),
+        "queue": queue_status(db, redis_client) if include_global else None,
+        "workers": workers(redis_client) if include_global else None,
         "runs": runs,
         "trend": trend,
         "providers": providers,

@@ -20,6 +20,7 @@ from app.api.routes import (
     ws,
 )
 from app.config import get_settings
+from app.core import safe_logging
 from app.core.metrics import MetricsMiddleware, register_state_collector
 from app.core.hardening import (
     BodySizeLimitMiddleware,
@@ -48,12 +49,17 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    safe_logging.install()
 
     app = FastAPI(
         title="Stagehand API",
         version="0.1.0",
         description="Trace-first multi-agent workflow platform — backend API.",
         lifespan=lifespan,
+        # The interactive docs and schema map every endpoint; not served in production.
+        docs_url=None if settings.app_env == "production" else "/docs",
+        redoc_url=None if settings.app_env == "production" else "/redoc",
+        openapi_url=None if settings.app_env == "production" else "/openapi.json",
     )
 
     app.add_middleware(
@@ -61,7 +67,8 @@ def create_app() -> FastAPI:
         allow_origins=settings.cors_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+        # X-CSRF-Token: the cookie-authenticated /auth/refresh and /auth/logout.
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-CSRF-Token"],
         expose_headers=["X-Request-ID", "Retry-After"],
     )
     app.add_middleware(MetricsMiddleware)

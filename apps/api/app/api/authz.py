@@ -17,12 +17,13 @@ from fastapi import Depends, HTTPException, status
 from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_admin
 from app.db.models.run import WorkflowRun
 from app.db.models.user import User
 from app.db.models.workflow import Workflow
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+AdminUser = Annotated[User, Depends(require_admin)]
 
 
 def _not_found(kind: str) -> HTTPException:

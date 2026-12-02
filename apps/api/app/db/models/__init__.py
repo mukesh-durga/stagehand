@@ -7,7 +7,7 @@ from app.db.models.template import Template
 from app.db.models.tool_receipt import ToolReceipt
 from app.db.models.trace import TraceEventPg
 from app.db.models.usage import BillingCustomer, UsageEvent
-from app.db.models.user import User
+from app.db.models.user import AuthSession, RefreshToken, User
 from app.db.models.workflow import Workflow, WorkflowVersion
 
 __all__ = [
@@ -24,4 +24,6 @@ __all__ = [
     "UsageEvent",
     "BillingCustomer",
     "User",
+    "AuthSession",
+    "RefreshToken",
 ]

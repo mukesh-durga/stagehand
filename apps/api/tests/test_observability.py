@@ -23,9 +23,13 @@ def test_metrics_use_route_templates_not_ids(client: TestClient, fake_redis: Fak
     assert "stagehand_api_request_duration_seconds_bucket" in body
 
 
-def test_metrics_access_policy(anon_client: TestClient, monkeypatch) -> None:
+def test_metrics_access_policy(anon_client: TestClient, monkeypatch, db_session) -> None:
     monkeypatch.setattr(ops_routes, "get_settings", lambda: Settings(app_env="production", jwt_secret_key="x" * 40))
-    assert anon_client.get("/metrics").status_code == 404
+    assert anon_client.get("/metrics").status_code == 401  # production, no scrape token: admins only
+    _, user = make_user(db_session, "plain@example.com")
+    _, admin = make_user(db_session, "admin@example.com", role="admin")
+    assert anon_client.get("/metrics", headers={"Authorization": f"Bearer {user}"}).status_code == 401
+    assert anon_client.get("/metrics", headers={"Authorization": f"Bearer {admin}"}).status_code == 200
     monkeypatch.setattr(ops_routes, "get_settings", lambda: Settings(metrics_token="scrape-secret"))
     assert anon_client.get("/metrics").status_code == 401
     ok = anon_client.get("/metrics", headers={"Authorization": "Bearer scrape-secret"})
@@ -39,6 +43,10 @@ def test_overview_is_scoped_to_the_caller(client: TestClient, fake_redis: FakeRe
     mine = client.get("/ops/overview").json()
     assert mine["runs"]["total"] == 3 and mine["runs"]["active"] == 3
     assert {"queue", "workers", "trend", "providers", "routing"} <= set(mine)
+    assert mine["queue"] is None and mine["workers"] is None  # global load: admins only (A-SEC-6)
+    _, admin = make_user(db_session, "admin@example.com", role="admin")
+    as_admin = client.get("/ops/overview", headers={"Authorization": f"Bearer {admin}"}).json()
+    assert as_admin["queue"]["runs"]["queued"] >= 3 and as_admin["runs"]["total"] == 0
     _, token = make_user(db_session, "other@example.com")
     theirs = client.get("/ops/overview", headers={"Authorization": f"Bearer {token}"}).json()
     assert theirs["runs"]["total"] == 0

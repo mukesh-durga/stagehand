@@ -183,3 +183,37 @@ def test_ws_ends_for_finished_run_without_live_events(client: TestClient, db_ses
         assert end["type"] == "end" and end["status"] == "completed"
         with pytest.raises(WebSocketDisconnect):
             ws.receive_json()
+
+
+def test_ws_closes_an_open_stream_when_its_session_is_revoked(client: TestClient, db_session, monkeypatch) -> None:
+    """Phase 20: a stream may outlive its access token but not its session."""
+    import jwt as pyjwt
+
+    from app.api.routes import ws as ws_routes
+    from app.db.models.user import AuthSession
+
+    monkeypatch.setattr(ws_routes, "SESSION_RECHECK_SECONDS", 0.05)
+    run = _make_run(db_session)
+    _use_redis([_event(run.id, "run_started")])  # still running: the stream stays open
+    sid = pyjwt.decode(_bearer(client)[1], options={"verify_signature": False})["sid"]
+    with client.websocket_connect(f"/ws/runs/{run.id}", subprotocols=_bearer(client)) as websocket:
+        assert websocket.receive_json()["type"] == "connected"
+        assert websocket.receive_json()["event_type"] == "run_started"
+        session = db_session.get(AuthSession, uuid.UUID(sid))
+        session.revoked_at = datetime.now(timezone.utc)
+        db_session.flush()
+        end = websocket.receive_json()
+        assert end["type"] == "end" and end["reason"] == "session ended"
+        with pytest.raises(WebSocketDisconnect) as ei:
+            websocket.receive_json()
+        assert ei.value.code == 4401
+
+
+def test_ws_events_carry_only_allowlisted_metadata(client: TestClient, db_session) -> None:
+    run = _make_run(db_session)
+    ev = json.loads(_event(run.id, "run_completed"))
+    ev["metadata_json"] = {"seq": 1, "worker_id": "host:1:abc", "internal_debug": "x"}
+    _use_redis([json.dumps(ev)])
+    with client.websocket_connect(f"/ws/runs/{run.id}", subprotocols=_bearer(client)) as websocket:
+        websocket.receive_json()
+        assert websocket.receive_json()["metadata_json"] == {"seq": 1, "worker_id": "abc"}

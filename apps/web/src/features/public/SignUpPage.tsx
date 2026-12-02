@@ -26,7 +26,7 @@ export function SignUpPage() {
     setSubmitting(true);
     try {
       const res = await authSignup({ name, email, password });
-      setSession(res.access_token, res.user);
+      setSession(res);
       navigate("/dashboard");
     } catch (err) {
       setError(

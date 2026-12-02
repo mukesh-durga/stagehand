@@ -1,3 +1,5 @@
+# Ports are published on 127.0.0.1 only: the data stores have no passwords in
+# development, so they must not be reachable from the LAN (audit A-SEC-10).
 services:
   postgres:
     image: postgres:16-alpine
@@ -8,7 +10,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-stagehand}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-stagehand}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -23,7 +25,7 @@ services:
     container_name: stagehand-redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis-data:/data
     healthcheck:
@@ -42,8 +44,8 @@ services:
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-}
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
     ports:
-      - "${CLICKHOUSE_PORT:-8123}:8123"
-      - "9000:9000"
+      - "127.0.0.1:${CLICKHOUSE_PORT:-8123}:8123"
+      - "127.0.0.1:9000:9000"
     ulimits:
       nofile:
         soft: 262144
@@ -73,7 +75,7 @@ services:
       CLICKHOUSE_HOST: clickhouse
       CLICKHOUSE_PORT: "8123"
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }

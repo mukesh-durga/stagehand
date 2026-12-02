@@ -7,6 +7,7 @@ import redis
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
+from app.core import trace_fields
 from app.api.authz import CurrentUser, require_run, require_workflow
 from app.api.deps import get_trace_store
 from app.core.hardening import eval_rate_limit, run_rate_limit
@@ -205,6 +206,9 @@ def get_run_trace(
         events = trace_service.get_run_trace(db, store, run_id)
     except RunNotFoundError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found")
+    admin = user.role == "admin"
+    events = [e.model_copy(update={"metadata_json": trace_fields.for_viewer(e.metadata_json, admin=admin)})
+              for e in events]
     if len(events) > limit:
         response.headers["X-Trace-Truncated"] = str(len(events))
         return events[:limit]
@@ -218,9 +222,15 @@ def list_node_executions(
     """Durable step checkpoints: status, attempts, worker, fencing token, usage."""
     require_run(db, user, run_id)
     try:
-        return run_service.list_node_executions(db, run_id)
+        nodes = run_service.list_node_executions(db, run_id)
     except RunNotFoundError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found")
+    if user.role != "admin":  # worker ids name hosts and pids: owners get the random suffix
+        for n in nodes:
+            n.worker_id = trace_fields.opaque(n.worker_id)
+            n.attempts = [{**a, "worker_id": trace_fields.opaque(a.get("worker_id"))} if isinstance(a, dict) else a
+                          for a in n.attempts]
+    return nodes
 
 
 @router.post("/runs/{run_id}/cancel", response_model=WorkflowRunResponse)

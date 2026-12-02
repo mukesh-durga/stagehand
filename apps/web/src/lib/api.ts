@@ -1,4 +1,5 @@
 import type {
+  AuthSessionInfo,
   AuthUser,
   BillingStatus,
   CheckoutSession,
@@ -27,10 +28,13 @@ import type {
   WorkflowUpdatePayload,
   WorkflowVersion,
 } from "@/types";
-import { getToken } from "@/lib/auth";
+import { clearSession, ensureAccessToken, getToken, refreshAccessToken } from "@/lib/auth";
+import { API_BASE_URL } from "@/lib/config";
 
-export const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
+export { API_BASE_URL };
+
+/** Endpoints that set or use the HttpOnly refresh cookie (sent with credentials). */
+const COOKIE_PATHS = new Set(["/auth/signup", "/auth/signin", "/auth/refresh", "/auth/logout"]);
 
 /** Error carrying the HTTP status and the backend's `detail` message. */
 export class ApiError extends Error {
@@ -43,8 +47,10 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = getToken();
+async function request<T>(path: string, options: RequestInit = {}, retried = false): Promise<T> {
+  const cookieAuth = COOKIE_PATHS.has(path);
+  // After a reload the access token is gone; restore it from the refresh cookie.
+  const token = cookieAuth ? getToken() : await ensureAccessToken();
   const headers: Record<string, string> = {
     Accept: "application/json",
     "Content-Type": "application/json",
@@ -54,9 +60,19 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
   let res: Response;
   try {
-    res = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
+    res = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers,
+      credentials: cookieAuth ? "include" : "same-origin",
+    });
   } catch {
     throw new ApiError(0, "Cannot reach the backend API.");
+  }
+
+  // Expired access token (or revoked session): refresh once and retry.
+  if (res.status === 401 && !cookieAuth && !retried) {
+    if (await refreshAccessToken()) return request<T>(path, options, true);
+    clearSession();
   }
 
   if (!res.ok) {
@@ -113,6 +129,18 @@ export function authSignin(payload: SigninPayload): Promise<TokenResponse> {
 
 export function authMe(): Promise<AuthUser> {
   return request<AuthUser>("/auth/me");
+}
+
+export function listSessions(): Promise<AuthSessionInfo[]> {
+  return request<AuthSessionInfo[]>("/auth/sessions");
+}
+
+export function revokeSession(sessionId: string): Promise<void> {
+  return request<void>(`/auth/sessions/${sessionId}`, { method: "DELETE" });
+}
+
+export function logoutEverywhere(): Promise<{ revoked_sessions: number }> {
+  return request<{ revoked_sessions: number }>("/auth/logout-all", { method: "POST" });
 }
 
 // --- workflows ---

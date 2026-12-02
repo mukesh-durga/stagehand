@@ -59,3 +59,30 @@ def test_token_counts_are_not_redacted() -> None:
     assert out["consumed_tokens"] == 5 and out["limit_tokens"] == 100 and out["max_tokens"] == 64
     assert out["tokenizer"] == "bpe"
     assert out["access_token"] == out["refresh_token"] == out["api_token"] == out["token"] == MASK
+
+
+def test_passwords_in_urls_are_masked_but_the_url_stays_diagnosable() -> None:
+    from worker.security.redaction import scrub_text
+
+    text, n = scrub_text("connect failed: redis://default:s3cr3tpass@cache:6379/0 (timeout)")
+    assert "s3cr3tpass" not in text and n == 1
+    assert "redis://default:[REDACTED]@cache:6379/0" in text
+    assert scrub_text("see https://example.com/a@b and http://host:8080/x")[1] == 0  # no credentials
+
+
+def test_worker_logs_are_scrubbed(caplog) -> None:
+    import logging
+
+    from worker.security.redaction import install_log_scrubbing
+
+    install_log_scrubbing()
+    install_log_scrubbing()  # idempotent
+    log = logging.getLogger("stagehand.worker.test")
+    with caplog.at_level(logging.INFO):
+        log.info("provider key %s", "sk-proj-abcdefghijklmnopqrstuvwxyz0123")
+        try:
+            raise RuntimeError("postgresql+psycopg2://stagehand:pw-in-url-123@pg/db unreachable")
+        except RuntimeError:
+            log.exception("checkpoint write failed")
+    assert "abcdefghijklmnop" not in caplog.text and "pw-in-url-123" not in caplog.text
+    assert "postgresql+psycopg2://stagehand:[REDACTED]@pg/db" in caplog.text

@@ -47,7 +47,7 @@ Disk free at start: 108 GiB.
 | 17 | Cancellation-aware provider execution | done (API 243, worker 278, web 10) | see git log |
 | 18 | Live adaptive routing & nonstationary learning | done (API 254, worker 306, web 11) | see git log |
 | 19 | Evaluation framework expansion | done (API 257, worker 321, web 11) | see git log |
-| 20 | Auth, sessions, tenant isolation | pending | |
+| 20 | Auth, sessions, tenant isolation | done (API 294, worker 323, web 20; one unreproduced worker failure in 8 runs under host load, name not captured) | see git log |
 | 21 | Durability overhead & DB performance | pending | |
 | 22 | Reliable event delivery & frontend UX | pending | |
 | 23 | Browser E2E tests | pending | |
@@ -140,6 +140,22 @@ Disk free at start: 108 GiB.
   two-sample spread never varied (0/192). API evaluators keyword_coverage,
   tool_sequence, grounding close the A-EV-5 scorer gap.
 
+- E8. Phase 20: access JWT 15 min in memory, bound to an `auth_sessions` row
+  checked per request (revocation immediate; WS re-checks every 30 s).
+  Rotating opaque refresh token (SHA-256 stored), HttpOnly cookie `Path=/auth`.
+  Replay after 10 s grace revokes the session; within grace 409, no tokens.
+  CSRF = HMAC(session id) in `X-CSRF-Token` + Origin check, only on the two
+  cookie endpoints (all others are bearer). Roles user/admin from the DB, set
+  only by `python -m app.cli`; admins are not tenant superusers. Limiter: auth,
+  refresh fail closed (503); others open. Trace metadata allowlist
+  `infra/trace_fields.json` (API copy pinned; worker session fails on
+  unclassified keys); worker ids opaque for owners. Log-record scrubbing in
+  API + worker. Found and fixed: refresh read the clock before taking the lock
+  (flaky 8-way race test exposed it); ops overview read the routing table
+  Phase 18 stopped writing. Local `.env` keeps JWT_EXPIRES_MINUTES=1440 (not
+  changed; reported). Dev DB: removed 3 throwaway `e2e-*@example.com` users
+  (1 from this phase's live check, 2 from earlier manual checks).
+
 ## Phase backlog from the audit
 
 - P15: A-DX-1..8, S-DX-1..3, A-TL-6, A-TR-2/3/5.
@@ -153,17 +169,14 @@ Disk free at start: 108 GiB.
 
 ## Next task
 
-Phase 20 (auth, sessions, tenant isolation). Plan from the code reading:
-- users.role (user/admin); sessions table; short-lived access JWT with `sid`
-  and role, checked against the session row.
-- Opaque refresh tokens stored hashed, rotation with reuse detection that
-  revokes the whole family.
-- HttpOnly + SameSite cookies, plus a double-submit CSRF token for
-  cookie-authenticated unsafe methods. Bearer header still accepted (tests,
-  scripts).
-- WebSocket: current subprotocol bearer, or cookie plus an Origin check.
-- Admin-only /ops/*, /metrics and recovery operations.
-- Endpoint-specific rate-limit failure policy: auth and sensitive mutations
-  fail closed when Redis is down (app/core/hardening.py currently fails open).
-- Redaction allowlist; tests; frontend cookie and refresh flow.
-- Audit items A-SEC-3, -4, -6, -9, -10.
+Phase 21 (durability overhead and DB performance). Spec: profile before
+changing; measure DB transactions per run, queries per node, checkpoint write
+latency, lease renewal overhead, Redis op counts, serialization, trace
+persistence, pool utilization, worker and lock contention, CPU and memory.
+Candidate safe optimizations: fewer redundant reads and checkpoint writes,
+transaction boundaries, batched non-critical writes, indexes, connection reuse,
+serialization, lease interval, async trace processing. Never weaken
+guarantees or delay essential durable writes. Measure each optimization
+before and after. Investigate the Postgres trace-fallback overhead (bounded
+buffers, consistent). Prior numbers: 9.5–14% durable throughput penalty
+(docs/performance.md). If the overhead is unavoidable, explain why.

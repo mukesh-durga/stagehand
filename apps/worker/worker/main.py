@@ -4,9 +4,11 @@ import logging
 
 from worker.consumer import Worker
 from worker.metrics import start_metrics_server
+from worker.security.redaction import install_log_scrubbing
 
 
 def main() -> None:
+    install_log_scrubbing()
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s [%(name)s] %(message)s",

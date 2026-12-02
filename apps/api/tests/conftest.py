@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
 from app.core.security import create_access_token, hash_password  # noqa: E402
-from app.db.models.user import User  # noqa: E402
+from app.db.models.user import AuthSession, User  # noqa: E402
 from app.db.postgres import engine, get_db
 from app.db.redis import get_redis  # noqa: E402
 from app.main import app  # noqa: E402
@@ -48,11 +48,18 @@ def _password_hash() -> str:
     return hash_password("password-123")  # bcrypt is slow: hash once per session
 
 
-def make_user(db: Session, email: str = "owner@example.com") -> tuple[User, str]:
-    user = User(name=email.split("@")[0], email=email, password_hash=_password_hash())
+def make_user(db: Session, email: str = "owner@example.com", role: str = "user") -> tuple[User, str]:
+    """A user with an active session and an access token bound to it."""
+    from datetime import datetime, timedelta, timezone
+
+    user = User(name=email.split("@")[0], email=email, password_hash=_password_hash(), role=role)
     db.add(user)
     db.flush()
-    return user, create_access_token(subject=str(user.id), email=user.email)
+    session = AuthSession(user_id=user.id, expires_at=datetime.now(timezone.utc) + timedelta(days=1))
+    db.add(session)
+    db.flush()
+    return user, create_access_token(subject=str(user.id), email=user.email,
+                                     session_id=str(session.id), role=role)
 
 
 @pytest.fixture

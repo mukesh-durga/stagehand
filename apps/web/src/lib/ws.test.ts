@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import * as auth from "./auth";
 import { connectRunTrace } from "./ws";
+
+vi.mock("./auth", () => ({
+  getToken: vi.fn(() => "tok-1"),
+  hasSession: vi.fn(() => true),
+  refreshAccessToken: vi.fn(async () => null), // default: the session cannot be refreshed
+}));
 
 /** Minimal WebSocket double driven by the test. */
 class FakeSocket {
@@ -72,6 +79,36 @@ describe("connectRunTrace", () => {
     vi.advanceTimersByTime(10_000);
     expect(FakeSocket.instances).toHaveLength(3);
     a.close();
+  });
+
+  it("sends the in-memory token as a subprotocol, never in the URL", () => {
+    connectRunTrace("r", { onEvent: () => {} });
+    expect(FakeSocket.instances[0].protocols).toEqual(["bearer", "tok-1"]);
+    expect(FakeSocket.instances[0].url).not.toContain("tok-1");
+  });
+
+  it("refreshes once after an auth rejection and resumes from the received offset", async () => {
+    vi.mocked(auth.refreshAccessToken).mockResolvedValueOnce("tok-2");
+    let closed = 0;
+    connectRunTrace("r", { onEvent: () => {}, onClose: () => (closed += 1) });
+    FakeSocket.instances[0].emit(ev("run_started"));
+    FakeSocket.instances[0].drop(4401); // access token expired
+    await vi.waitFor(() => expect(FakeSocket.instances).toHaveLength(2));
+    expect(FakeSocket.instances[1].protocols).toEqual(["bearer", "tok-2"]);
+    expect(FakeSocket.instances[1].url).toContain("?after=1");
+    FakeSocket.instances[1].drop(4401); // still rejected (session ended): stop
+    await vi.waitFor(() => expect(closed).toBe(1));
+    vi.advanceTimersByTime(10_000);
+    expect(FakeSocket.instances).toHaveLength(2);
+  });
+
+  it("restores the token after a reload before connecting", async () => {
+    vi.mocked(auth.getToken).mockReturnValueOnce(null);
+    vi.mocked(auth.refreshAccessToken).mockResolvedValueOnce("tok-3");
+    connectRunTrace("r", { onEvent: () => {} });
+    expect(FakeSocket.instances).toHaveLength(0);
+    await vi.waitFor(() => expect(FakeSocket.instances).toHaveLength(1));
+    expect(FakeSocket.instances[0].protocols).toEqual(["bearer", "tok-3"]);
   });
 
   it("gives up after bounded exponential backoff", () => {

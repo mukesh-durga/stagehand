@@ -67,7 +67,7 @@ export function OpsPage() {
   }
 
   const { queue, runs, workers, trend, providers, routing } = data;
-  const sat = queue.capacity.saturation ?? 0;
+  const sat = queue?.capacity.saturation ?? 0;
   const maxTrend = Math.max(1, ...trend.map((t) => t.completed + t.not_completed));
 
   return (
@@ -83,6 +83,14 @@ export function OpsPage() {
       </div>
       {error && <div className="text-xs text-destructive">{error}</div>}
 
+      {!queue || !workers ? (
+        <Card>
+          <CardContent className="py-4 text-sm text-muted-foreground">
+            Platform-wide queue and worker health are visible to administrators only. The
+            figures below cover your own runs.
+          </CardContent>
+        </Card>
+      ) : (
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
@@ -149,6 +157,7 @@ export function OpsPage() {
           </CardContent>
         </Card>
       </div>
+      )}
 
       <Card>
         <CardHeader>

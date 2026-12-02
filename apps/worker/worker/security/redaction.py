@@ -33,13 +33,48 @@ _PATTERNS = [
 ]
 
 
+# Passwords inside URLs (connection strings in exception messages): the rest of
+# the URL is kept so the error stays diagnosable.
+_URL_PASSWORD = re.compile(r"(\b[a-z][a-z0-9+.\-]*://[^\s:/@]+:)[^\s@/]+@", re.I)
+
+
 def scrub_text(text: str) -> tuple[str, int]:
     """Mask secret-shaped substrings. Returns (text, number of masks)."""
     count = 0
     for pattern in _PATTERNS:
         text, n = pattern.subn(MASK, text)
         count += n
-    return text, count
+    text, n = _URL_PASSWORD.subn(rf"\1{MASK}@", text)
+    return text, count + n
+
+
+def install_log_scrubbing() -> None:
+    """Scrub every log record's message, string arguments and traceback
+    (the API has the same factory in app/core/safe_logging.py)."""
+    import logging
+
+    previous = logging.getLogRecordFactory()
+    if getattr(previous, "_stagehand_scrubbing", False):
+        return
+    formatter = logging.Formatter()
+
+    def factory(*args: Any, **kwargs: Any) -> logging.LogRecord:
+        record = previous(*args, **kwargs)
+        try:
+            if isinstance(record.msg, str):
+                record.msg = scrub_text(record.msg)[0]
+            if isinstance(record.args, tuple):
+                record.args = tuple(scrub_text(a)[0] if isinstance(a, str) else
+                                    scrub_text(str(a))[0] if isinstance(a, BaseException) else a
+                                    for a in record.args)
+            if record.exc_info and record.exc_info[0] is not None:
+                record.exc_text = scrub_text(formatter.formatException(record.exc_info))[0]
+        except Exception:  # noqa: BLE001 - logging must never raise
+            pass
+        return record
+
+    factory._stagehand_scrubbing = True  # type: ignore[attr-defined]
+    logging.setLogRecordFactory(factory)
 
 
 def redact(value: Any, _depth: int = 0) -> Any:

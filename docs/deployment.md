@@ -294,16 +294,31 @@ STRONG_MODEL_NAME=mock-strong
 DEFAULT_EVAL_MODEL_NAME=mock-cheap
 JWT_SECRET_KEY=<strong-random-secret>   # required in production (e.g. openssl rand -hex 32)
 JWT_ALGORITHM=HS256
-JWT_EXPIRES_MINUTES=1440
+JWT_EXPIRES_MINUTES=15
+SESSION_DAYS=14
+# Vercel (web) and Render (API) are different sites: the refresh cookie must be
+# SameSite=None; Secure. CSRF is then enforced by the X-CSRF-Token + Origin checks.
+COOKIE_SAMESITE=none
+COOKIE_SECURE=true
+TRUST_PROXY_HEADERS=true
+TRUSTED_PROXY_HOPS=1          # the number of proxies in front of the API
 DATABASE_URL=<Neon URL>
 REDIS_URL=<Upstash URL>
 FRONTEND_URL=<Vercel URL>
 BACKEND_CORS_ORIGINS=<Vercel URL>
 ```
 
-> **Auth note:** signup/signin now create real users in Postgres (bcrypt-hashed
-> passwords, JWT access tokens). The `users` table is created by the `0010_users`
-> migration, which runs automatically via `alembic upgrade head` in `start.sh`.
+> **Auth note:** sign-up and sign-in create real users in Postgres (bcrypt).
+> Access tokens are short-lived and bound to a server-side session; the refresh
+> token is an HttpOnly cookie (docs/security.md). Migrations run automatically
+> through `alembic upgrade head` in `start.sh`. To grant the platform admin role
+> (queue/worker health, metrics), run on the API host:
+> `python -m app.cli set-role <email> admin`.
+>
+> Some browsers block third-party cookies even with `SameSite=None`. If the web
+> app and API cannot share a site (a custom domain such as `app.example.com` +
+> `api.example.com`), sessions will not survive a reload in those browsers;
+> users sign in again.
 
 Setting `DEPLOYMENT_MODE=hosted_demo` alone applies the `CLICKHOUSE_ENABLED`/
 `WORKER_ENABLED`/`HOSTED_DEMO_EXECUTION`/`TRACE_STORAGE` defaults above — they are

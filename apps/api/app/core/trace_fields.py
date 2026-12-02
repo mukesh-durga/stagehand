@@ -1,0 +1,90 @@
+"""Which trace metadata a tenant may see (Phase 20).
+
+Traces are built by the worker for debugging and include infrastructure
+details. Owners get an allowlist:
+- OWNER_VISIBLE keys are served as-is;
+- OPAQUE_ID keys (worker ids are ``host:pid:random``) are reduced to their
+  random suffix;
+- anything else, including keys added later and not yet classified, is
+  dropped.
+Admins see everything. This copy is pinned to ``infra/trace_fields.json``
+(tests/test_auth_sessions.py), and the worker test session fails on any
+emitted key that file does not classify.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+OWNER_VISIBLE: frozenset[str] = frozenset({
+    "agent_call",
+    "arms",
+    "attempt",
+    "available",
+    "budget",
+    "call_index",
+    "call_indices",
+    "candidate_models",
+    "checkpoint_attempts",
+    "completed_checkpoints",
+    "cost_source",
+    "decision",
+    "default_used",
+    "evaluations",
+    "exploration_weight",
+    "fallback",
+    "fallback_model",
+    "fencing_token",
+    "forced",
+    "idempotency",
+    "input_changed",
+    "input_summary",
+    "iteration",
+    "kind",
+    "limit",
+    "max_retries",
+    "mode",
+    "model_policy",
+    "next_delay_ms",
+    "node_type",
+    "output_summary",
+    "output_type",
+    "pending",
+    "policy",
+    "policy_params",
+    "prompt_summary",
+    "reason",
+    "receipt_id",
+    "receipt_reused",
+    "requested",
+    "reserved_cost_usd",
+    "reserved_tokens",
+    "result_summary",
+    "route_key",
+    "selected",
+    "selected_model",
+    "seq",
+    "side_effect",
+    "suppressed",
+    "termination_reason",
+    "tool_calls",
+    "tool_requests",
+    "tools",
+    "tools_offered",
+    "ucb_scores",
+    "usage_source",
+})
+OPAQUE_ID: frozenset[str] = frozenset({"completed_by", "worker_id"})
+
+
+def opaque(value: Any) -> Any:
+    return value.split(":")[-1] if isinstance(value, str) else value
+
+
+def for_viewer(metadata: dict[str, Any] | None, *, admin: bool) -> dict[str, Any]:
+    meta = dict(metadata or {})
+    if admin:
+        return meta
+    out = {k: v for k, v in meta.items() if k in OWNER_VISIBLE}
+    out.update({k: opaque(meta[k]) for k in OPAQUE_ID if k in meta})
+    return out

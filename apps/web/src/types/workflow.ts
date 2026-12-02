@@ -487,13 +487,13 @@ export interface OpsOverview {
       consumers?: number;
       dead_letter_length?: number;
     } | null;
-  };
+  } | null; // platform-wide: admins only (null for other users)
   workers: {
     worker_id: string;
     seconds_since_seen: number;
     max_runs: number;
     stats?: Record<string, number>;
-  }[];
+  }[] | null; // admins only
   runs: {
     total: number;
     completed: number;
@@ -511,5 +511,13 @@ export interface OpsOverview {
   trend: { hour: string; completed: number; not_completed: number }[];
   providers: { model: string; calls: number; avg_ms: number; p95_ms: number; tokens: number }[];
   provider_source: string;
-  routing: { route_key: string; model: string; pulls: number; avg_reward: number; avg_quality: number }[];
+  routing: {
+    route_key: string;
+    model: string;
+    policy?: string;
+    pulls: number;
+    pending?: number;
+    avg_reward: number;
+    avg_quality: number;
+  }[];
 }

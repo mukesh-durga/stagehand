@@ -17,13 +17,27 @@ export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  role?: "user" | "admin";
   created_at: string;
 }
 
+/** The refresh token is never in the body: it is an HttpOnly cookie. */
 export interface TokenResponse {
   access_token: string;
   token_type: string;
+  expires_in: number;
+  csrf_token: string;
   user: AuthUser;
+}
+
+export interface AuthSessionInfo {
+  id: string;
+  created_at: string;
+  last_used_at: string;
+  expires_at: string;
+  user_agent: string | null;
+  ip: string | null;
+  current: boolean;
 }
 
 export interface SignupPayload {

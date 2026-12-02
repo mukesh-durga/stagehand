@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -216,19 +217,37 @@ def test_auth_endpoints_are_rate_limited(anon_client: TestClient, monkeypatch) -
         app.dependency_overrides.pop(get_redis, None)
 
 
-def test_rate_limiter_fails_open_without_redis(anon_client: TestClient, monkeypatch) -> None:
+def test_rate_limiter_failure_policy_is_per_scope(client: TestClient, fake_redis: FakeRedis, monkeypatch) -> None:
+    """Limiter backend down (the fake has no INCR): auth scopes fail CLOSED (503,
+    so an outage is not an unlimited password-guessing window); run creation
+    fails OPEN (served; Postgres admission control still bounds it)."""
     monkeypatch.setattr(hardening, "get_settings", lambda: Settings(rate_limit_enabled=True))
-    app.dependency_overrides[get_redis] = lambda: FakeRedis()  # no INCR -> error
-    try:
-        resp = anon_client.post("/auth/signin", json={"email": "a@b.co", "password": "x"})
-        assert resp.status_code == 401  # request served, not blocked
-    finally:
-        app.dependency_overrides.pop(get_redis, None)
+    resp = client.post("/auth/signin", json={"email": "a@b.co", "password": "x"})
+    assert resp.status_code == 503 and resp.json()["detail"]["error"] == "rate_limiter_unavailable"
+    assert resp.headers["retry-after"] == "5"
+    assert client.post("/auth/refresh").status_code == 503
+    wf = _create_workflow(client)
+    run = client.post(f"/workflows/{wf['id']}/run", json={"input": {}})
+    assert run.status_code in (200, 201, 202), run.text  # served, not blocked
+    assert fake_redis.jobs()  # and actually enqueued
 
 
 def test_oversized_body_is_rejected(client: TestClient) -> None:
     big = {"name": "x", "graph": {"nodes": [], "edges": []}, "description": "a" * 1_100_000}
     assert client.post("/workflows", json=big).status_code == 413
+
+
+def test_oversized_chunked_body_is_413_not_400(anon_client: TestClient) -> None:
+    """Audit A-SEC-4: no Content-Length, so the limit trips mid-read."""
+    def chunks():
+        for _ in range(30):
+            yield b"x" * 50_000
+
+    resp = anon_client.post("/auth/signin", content=chunks(), headers={"content-type": "application/json"})
+    assert resp.status_code == 413 and "exceeds" in resp.json()["detail"]
+    small = anon_client.post("/auth/signin", content=iter([b'{"email": "a@b.co", ', b'"password": "x"}']),
+                             headers={"content-type": "application/json"})
+    assert small.status_code == 401  # a small chunked body is still served normally
 
 
 def test_oversized_graph_and_input_are_rejected(client: TestClient, fake_redis: FakeRedis) -> None:
@@ -339,3 +358,106 @@ def test_public_health_checks_do_not_leak_driver_errors(anon_client: TestClient,
     body = anon_client.get("/health/redis").json()
     assert body == {"status": "error", "redis": "unavailable"}
     assert "secret-host" not in str(body)
+
+
+# --- Phase 20: safe logging -----------------------------------------------------------------
+
+
+def test_logs_never_carry_secret_shaped_text(caplog) -> None:
+    import logging
+
+    from app.core import safe_logging
+
+    safe_logging.install()
+    log = logging.getLogger("stagehand.test")
+    jwt_like = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.c2lnbmF0dXJlLXZhbHVl"
+    with caplog.at_level(logging.INFO):
+        log.info("calling provider with key %s", "sk-ant-abcdefghijklmnopqrstuvwxyz0123")
+        log.warning("auth header was Bearer %s", jwt_like)
+        log.info("cookie: stagehand_refresh=Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MDEyMzQ1Njc4OTA; Path=/auth")
+        try:
+            raise ConnectionError("could not connect to postgresql://stagehand:hunter2secret@db:5432/app")
+        except ConnectionError:
+            log.exception("db down")
+    text = caplog.text
+    for secret in ("sk-ant-abcdefghij", jwt_like, "Zm9vYmFyYmF6", "hunter2secret"):
+        assert secret not in text
+    assert "postgresql://stagehand:[REDACTED]@db:5432/app" in text  # still diagnosable
+    assert "calling provider with key [REDACTED]" in text
+
+
+def test_access_log_argument_tuples_survive_scrubbing() -> None:
+    """uvicorn's access formatter unpacks record.args; they must stay a tuple."""
+    import logging
+
+    from app.core import safe_logging
+
+    safe_logging.install()
+    record = logging.getLogRecordFactory()("uvicorn.access", logging.INFO, __file__, 1,
+                                           '%s - "%s %s HTTP/%s" %d',
+                                           ("127.0.0.1:5000", "GET", "/health", "1.1", 200), None)
+    assert record.args == ("127.0.0.1:5000", "GET", "/health", "1.1", 200)
+    assert record.getMessage() == '127.0.0.1:5000 - "GET /health HTTP/1.1" 200'
+
+
+# --- Phase 20: authorization inventory of every route ------------------------------------
+
+_PUBLIC = {
+    ("GET", "/health"), ("GET", "/health/db"), ("GET", "/health/redis"), ("GET", "/health/clickhouse"),
+    ("POST", "/auth/signup"), ("POST", "/auth/signin"),
+    ("POST", "/auth/refresh"), ("POST", "/auth/logout"),  # cookie + CSRF token, checked in the handler
+    ("GET", "/metrics"),  # scrape token or admin, checked in the handler
+    ("GET", "/openapi.json"), ("GET", "/docs"), ("GET", "/docs/oauth2-redirect"), ("GET", "/redoc"),
+}
+_ADMIN = {("GET", "/ops/queue"), ("GET", "/ops/workers")}
+
+
+def _route_inventory() -> list[tuple[str, str, str]]:
+    def leaves(routes):
+        for r in routes:
+            if type(r).__name__ == "_IncludedRouter":
+                yield from r.effective_candidates()
+            else:
+                yield r
+
+    out = []
+    for r in leaves(app.routes):
+        methods = getattr(r, "methods", None)
+        if not methods:
+            continue  # the WebSocket route: authenticated in its handler (tests/test_ws.py)
+        deps: set[str] = set()
+
+        def walk(d) -> None:
+            for x in d.dependencies:
+                deps.add(getattr(x.call, "__name__", ""))
+                walk(x)
+
+        if getattr(r, "dependant", None) is not None:
+            walk(r.dependant)
+        kind = "admin" if "require_admin" in deps else "user" if "get_current_user" in deps else "public"
+        for m in methods - {"HEAD"}:
+            out.append((m, r.path, kind))
+    return out
+
+
+def test_every_route_is_authenticated_unless_explicitly_public() -> None:
+    inventory = _route_inventory()
+    assert len(inventory) > 40  # the enumeration really sees the routers
+    unexpected_public = {(m, p) for m, p, k in inventory if k == "public"} - _PUBLIC
+    assert not unexpected_public, f"routes without authentication: {unexpected_public}"
+    assert {(m, p) for m, p, k in inventory if k == "admin"} == _ADMIN
+
+
+def test_anonymous_requests_to_every_protected_route_get_401(anon_client: TestClient) -> None:
+    for method, path, kind in _route_inventory():
+        if kind == "public":
+            continue
+        concrete = re.sub(r"\{[^}]+\}", str(uuid.uuid4()), path)
+        resp = anon_client.request(method, concrete, json={})
+        assert resp.status_code == 401, (method, path, resp.status_code)
+
+
+def test_ordinary_users_get_403_from_every_admin_route(client: TestClient, fake_redis) -> None:
+    for method, path, kind in _route_inventory():
+        if kind == "admin":
+            assert client.request(method, path).status_code == 403, path

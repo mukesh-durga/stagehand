@@ -5,7 +5,9 @@ transaction that is rolled back at teardown, so the shared database stays clean.
 Requires PostgreSQL to be running with the API migrations applied.
 """
 
+import json
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -132,3 +134,39 @@ def make_run(db_session: Session):
 
 # Durable-execution integration fixtures (real Redis + committed rows).
 from .durable_support import calls, created, r, settings, stream  # noqa: E402,F401
+
+
+# --- trace metadata classification (Phase 20) -------------------------------------------
+# Every metadata key the engine emits during the test session must be classified
+# in infra/trace_fields.json; the API serves tenants only the allowlisted keys,
+# so an unclassified key would silently disappear from (or leak into) the UI.
+
+_TRACE_FIELDS = Path(__file__).resolve().parents[3] / "infra" / "trace_fields.json"
+_EMITTED_KEYS: dict[str, set[str]] = {}
+
+
+def pytest_sessionstart(session: pytest.Session) -> None:
+    from worker.engine import trace_emitter
+
+    original = trace_emitter.TraceEmitter._emit_locked
+
+    def recording(self, event_type, status, **kw):  # type: ignore[no-untyped-def]
+        event = original(self, event_type, status, **kw)
+        for key in event.metadata_json or {}:
+            _EMITTED_KEYS.setdefault(key, set()).add(event_type)
+        return event
+
+    trace_emitter.TraceEmitter._emit_locked = recording  # type: ignore[method-assign]
+
+
+def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
+    if not _EMITTED_KEYS:
+        return
+    spec = json.loads(_TRACE_FIELDS.read_text())
+    known = set(spec["owner_visible"]) | set(spec["opaque_id"]) | set(spec["internal"])
+    unknown = {k: sorted(v) for k, v in _EMITTED_KEYS.items() if k not in known}
+    if unknown:
+        session.config.get_terminal_writer().line(
+            f"\nUnclassified trace metadata keys (add them to infra/trace_fields.json "
+            f"and apps/api/app/core/trace_fields.py): {unknown}", red=True)
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED

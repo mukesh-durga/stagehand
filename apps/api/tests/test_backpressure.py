@@ -10,7 +10,7 @@ from app.config import Settings
 from app.db.models.run import WorkflowRun
 from app.services import run_service
 
-from .conftest import FakeRedis
+from .conftest import FakeRedis, make_user
 from .test_runs import _create_workflow
 
 
@@ -138,13 +138,16 @@ def test_admission_is_atomic_under_concurrency(monkeypatch) -> None:
             db.commit()
 
 
-def test_ops_queue_reports_saturation(client: TestClient, fake_redis: FakeRedis, small_capacity, monkeypatch) -> None:
+def test_ops_queue_reports_saturation(client: TestClient, fake_redis: FakeRedis, small_capacity, monkeypatch,
+                                     db_session: Session) -> None:
     from app.services import ops_service
 
     monkeypatch.setattr(ops_service, "get_settings", lambda: Settings(max_inflight_runs=2))
     wf = _create_workflow(client)
     client.post(f"/workflows/{wf['id']}/run", json={"input": {}})
-    body = client.get("/ops/queue").json()
+    assert client.get("/ops/queue").status_code == 403  # global data: admins only (A-SEC-6)
+    _, admin = make_user(db_session, "ops-admin@example.com", role="admin")
+    body = client.get("/ops/queue", headers={"Authorization": f"Bearer {admin}"}).json()
     assert body["runs"]["queued"] >= 1
     assert body["capacity"]["max_inflight_runs"] == 2
     assert body["capacity"]["saturation"] >= 0.5

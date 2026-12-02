@@ -180,7 +180,19 @@ python3.12 -m venv .venv          # use a 3.11+ interpreter
 
 # Run tests
 .venv/bin/pytest -v
+
+# Operator commands (roles are not changeable over HTTP)
+.venv/bin/python -m app.cli set-role you@example.com admin
+.venv/bin/python -m app.cli revoke-sessions you@example.com
 ```
+
+Authentication (details in [docs/security.md](docs/security.md)):
+- Sign-in returns a 15-minute access token, which the web app keeps in memory.
+- The refresh token is an HttpOnly cookie; it rotates on use and is revoked
+  if replayed.
+- Every request checks the session, so sign-out takes effect immediately.
+- Queue and worker health and `/metrics` (in production) require the `admin`
+  role.
 
 Endpoints:
 
@@ -190,6 +202,10 @@ Endpoints:
 | GET | `/health/db` | Readiness — checks PostgreSQL connectivity |
 | GET | `/health/redis` | Readiness — checks Redis connectivity |
 | GET | `/health/clickhouse` | Readiness — checks ClickHouse connectivity |
+| POST | `/auth/signup`, `/auth/signin` | Create a session: access token in the body, refresh cookie set |
+| POST | `/auth/refresh` | Rotate the refresh cookie (needs `X-CSRF-Token`) → new access token |
+| POST | `/auth/logout`, `/auth/logout-all` | Revoke this session / all of the caller's sessions |
+| GET / DELETE | `/auth/sessions`, `/auth/sessions/{id}` | List / revoke the caller's sessions |
 | POST | `/workflows` | Create workflow + version 1 |
 | GET | `/workflows` | List workflows (with current version) |
 | GET | `/workflows/{id}` | Get workflow with current graph |

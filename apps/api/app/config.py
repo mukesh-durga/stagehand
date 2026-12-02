@@ -181,7 +181,22 @@ class Settings(BaseSettings):
     # default is filled so local runs and tests work without extra setup.
     jwt_secret_key: str = ""
     jwt_algorithm: str = "HS256"
-    jwt_expires_minutes: int = 1440
+    # Access tokens are short-lived and bound to a server-side session (Phase 20).
+    jwt_expires_minutes: int = 15
+    # A session (sign-in) lasts this long unless revoked; refresh tokens rotate within it.
+    session_days: int = 14
+    # A rotated refresh token presented again within this window is treated as a
+    # concurrent refresh (409, no tokens); later, as theft (the session is revoked).
+    refresh_reuse_grace_seconds: int = 10
+    # Refresh cookie. SameSite=lax works when web and API are same-site (localhost,
+    # or app.example.com + api.example.com). Different sites need "none" + Secure.
+    cookie_samesite: str = "lax"
+    cookie_secure: bool | None = None  # default: True in production
+    # When TRUST_PROXY_HEADERS=true: how many proxies append to X-Forwarded-For.
+    # The client IP is the entry that many places from the right (A-SEC-3).
+    trusted_proxy_hops: int = 1
+    # Rate-limit scopes that refuse requests (503) when Redis is unavailable.
+    rate_limit_fail_closed_scopes: str = "auth,refresh"
 
     _DEV_JWT_SECRET = "dev-insecure-jwt-secret-change-me"
 
@@ -211,7 +226,15 @@ class Settings(BaseSettings):
             len(self.jwt_secret_key) < 32 or self.jwt_secret_key == self._DEV_JWT_SECRET
         ):
             raise ValueError("JWT_SECRET_KEY must be a random value of at least 32 characters")
+        if self.cookie_samesite not in ("lax", "strict", "none"):
+            raise ValueError("COOKIE_SAMESITE must be lax, strict or none")
+        if self.cookie_samesite == "none" and self.cookie_secure is False:
+            raise ValueError("COOKIE_SAMESITE=none requires secure cookies")
         return self
+
+    @property
+    def secure_cookies(self) -> bool:
+        return self.cookie_secure if self.cookie_secure is not None else self.app_env == "production"
 
     @property
     def use_postgres_traces(self) -> bool:

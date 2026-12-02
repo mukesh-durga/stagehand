@@ -3,9 +3,15 @@
 Rate limiting is a Redis fixed-window counter per (scope, identity, minute).
 Identity is the authenticated user id when available, else the client IP
 (``X-Forwarded-For`` is honored only when TRUST_PROXY_HEADERS=true, since it is
-client-controlled otherwise). If Redis is unavailable the limiter fails OPEN
-(availability over strictness) and logs a warning; this trade-off is documented
-in docs/security.md.
+client-controlled otherwise).
+
+When Redis is unavailable the policy depends on the scope
+(RATE_LIMIT_FAIL_CLOSED_SCOPES, default ``auth``):
+- auth scopes (sign-in, sign-up, refresh) fail CLOSED with 503, so an outage
+  cannot become an unlimited password-guessing window;
+- the others fail OPEN and log a warning. Run admission has its own Postgres
+  back-pressure, and evals are bounded per run.
+See docs/security.md.
 """
 
 from __future__ import annotations
@@ -33,10 +39,18 @@ def _now() -> float:
 
 
 def client_ip(request: Request) -> str:
-    if get_settings().trust_proxy_headers:
-        fwd = request.headers.get("x-forwarded-for")
-        if fwd:
-            return fwd.split(",")[0].strip()
+    """The client address.
+
+    Behind TRUSTED_PROXY_HOPS proxies that each append to X-Forwarded-For, the
+    client is the entry that many places from the RIGHT. Entries further left
+    were supplied by the client and are spoofable (audit A-SEC-3: the left-most
+    entry used to be trusted)."""
+    settings = get_settings()
+    if settings.trust_proxy_headers:
+        fwd = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+        hops = max(1, settings.trusted_proxy_hops)
+        if len(fwd) >= hops:
+            return fwd[-hops]
     return request.client.host if request.client else "unknown"
 
 
@@ -48,7 +62,7 @@ def _identity(scope: str, request: Request) -> str:
     attempts. Now: auth endpoints always count per client IP; other endpoints
     count per *verified* token subject, falling back to the IP.
     """
-    if scope != "auth":
+    if scope not in ("auth", "refresh"):
         auth = request.headers.get("authorization", "")
         if auth.lower().startswith("bearer "):
             try:
@@ -78,8 +92,17 @@ def rate_limit(scope: str, per_minute: Callable[[], int]) -> Callable[..., None]
             count = redis_client.incr(key)
             if count == 1:
                 redis_client.expire(key, 120)
-        except Exception:  # noqa: BLE001 - fail open, see module docstring
-            logger.warning("rate limiter unavailable; allowing request", exc_info=True)
+        except Exception:  # noqa: BLE001 - policy per scope, see module docstring
+            closed = {s.strip() for s in settings.rate_limit_fail_closed_scopes.split(",") if s.strip()}
+            if scope in closed:
+                logger.error("rate limiter unavailable; refusing %s request", scope)
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail={"error": "rate_limiter_unavailable", "scope": scope,
+                            "message": "Temporarily unavailable; retry shortly."},
+                    headers={"Retry-After": "5"},
+                )
+            logger.warning("rate limiter unavailable; allowing %s request", scope, exc_info=True)
             return
         if count > limit:
             retry_after = 60 - int(now) % 60
@@ -99,6 +122,8 @@ def rate_limit(scope: str, per_minute: Callable[[], int]) -> Callable[..., None]
 
 
 auth_rate_limit = rate_limit("auth", lambda: get_settings().auth_rate_limit_per_minute)
+# Refresh is per IP like auth; several tabs refresh every ~15 min, so the limit is looser.
+refresh_rate_limit = rate_limit("refresh", lambda: get_settings().auth_rate_limit_per_minute * 3)
 run_rate_limit = rate_limit("runs", lambda: get_settings().run_rate_limit_per_minute)
 eval_rate_limit = rate_limit("evals", lambda: get_settings().eval_rate_limit_per_minute)
 
@@ -120,20 +145,39 @@ class BodySizeLimitMiddleware:
             await _too_large(send, self.max_bytes)
             return
         seen = 0
+        exceeded = False
+        responded = False
 
         async def limited_receive() -> Message:
-            nonlocal seen
+            nonlocal seen, exceeded
             message = await receive()
             if message["type"] == "http.request":
                 seen += len(message.get("body", b""))
                 if seen > self.max_bytes:
+                    exceeded = True
                     raise _BodyTooLarge()
             return message
 
+        async def guarded_send(message: Message) -> None:
+            # A chunked body crosses the limit while the framework is reading it;
+            # FastAPI turns the read error into its own 400 "error parsing the
+            # body". Replace whatever the app answers with the 413 (A-SEC-4).
+            nonlocal responded
+            if exceeded:
+                if message["type"] == "http.response.start" and not responded:
+                    responded = True
+                    await _too_large(send, self.max_bytes)
+                return
+            if message["type"] == "http.response.start":
+                responded = True
+            await send(message)
+
         try:
-            await self.app(scope, limited_receive, send)
+            await self.app(scope, limited_receive, guarded_send)
         except _BodyTooLarge:
-            await _too_large(send, self.max_bytes)
+            if not responded:
+                responded = True
+                await _too_large(send, self.max_bytes)
 
 
 class _BodyTooLarge(Exception):

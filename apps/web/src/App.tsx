@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 
 import { AppShell } from "@/components/layout/AppShell";
@@ -15,14 +16,37 @@ import { RunDiffPage } from "@/features/runs/RunDiffPage";
 import { RunsListPage } from "@/features/runs/RunsListPage";
 import { SettingsPage } from "@/features/settings/SettingsPage";
 import { WorkflowsPage } from "@/features/workflows/WorkflowsPage";
-import { isAuthenticated } from "@/lib/auth";
+import { SIGNED_OUT_EVENT, getToken, hasSession, refreshAccessToken } from "@/lib/auth";
 
 /**
- * Route guard: app routes require a stored access token. Unauthenticated
- * visitors are sent to /signin.
+ * Route guard. The access token lives in memory, so after a reload it is
+ * restored from the refresh cookie before the app renders. Visitors without a
+ * session, or whose session ends (expired, revoked, signed out elsewhere), go
+ * to /signin.
  */
 function RequireAuth() {
-  return isAuthenticated() ? <Outlet /> : <Navigate to="/signin" replace />;
+  const [state, setState] = useState<"checking" | "ok" | "out">(() =>
+    getToken() ? "ok" : hasSession() ? "checking" : "out",
+  );
+  useEffect(() => {
+    if (state !== "checking") return;
+    let live = true;
+    void refreshAccessToken().then((token) => {
+      if (live) setState(token ? "ok" : "out");
+    });
+    return () => {
+      live = false;
+    };
+  }, [state]);
+  useEffect(() => {
+    const onSignedOut = () => setState("out");
+    window.addEventListener(SIGNED_OUT_EVENT, onSignedOut);
+    return () => window.removeEventListener(SIGNED_OUT_EVENT, onSignedOut);
+  }, []);
+  if (state === "checking") {
+    return <div className="p-6 text-sm text-muted-foreground">Restoring your session…</div>;
+  }
+  return state === "ok" ? <Outlet /> : <Navigate to="/signin" replace />;
 }
 
 export function App() {

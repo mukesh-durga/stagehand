@@ -1,5 +1,6 @@
 """Operational endpoints (queue saturation; expanded in the observability phase)."""
 
+import hmac
 from typing import Any
 
 import redis
@@ -9,17 +10,18 @@ from app.config import get_settings
 from app.core.metrics import metrics_response
 from sqlalchemy.orm import Session
 
-from app.api.authz import CurrentUser
+from app.api.authz import AdminUser, CurrentUser
 from app.db.postgres import get_db
 from app.db.redis import get_redis
-from app.services import ops_service
+from app.services import auth_service, ops_service
+from app.services.exceptions import InvalidTokenError
 
 router = APIRouter(prefix="/ops", tags=["ops"])
 
 
 @router.get("/queue")
 def queue_status(
-    user: CurrentUser,
+    user: AdminUser,
     db: Session = Depends(get_db),
     redis_client: redis.Redis = Depends(get_redis),
 ) -> dict[str, Any]:
@@ -28,7 +30,7 @@ def queue_status(
 
 @router.get("/workers")
 def list_workers(
-    user: CurrentUser, redis_client: redis.Redis = Depends(get_redis)
+    user: AdminUser, redis_client: redis.Redis = Depends(get_redis)
 ) -> list[dict[str, Any]]:
     return ops_service.workers(redis_client)
 
@@ -40,23 +42,31 @@ def overview(
     db: Session = Depends(get_db),
     redis_client: redis.Redis = Depends(get_redis),
 ) -> dict[str, Any]:
-    return ops_service.overview(db, redis_client, user.id, hours)
+    # Queue and worker data are global (other tenants' load): admins only (A-SEC-6).
+    return ops_service.overview(db, redis_client, user.id, hours, include_global=user.role == "admin")
 
 
 metrics_router = APIRouter(tags=["ops"])
 
 
 @metrics_router.get("/metrics", include_in_schema=False)
-def prometheus_metrics(request: Request) -> Response:
+def prometheus_metrics(request: Request, db: Session = Depends(get_db)) -> Response:
     """Prometheus scrape endpoint.
 
-    With METRICS_TOKEN set, requires ``Authorization: Bearer <token>``. Without
-    it, the endpoint is open in development and disabled (404) in production.
+    Allowed with ``Authorization: Bearer <METRICS_TOKEN>`` (scrapers) or an
+    admin's access token. Without METRICS_TOKEN it is open in development
+    (local Prometheus) and admin-only in production.
     """
     settings = get_settings()
-    if settings.metrics_token:
-        if request.headers.get("authorization") != f"Bearer {settings.metrics_token}":
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
-    elif settings.app_env == "production":
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+    auth = request.headers.get("authorization", "")
+    if settings.metrics_token and hmac.compare_digest(auth, f"Bearer {settings.metrics_token}"):
+        return metrics_response()
+    if auth.lower().startswith("bearer "):
+        try:
+            if auth_service.get_user_from_token(db, auth[7:].strip()).role == "admin":
+                return metrics_response()
+        except InvalidTokenError:
+            pass
+    if settings.metrics_token or settings.app_env == "production":
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
     return metrics_response()

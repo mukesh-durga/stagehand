@@ -2,7 +2,7 @@
 
 from sqlalchemy.orm import Session
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.db.models.user import User
@@ -22,10 +22,11 @@ def get_trace_store(db: Session = Depends(get_db)) -> TraceStore:
 
 
 def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
     db: Session = Depends(get_db),
 ) -> User:
-    """Resolve the current user from a Bearer token, or raise 401."""
+    """Resolve the current user from a Bearer token (and its session), or raise 401."""
     if credentials is None or not credentials.credentials:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -33,10 +34,20 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     try:
-        return auth_service.get_user_from_token(db, credentials.credentials)
+        user = auth_service.get_user_from_token(db, credentials.credentials)
+        request.state.session_id = auth_service.decode(credentials.credentials).get("sid")
+        return user
     except InvalidTokenError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=str(exc) or "Invalid token",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+
+def require_admin(user: User = Depends(get_current_user)) -> User:
+    """Operator-only endpoints (global queue, workers, metrics). The role is read
+    from the database on every request, never from the token alone."""
+    if user.role != "admin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin role required")
+    return user

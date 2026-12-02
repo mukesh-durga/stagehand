@@ -51,10 +51,26 @@ class UserRead(BaseModel):
     id: uuid.UUID
     name: str
     email: str
+    role: str = "user"
     created_at: datetime
 
 
 class TokenResponse(BaseModel):
+    """The refresh token is NOT in the body: it is set as an HttpOnly cookie."""
+
     access_token: str
     token_type: str = "bearer"
+    expires_in: int
+    # Send as X-CSRF-Token on /auth/refresh and cookie-authenticated /auth/logout.
+    csrf_token: str
     user: UserRead
+
+
+class SessionRead(BaseModel):
+    id: uuid.UUID
+    created_at: datetime
+    last_used_at: datetime
+    expires_at: datetime
+    user_agent: str | None
+    ip: str | None
+    current: bool

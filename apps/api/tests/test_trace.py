@@ -115,3 +115,75 @@ def test_trace_missing_run_returns_404(client: TestClient) -> None:
     _use_clickhouse([])
     resp = client.get(f"/runs/{uuid.uuid4()}/trace")
     assert resp.status_code == 404
+
+
+# --- Phase 20: tenants see allowlisted trace metadata only ------------------------------
+
+
+def _row_with_meta(meta: dict) -> tuple[Any, ...]:
+    import json
+
+    row = list(_trace_row("run_recovered", datetime(2026, 6, 18, tzinfo=timezone.utc)))
+    row[TRACE_COLUMNS.index("metadata_json")] = json.dumps(meta)
+    return tuple(row)
+
+
+META = {"seq": 3, "attempt": 2, "fencing_token": 7, "worker_id": "build-host-17:4242:ab12cd34",
+        "completed_by": "build-host-17:4242:ab12cd34", "token": "[REDACTED]", "debug_internal": {"x": 1}}
+
+
+def test_owner_sees_only_allowlisted_trace_metadata(client: TestClient, db_session) -> None:
+    run = _make_run(db_session)
+    _use_clickhouse([_row_with_meta(META)])
+    meta = client.get(f"/runs/{run.id}/trace").json()[0]["metadata_json"]
+    assert meta == {"seq": 3, "attempt": 2, "fencing_token": 7,
+                    "worker_id": "ab12cd34", "completed_by": "ab12cd34"}  # host and pid removed
+
+
+def test_admin_sees_full_trace_metadata_for_their_own_runs(anon_client: TestClient, db_session) -> None:
+    from .conftest import make_user
+
+    admin, token = make_user(db_session, "admin-trace@example.com", role="admin")
+    db_session.info["test_user_id"] = admin.id
+    run = _make_run(db_session)
+    _use_clickhouse([_row_with_meta(META)])
+    resp = anon_client.get(f"/runs/{run.id}/trace", headers={"Authorization": f"Bearer {token}"})
+    assert resp.json()[0]["metadata_json"] == META
+
+
+def test_admins_cannot_read_other_tenants_traces(anon_client: TestClient, db_session, test_user) -> None:
+    """The admin role is for platform operations, not a tenant-data superuser."""
+    from .conftest import make_user
+
+    run = _make_run(db_session)  # owned by test_user
+    _use_clickhouse([_row_with_meta(META)])
+    _, admin = make_user(db_session, "admin-other@example.com", role="admin")
+    assert anon_client.get(f"/runs/{run.id}/trace",
+                           headers={"Authorization": f"Bearer {admin}"}).status_code == 404
+
+
+def test_api_trace_allowlist_matches_the_shared_spec() -> None:
+    import json
+    from pathlib import Path
+
+    from app.core import trace_fields
+
+    spec = json.loads((Path(__file__).resolve().parents[3] / "infra" / "trace_fields.json").read_text())
+    assert trace_fields.OWNER_VISIBLE == frozenset(spec["owner_visible"])
+    assert trace_fields.OPAQUE_ID == frozenset(spec["opaque_id"])
+    assert not (set(spec["internal"]) & (trace_fields.OWNER_VISIBLE | trace_fields.OPAQUE_ID))
+
+
+def test_checkpoint_worker_ids_hide_host_and_pid_from_owners(client: TestClient, db_session) -> None:
+    from app.db.models.run import NodeExecution
+
+    run = _make_run(db_session)
+    wid = "build-host-17:4242:ab12cd34"
+    db_session.add(NodeExecution(run_id=run.id, workflow_version_id=run.workflow_version_id, node_id="n",
+                                 node_type="tool", invocation_id="x", status="completed", worker_id=wid,
+                                 attempts_json=[{"worker_id": wid, "fencing_token": 1}], depends_on=[],
+                                 checkpoint_json={}))
+    db_session.flush()
+    node = client.get(f"/runs/{run.id}/nodes").json()[0]
+    assert node["worker_id"] == "ab12cd34" and node["attempts"][0]["worker_id"] == "ab12cd34"
+    assert "build-host" not in str(node)

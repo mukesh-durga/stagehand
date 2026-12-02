@@ -58,3 +58,11 @@ class ReceiptNotFoundError(Exception):
 
 class ReceiptNotReconcilableError(Exception):
     """The receipt does not require reconciliation (-> HTTP 409)."""
+
+
+class RefreshInProgressError(Exception):
+    """A just-rotated refresh token was presented again within the grace window."""
+
+
+class CsrfError(Exception):
+    """A cookie-authenticated request lacked a valid CSRF token or allowed Origin."""

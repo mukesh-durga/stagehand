@@ -10,7 +10,9 @@ is delivered.
 import asyncio
 import json
 import logging
+import time
 import uuid
+from datetime import datetime, timezone
 
 import redis.asyncio as aioredis
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
@@ -18,7 +20,9 @@ from sqlalchemy.orm import Session
 
 from sqlalchemy import select
 
+from app.core import trace_fields
 from app.db.models.run import WorkflowRun
+from app.db.models.user import AuthSession
 from app.db.models.workflow import Workflow
 from app.services import auth_service
 from app.services.exceptions import InvalidTokenError
@@ -36,6 +40,17 @@ _TERMINAL_STATUSES = {"completed", "failed", "cancelled", "dead_lettered", "need
 # may be gone (expired, Redis restarted) or the run may have ended without a
 # terminal event (dead-lettered). Without this the socket polls forever.
 _STATUS_CHECK_EVERY = 10
+
+
+SESSION_RECHECK_SECONDS = 30.0
+
+
+def _session_active(db: Session, session_id: uuid.UUID) -> bool:
+    try:
+        s = db.get(AuthSession, session_id, populate_existing=True)
+        return s is not None and s.revoked_at is None and s.expires_at > datetime.now(timezone.utc)
+    finally:
+        db.commit()  # release the pooled connection between checks
 
 
 def _run_status(db: Session, run_id: uuid.UUID) -> str | None:
@@ -67,6 +82,7 @@ async def ws_run_trace(
         return
     try:
         user = auth_service.get_user_from_token(db, token)
+        session_id = uuid.UUID(auth_service.decode(token)["sid"])
     except InvalidTokenError:
         await websocket.close(code=4401)
         return
@@ -83,6 +99,7 @@ async def ws_run_trace(
     # starve every REST request. Audit finding A-API-1.
     db.commit()
 
+    is_admin = user.role == "admin"
     await websocket.accept(subprotocol="bearer")
     # Reconnect catch-up: the client passes how many events it already has.
     try:
@@ -92,10 +109,21 @@ async def ws_run_trace(
     await websocket.send_json({"type": "connected", "run_id": str(run_id), "after": sent})
 
     key = run_events_key(str(run_id))
+    # A stream can outlive its access token (15 min) but not its session: it is
+    # re-checked every SESSION_RECHECK_SECONDS, so sign-out/revocation also
+    # closes open sockets (within that interval).
+    next_session_check = time.monotonic() + SESSION_RECHECK_SECONDS
     idle_polls = 0
     terminal_seen = 0
     try:
         while True:
+            if time.monotonic() >= next_session_check:
+                next_session_check = time.monotonic() + SESSION_RECHECK_SECONDS
+                if not _session_active(db, session_id):
+                    await websocket.send_json({"type": "end", "run_id": str(run_id), "status": None,
+                                               "reason": "session ended"})
+                    await websocket.close(code=4401)
+                    return
             try:
                 length = await redis_client.llen(key)
             except Exception:  # noqa: BLE001 - tolerate transient Redis errors
@@ -112,6 +140,9 @@ async def ws_run_trace(
                         event = json.loads(raw)
                     except (TypeError, ValueError):
                         continue
+                    if isinstance(event, dict):
+                        event["metadata_json"] = trace_fields.for_viewer(
+                            event.get("metadata_json"), admin=is_admin)
                     await websocket.send_json(event)
                     if event.get("event_type") in _TERMINAL_EVENTS:
                         await websocket.close()

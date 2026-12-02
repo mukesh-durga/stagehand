@@ -21,7 +21,7 @@ export function SignInPage() {
     setSubmitting(true);
     try {
       const res = await authSignin({ email, password });
-      setSession(res.access_token, res.user);
+      setSession(res);
       navigate("/dashboard");
     } catch (err) {
       setError(
