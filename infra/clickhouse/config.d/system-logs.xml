@@ -1,0 +1,20 @@
+<!--
+  Local development: turn off ClickHouse's own high-volume system log tables.
+
+  In the shared local Docker VM (about 2.8 GiB), background merges of
+  system.metric_log / trace_log / text_log / asynchronous_metric_log /
+  error_log repeatedly hit the server memory limit, and the container
+  restarted (audit A-SC-4; 24+ restarts during the Phase 24 experiments,
+  with no Stagehand traffic involved). Stagehand never reads these tables.
+  query_log and part_log stay enabled for debugging.
+
+  Mounted by docker-compose.yml. For a hosted ClickHouse, follow the
+  provider's guidance instead.
+-->
+<clickhouse>
+    <metric_log remove="1"/>
+    <asynchronous_metric_log remove="1"/>
+    <trace_log remove="1"/>
+    <text_log remove="1"/>
+    <error_log remove="1"/>
+</clickhouse>

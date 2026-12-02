@@ -246,8 +246,10 @@ dependencies report no known vulnerabilities.
 - **XSS is still decisive.** The access token is in memory and the refresh
   token is HttpOnly, so XSS can no longer *steal* a long-lived credential.
   But script running in the page can still act as the user while the page is
-  open, and can read the CSRF token. Phase 20 adds no Content-Security-Policy
-  header; that belongs to the hosting layer (Phase 26).
+  open, and can read the CSRF token. **There is still no
+  Content-Security-Policy header** (open after the Phase 26 release review).
+  It belongs in the hosting layer, for example Vercel `headers`, and it can
+  only be validated against a real deployment.
 - **Revocation latency for open WebSockets** is up to 30 s.
 - **Sessions are not bound** to IP or device (deliberately: mobile networks
   change IPs). A stolen refresh cookie works until it is used twice, which
@@ -266,4 +268,17 @@ dependencies report no known vulnerabilities.
   example file now uses 15.
 - The hosted-demo mode's in-API executor shares the API process.
 - Secret scrubbing is pattern-based and can miss novel secret formats.
+- **Plugins** (`STAGEHAND_PLUGINS`) are operator-installed Python code that
+  runs with the worker's full privileges. There is no sandbox. Install only
+  code you would deploy yourself.
+- **Connectors.** Outbound HTTP is limited to `INTEGRATION_ALLOWED_HOSTS`
+  with https, no redirects and a 1 MB response limit. However:
+  - the allowlist is by hostname, so DNS rebinding to an internal address
+    is not prevented;
+  - a connector's target can still receive any data a workflow passes to it.
+- **Webhook senders** are authenticated per endpoint (HMAC, replay window,
+  one run per event id). Endpoints are not rate-limited separately from run
+  admission, and the secret is shown once with no second factor.
+- **Lookup-safe connectors** rely on the target enforcing request deadlines
+  and on clocks agreeing within `INTEGRATION_CLOCK_SKEW_MS`.
 - No independent penetration test.

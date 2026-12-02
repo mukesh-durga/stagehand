@@ -46,7 +46,7 @@ from worker.engine.orchestrator import (
     execute_run_under_lease,
 )
 from worker.engine.run_state import DEAD_LETTERED, NEEDS_RECONCILIATION, TERMINAL_STATES
-from worker.engine.run_store import Lease, LeaseLostError, RunStore, renew_lease
+from worker.engine.run_store import Lease, LeaseLostError, RunStore, finished_under_lease, renew_lease
 from worker import metrics
 from worker.engine.trace_emitter import TraceEmitter
 from worker.engine.trace_sinks import BatchingWriter, ClickHouseSink, LivePublisher, PostgresSink
@@ -163,16 +163,26 @@ class Heartbeat:
     def _loop(self) -> None:
         while not self._stop.wait(self._interval):
             try:
-                if not renew_lease(self._sf, self.lease):
-                    logger.warning("run %s: lease renewal refused; lease lost", self.lease.run_id)
-                    self.lease.lost.set()
-                    self.lease.halt.set()  # stop node threads at their next call
+                if not self.tick():
                     return
-                if self._queue is not None and self._msg_id is not None:
-                    self._queue.touch(self._msg_id)
-                self.beats += 1
             except Exception:  # noqa: BLE001 - a missed beat is retried next tick
                 logger.warning("heartbeat failed for run %s", self.lease.run_id, exc_info=True)
+
+    def tick(self) -> bool:
+        """One renewal. Returns False when the heartbeat should stop."""
+        if not renew_lease(self._sf, self.lease):
+            if finished_under_lease(self._sf, self.lease):
+                # The run ended under this lease between finish() and stop().
+                logger.debug("run %s: finished; heartbeat stopping", self.lease.run_id)
+                return False
+            logger.warning("run %s: lease renewal refused; lease lost", self.lease.run_id)
+            self.lease.lost.set()
+            self.lease.halt.set()  # stop node threads at their next call
+            return False
+        if self._queue is not None and self._msg_id is not None:
+            self._queue.touch(self._msg_id)
+        self.beats += 1
+        return True
 
 
 _DEAD_LETTER_SQL = text(

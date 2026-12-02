@@ -53,6 +53,8 @@ services:
     volumes:
       - clickhouse-data:/var/lib/clickhouse
       - ./infra/clickhouse/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+      # Disables ClickHouse's own metric/trace/text logs (memory; audit A-SC-4).
+      - ./infra/clickhouse/config.d/system-logs.xml:/etc/clickhouse-server/config.d/system-logs.xml:ro
     healthcheck:
       # 127.0.0.1, not localhost: localhost resolves to ::1 in the image and
       # ClickHouse listens on IPv4 only, which left the service "unhealthy".

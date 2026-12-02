@@ -535,3 +535,68 @@ def test_recovery_uses_the_pinned_version_after_an_edit(r, stream, settings, cre
     run = _run(run_id)
     assert run.status == "completed" and run.workflow_version_id == pinned
     assert set(calls) == {"a0", "a1", "a2"}  # the 3-step v1 graph, not v2's single step
+
+
+# --- Phase 26: a heartbeat tick between finish() and the terminal event ----------
+
+
+def test_heartbeat_after_finish_does_not_mark_the_lease_lost(created):
+    """A renewal refused because the run already ended under this lease is not
+    a lost lease; a takeover or dead-lettering still is (negative controls)."""
+    from worker.consumer import Heartbeat
+
+    def hb(lease):
+        return Heartbeat(lease, session_factory=SessionLocal, queue=None, msg_id=None, interval=60)
+
+    run_id = _make_run(created)
+    with SessionLocal() as db:
+        store = RunStore(db)
+        lease = store.acquire(run_id, "A", 30)
+        assert hb(lease).tick() and not lease.lost.is_set()
+        store.finish(lease, db.get(run_store.WorkflowRun, run_id), "completed")
+        assert hb(lease).tick() is False  # the heartbeat stops...
+        assert not lease.lost.is_set() and not lease.halt.is_set()  # ...without claiming a lost lease
+
+    stolen = _make_run(created)
+    with SessionLocal() as db:
+        lease_a = RunStore(db).acquire(stolen, "A", 30)
+        _expire_lease(stolen)
+        lease_b = RunStore(db).acquire(stolen, "B", 30)
+        assert lease_b is not None
+        assert hb(lease_a).tick() is False and lease_a.lost.is_set()
+
+    dead = _make_run(created)
+    with SessionLocal() as db:
+        lease_d = RunStore(db).acquire(dead, "A", 30)
+        _expire_lease(dead)
+        db.execute(text("UPDATE workflow_runs SET status = 'dead_lettered' WHERE id = :id"), {"id": dead})
+        db.commit()
+        assert hb(lease_d).tick() is False and lease_d.lost.is_set()
+
+
+def test_run_completed_is_emitted_when_a_heartbeat_ticks_right_after_finish(
+    r, stream, settings, created, calls, monkeypatch
+):
+    """The clean-install check logged "lease renewal refused; lease lost" for a
+    run that had just completed: the tick landed after finish() committed and
+    before emit_run_completed(), and a lost lease suppresses trace events. Force
+    that interleaving deterministically."""
+    import json
+
+    from worker.consumer import Heartbeat
+
+    original = RunStore.finish
+
+    def finish_then_tick(self, lease, run, status, **kw):
+        original(self, lease, run, status, **kw)
+        Heartbeat(lease, session_factory=SessionLocal, queue=None, msg_id=None, interval=60).tick()
+
+    monkeypatch.setattr(RunStore, "finish", finish_then_tick)
+    run_id = _make_run(created)
+    w = _worker(r, stream, settings, "worker-A")
+    w.queue.publish(_job(run_id))
+    w.tick(block_ms=200)
+    assert _run(run_id).status == "completed"
+    events = [json.loads(e)["event_type"] for e in r.lrange(f"run:{run_id}:events", 0, -1)]
+    r.delete(f"run:{run_id}:events")
+    assert events and events[-1] == "run_completed", events

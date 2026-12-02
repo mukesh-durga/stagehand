@@ -156,6 +156,33 @@ Run the checklist in [§E](#e-smoke-test-checklist).
 | `STRIPE_SECRET_KEY` | no | test key only (`sk_test_...`) |
 | `STRIPE_WEBHOOK_SECRET` | no | |
 | `STRIPE_PRICE_ID` | no | |
+| `JWT_SECRET_KEY` | **yes** | Random, ≥ 32 characters (`openssl rand -hex 32`); the API refuses to start in production without it |
+| `COOKIE_SAMESITE` / `COOKIE_SECURE` | when web and API are different sites | `none` + secure (see section H) |
+| `TRUST_PROXY_HEADERS`, `TRUSTED_PROXY_HOPS` | behind a proxy | Only when the proxy overwrites `X-Forwarded-For`; otherwise clients can choose their rate-limit identity |
+| `METRICS_TOKEN` | no | Bearer token for Prometheus scraping of `/metrics`; admins can read it without one |
+| `WEBHOOK_SIGNING_KEY` | to use webhooks | Webhooks answer 503 in production until it is set; rotating it invalidates every endpoint secret |
+| `TOOL_CATALOG_EXTRA` | with connectors | Catalog exported from the worker's `INTEGRATIONS_FILE` (`export_catalog --integrations`) |
+
+### Prerequisites added by the runtime-hardening and Program II releases
+
+- **Run API and worker from the same release,** and migrate
+  (`alembic upgrade head`) before starting either. See
+  [release/MIGRATION.md](release/MIGRATION.md).
+- **Redis:** set `maxmemory` with `noeviction`, and size it for the live
+  event lists (about 14 KB per run for `LIVE_EVENTS_TTL_SECONDS`, default
+  15 min). An evicting policy can silently drop queue entries.
+- **Postgres connections:** each API process and each worker process can
+  open up to its `DB_POOL_SIZE + DB_MAX_OVERFLOW`. The defaults are 10 + 20
+  for the API and 10 + 10 for the worker. Check the provider's connection
+  limit (Neon/Supabase free tiers are small).
+- **Workers need a SIGTERM grace period** of at least `SHUTDOWN_GRACE_SECONDS`
+  (default 20 s) from the platform, or runs are handed off by lease expiry
+  instead of draining.
+- **Connectors** (optional): `INTEGRATIONS_FILE`, `INTEGRATION_ALLOWED_HOSTS`
+  and the referenced token env vars, on the worker only.
+- **Not provided by Stagehand:** a Content-Security-Policy header, TLS
+  termination, backups, and log shipping. Configure them in the hosting
+  layer.
 
 ### Worker (`stagehand-worker`)
 Same data-plane and AI variables as the API: `DATABASE_URL`, `REDIS_URL`, all

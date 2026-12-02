@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main, runtime-hardening]
+    branches: [main, runtime-hardening, enhancement-ii]
   pull_request:
 
 concurrency:
@@ -45,7 +45,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.12", cache: pip }
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: "apps/api/pyproject.toml" }
       - run: pip install -e ".[dev]"
       - name: Lint
         run: ruff check app tests alembic benchmarks
@@ -73,7 +73,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.12", cache: pip }
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: "apps/worker/pyproject.toml" }
       - name: Install API (for migrations) and worker
         run: |
           pip install -e "apps/api[dev]"
@@ -129,7 +129,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.12", cache: pip }
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: "apps/*/pyproject.toml" }
       - uses: actions/setup-node@v4
         with: { node-version: "20", cache: npm, cache-dependency-path: apps/web/package-lock.json }
       - name: Install API and worker

@@ -59,3 +59,13 @@ def test_invalid_worker_settings_fail_fast(overrides):
 
     with pytest.raises(ValueError):
         Settings(**overrides)
+
+
+def test_blank_template_values_fall_back_to_defaults(monkeypatch) -> None:
+    """.env.example leaves CLICKHOUSE_ENABLED / TRACE_STORAGE blank (Phase 26 clean-install check)."""
+    from worker.config import Settings
+
+    monkeypatch.setenv("CLICKHOUSE_ENABLED", "")
+    monkeypatch.setenv("TRACE_STORAGE", "")
+    s = Settings()
+    assert s.clickhouse_enabled is True and s.trace_storage == "clickhouse"

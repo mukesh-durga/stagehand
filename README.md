@@ -51,7 +51,16 @@ production or customer data; full methodology and caveats are in
 - **Admission control:** 80 concurrent requests at capacity 20 → **20
   admitted, 60 × 429, 0 over-admitted**.
 - **The cost of durability:** **9.5% (1 worker) to 14% (4 workers) lower
-  throughput** than the original non-durable worker. Reported, not hidden.
+  throughput** than the original non-durable worker in Program I. Phase 21 then
+  profiled it and removed redundant round trips: **8.9% / 6.4%** (median of 9
+  repetitions, [performance.md](docs/performance.md)). Reported, not hidden.
+- **Sustained load (Phase 24, one laptop, mock inference):**
+  - 10 minutes at 17 runs/s: 10,422 runs, all completed, p99 queue wait 45 ms;
+  - run creation saturates near 155 runs/s per API process;
+  - 9 worker kills plus 525 duplicate deliveries under load left 5,125/5,125
+    runs terminal, with one ticket per side-effect run.
+  
+  Details: [scalability.md](docs/scalability.md).
 
 ## Limitations
 
@@ -59,7 +68,11 @@ production or customer data; full methodology and caveats are in
   benchmarks, small evaluation sets.
 - **CI** is defined (`.github/workflows/ci.yml`) and passes locally via
   `scripts/ci_local.sh`, but has not run on GitHub yet.
-- **Not deployed publicly; not independently security-audited.**
+- **Not deployed publicly; not independently security-audited.** The release
+  candidate review lists what remains:
+  - [release-readiness.md](docs/release-readiness.md);
+  - [benchmark limitations](docs/release/benchmark-limitations.md).
+- **Integrations** are demonstrated against local mock systems only.
 
 ## Original stack overview
 
@@ -269,10 +282,11 @@ worker executes. Start one worker (`python -m worker.main`) for runs to execute.
 
 ## Worker (apps/worker)
 
-Consumes run jobs from Redis (`queue:workflow_runs`), loads the workflow version
-from Postgres, validates the graph, executes a basic topological pass over the
-nodes (Input/Agent/Tool/Router/Output — placeholders for now), and updates the run
-status (`queued → running → completed/failed`). Requires Python 3.11+.
+Consumes run jobs from the Redis stream `stream:workflow_runs` (consumer group
+`stagehand-workers`). For each run it takes a fenced lease in Postgres, loads the
+pinned workflow version, validates the graph and executes the DAG in parallel with
+per-run budgets and step checkpoints. A run whose worker dies is resumed by another
+worker; see [docs/durable-execution.md](docs/durable-execution.md). Requires Python 3.11+.
 
 ```bash
 cd apps/worker
@@ -455,3 +469,20 @@ This project is built milestone-by-milestone (see `CLAUDE.md`).
   - docs.
 
   See [`docs/upgrade/PROGRESS.md`](./docs/upgrade/PROGRESS.md).
+- [x] **Enhancement program II (13 phases)**:
+  - independent audit;
+  - distributed invariants;
+  - dynamic agents;
+  - in-flight cancellation;
+  - online routing;
+  - evaluation validity;
+  - sessions;
+  - durability profiling;
+  - reliable live traces;
+  - browser E2E;
+  - sustained load;
+  - connectors, plugins and webhooks;
+  - release-candidate review.
+
+  See [`docs/upgrade/PROGRESS-II.md`](./docs/upgrade/PROGRESS-II.md) and the
+  [release package](./docs/release/README.md).

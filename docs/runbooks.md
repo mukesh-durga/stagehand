@@ -55,6 +55,10 @@
 - **Meaning:** the worker stalled past its lease (GC pause, CPU starvation, a
   DB stall delaying heartbeats), so another worker took over. The stale worker
   can't write: fencing rejects it. **No action is needed for correctness.**
+- **Before this release,** a heartbeat that ticked just after a run finished
+  also logged `lease renewal refused; lease lost`, and dropped that run's
+  `run_completed` event. This is fixed (Phase 26). A renewal refused because
+  the run already ended under this lease is now silent.
 - **If it happens often:**
   - raise `LEASE_TTL_SECONDS`, keeping `HEARTBEAT_INTERVAL_SECONDS` at about a
     third of it and `VISIBILITY_TIMEOUT_MS` above the TTL;
@@ -132,3 +136,90 @@
      **It did not happen** (`outcome=failed`, the step may run again);
   3. click **Resume run**, or call `POST /runs/<id>/resume`.
 - **To abandon instead:** `POST /runs/<id>/cancel`.
+
+## Redis memory growth
+
+- **What lives in Redis:**
+  - the run stream (trimmed);
+  - the dead-letter stream (`DLQ_MAX_LEN`);
+  - per-run live event lists, `run:{id}:events`, which expire after
+    `LIVE_EVENTS_TTL_SECONDS` (default 900 s);
+  - rate-limit counters.
+
+  The durable trace lives in ClickHouse or Postgres, not in Redis.
+- **Expected size:** about 14 KB per run while its live list exists (measured
+  in Phase 24). At a steady 17 runs/s with the 15-minute TTL, that works out to
+  roughly 200 MB of live lists (an estimate, not a measurement).
+  Lower the TTL to shrink this; clients that reconnect later backfill from the
+  trace store.
+- **Check:**
+  - `redis-cli INFO memory`;
+  - `redis-cli --scan --pattern 'run:*:events' | wc -l`;
+  - `redis-cli XLEN stream:workflow_runs`.
+- **Production setting:** set `maxmemory` with `noeviction`. A full Redis then
+  refuses writes with visible errors, and does not silently evict queue
+  entries or get killed by the host. See [deployment.md](deployment.md).
+
+## Run creation slow under load (admission)
+
+- **Symptoms:**
+  - `POST /workflows/{id}/run` latency rises while workers are idle;
+  - Postgres shows sessions waiting on an advisory lock (`pg_stat_activity`,
+    `wait_event_type = 'Lock'`, `wait_event = 'advisory'`).
+- **Cause:** admission takes one global advisory lock per run creation, so the
+  three capacity counts are consistent (A-SC-2). On the reference laptop this
+  capped run creation near 155 runs/s per API process and about 205 runs/s
+  with two.
+- **Actions:**
+  - add API processes only up to that ceiling;
+  - batch-heavy producers should back off on 429 `Retry-After`.
+  
+  Raising the ceiling further needs a design change (sharded or
+  token-bucket admission). It is not configuration.
+
+## Connector failures (integrations)
+
+Typed errors appear in the trace (`tool_failed`, `retry_scheduled`). The full
+table is in [integrations.md](integrations.md#typed-errors).
+
+| Error in trace | Meaning | Action |
+|---|---|---|
+| `IntegrationAuthError` | 401/403 from the target | Check the env var named by the connection's `auth.token_env`, and the target's token |
+| `IntegrationRejectedError` / `NotFound` | 400/404/409/422 | The input or target state is wrong; not retried |
+| `IntegrationUnavailableError`, `RateLimited`, `Deadline` | Not applied | Retried by the engine; persistent failures point at the target |
+| `IntegrationTimeoutError`, `ServerError`, `ProtocolError` | **May have been applied** | Handled by the operation's safety class: keyed operations retry safely, lookup operations check first, others pause the run for reconciliation |
+| `InFlightAttemptError` (a pause of a few seconds) | A lookup is waiting until an earlier attempt's deadline has passed (A-TL-7) | Normal. It waits about timeout + `INTEGRATION_CLOCK_SKEW_MS` |
+| Worker refuses to start: `IntegrationConfigError` | Bad `INTEGRATIONS_FILE`, a host outside `INTEGRATION_ALLOWED_HOSTS`, plain http to a non-loopback host, or a missing secret | Fix the config; the worker never starts half-configured |
+| Workflow save rejected: unknown tool | The connection's `allowed_owners` excludes this account, or the API's `TOOL_CATALOG_EXTRA` is stale | Regenerate it: `python -m worker.tools.export_catalog --integrations <file> --out <catalog.json>` |
+
+## Webhook deliveries refused
+
+- **401:** unknown endpoint, bad signature, timestamp outside
+  `WEBHOOK_TOLERANCE_SECONDS`, or missing event id. The response is
+  deliberately identical in every case.
+  - Check the sender's clock.
+  - Check that it signs `"<timestamp>.<raw body>"` with the **current**
+    secret.
+- **429:** admission is full. The delivery is not recorded, so the sender's
+  retry works.
+- **503 `webhooks_disabled`:** `WEBHOOK_SIGNING_KEY` is not set (production).
+- **Rotate one endpoint's secret:** `POST /workflows/{id}/webhook` again. The
+  old secret stops working at once.
+- **Rotate `WEBHOOK_SIGNING_KEY`:** invalidates **every** endpoint secret.
+  Each owner must re-enable to get a new one.
+  - In development the key is derived from `JWT_SECRET_KEY`, so rotating
+    that also invalidates the secrets.
+
+## Sessions and credentials
+
+- **Sign a user out everywhere:**
+  `cd apps/api && .venv/bin/python -m app.cli revoke-sessions user@example.com`
+- **Grant or remove admin:**
+  `.venv/bin/python -m app.cli set-role user@example.com admin|user`
+- **Rotate `JWT_SECRET_KEY`:**
+  - every access token becomes invalid at once;
+  - so does every CSRF token, which is an HMAC of the session id under this
+    key. Refresh then fails with 403, and each user signs in again once;
+  - in development, webhook secrets are derived from this key too;
+  - restart all API processes together, because they must share the key.
+

@@ -1,74 +1,84 @@
 # Release Readiness
 
-**Status:** ready for a *private* or staging deployment. **Not deployed.** See
-"Before a public deployment" at the end.
+**Status:** release candidate, verified locally (Phase 26, 2026-12-02).
 
-## Verified locally (2026-12-01)
+- **Suitable for:** a *private* or staging deployment.
+- **Not yet done:** deployment, a GitHub Actions run, and an independent
+  audit.
+
+The release package is in [release/](release/README.md): notes, migration,
+quick start, benchmark limitations and the PR description.
+
+## Verified locally (2026-12-02, Apple M3 Pro)
 
 | Check | How | Result |
 |---|---|---|
-| Lint | ruff (api, worker, evals, benchmarks) | clean |
-| API tests | 225 tests: unit + integration + security + migration round-trip | pass |
-| Worker tests | 231 tests: unit + durable/idempotency/scheduler/router on real Redis/Postgres | pass |
-| Frontend | 7 unit tests (graph conversion, validation, WebSocket reconnect) + type-check + build | pass |
-| Flakiness | all three suites run 3× back-to-back | no failures; one earlier flake (minute-boundary in a rate-limit test) fixed by an injectable clock |
-| Migrations | 16 revisions: `upgrade head` → `downgrade base` → `upgrade head` on a scratch DB; single head | pass |
-| Containers | `docker compose --profile app up --build` → end-to-end run (agent + idempotent ticket tool) completes; checkpoints, receipt, 14 trace events in ClickHouse; worker drains on SIGTERM and exits 0 | pass |
-| Dependency audit | pip-audit (both apps), npm audit (prod) | 0 known vulnerabilities after upgrades |
-| CI workflow | `.github/workflows/ci.yml` | **written and YAML-validated; steps executed locally via `scripts/ci_local.sh`. Not yet run on GitHub Actions** (nothing was pushed) |
+| Lint | `ruff` 0.15.18, now pinned (api, worker, evals, demos, benchmarks) | clean |
+| API tests | 317: unit, integration, security route inventory, migration round-trip, webhooks, connector catalog | pass |
+| Worker tests | 401 + 1 opt-in: durable execution, distributed invariants, idempotency, scheduler, routing, agents, integrations; real Postgres + Redis | pass (the opt-in real-Ollama test passes when enabled) |
+| Web | 51 unit tests, type-check, production build | pass |
+| Browser E2E | Playwright against an isolated stack: 13 tests (6 in the CI smoke set) | pass |
+| Local CI | `scripts/ci_local.sh` with `E2E=1` | all stages pass |
+| Clean install | `scripts/clean_install_check.sh`: fresh copy, new venvs, `npm ci`, `.env` from `.env.example`, migrate an empty DB, all suites, start the services, health, SIGTERM drain, SIGKILL recovery | pass on the third attempt. The first two attempts found A-RC-2 and A-RC-3 (below), now fixed |
+| Upgrade | `scripts/upgrade_check.py --from main` (0010 → 0019) and `--from runtime-hardening --old-worker` (0016 → 0019) | pass ([evidence](release/evidence/)) |
+| Migrations | single head `0019_webhooks`; upgrade → downgrade base → upgrade round-trip (test) | pass |
+| Containers | `scripts/container_smoke_check.sh`: images rebuilt. Run from `.env.example` on the compose network against isolated DBs: migrations, 4 health checks, a run with agent + tool, `docker stop` mid-run (exit 0 after 3.2 s, run completed on attempt 1), 15 trace events in ClickHouse read back through the API | pass |
+| Benchmarks reproducible | `soak.py --experiment smoke` (53/53 terminal under kills, duplicates and cancels; exactly one ticket per side-effect run); `infra_bench smoke` (in local CI) | pass |
+| Secrets | scan of `main..HEAD`: only deliberate fake vectors in redaction tests; no env or key files tracked | clean |
+| Dependencies | `npm audit --omit=dev`: 0. Python runtime dependencies are unchanged since the [2026-12-01 review](security.md#dependency-review-2026-12-01) | clean |
+| CI on GitHub | `.github/workflows/ci.yml` | **not run** (pushing needs authorization) |
 
-## Bugs found while preparing the release
+## Defects found by the release review (all fixed or documented)
 
-All three are fixed and covered by checks:
+| ID | What | Fix |
+|---|---|---|
+| A-RC-1 | A heartbeat tick right after `finish()` marked the lease lost, so the emitter dropped `run_completed` | Refused renewals check whether the run ended under this lease's token. Deterministic regression test |
+| A-RC-2 | Blank values in `.env.example` stopped both services from starting | Blank means default; tests in both apps |
+| A-RC-3 | Unpinned `ruff` made a fresh install fail lint on unchanged code | Pinned exactly |
+| A-RC-4 | Runs queued on `main`'s legacy list wait 300 s after an upgrade | Documented in [MIGRATION.md](release/MIGRATION.md) |
+| A-SC-4 | `stagehand-clickhouse` restarted in the shared local VM (system-log merges out of memory) | System logs disabled via `infra/clickhouse/config.d/`. Long-run stability not yet demonstrated |
 
-1. **The worker image could not start.** `worker/config.py` indexed
-   `parents[3]` at import time, which doesn't exist at `/app` in the container.
-   The image had never booted; this is a pre-existing bug. The API had the same
-   problem and it had been fixed earlier.
-2. **The API image was missing the tool catalog.** The catalog was read from
-   `infra/`, outside the API build context. This came from Phase 3 of the
-   upgrade, and it would have made every workflow save fail inside the
-   container. The catalog is now packaged in `apps/api/app/data/`, and CI checks
-   it inside the built image.
-3. **ClickHouse was always "unhealthy".** The healthcheck used `localhost`,
-   which resolves to IPv6 `::1` inside the container while ClickHouse listens
-   on IPv4 only; this is a pre-existing bug. Nothing depended on its health
-   until the app services did.
+Details: [audit](audit/IMPLEMENTATION_AUDIT.md).
 
 ## Deployment configuration review
 
-- **Startup order (compose `app` profile):** Postgres, Redis and ClickHouse
-  must be healthy before the API starts. The API applies migrations
-  (`start.sh`) and then reports healthy (`/health`). The worker starts only
-  after the API is healthy, and never runs migrations itself.
-- **Graceful shutdown:** the worker's `stop_grace_period` (30 s) is longer
-  than `SHUTDOWN_GRACE_SECONDS` (20 s), so in-flight runs either finish or hand
-  off at a step boundary.
-- **Resource limits:** 1 CPU / 512 MB per api/worker container (compose
-  `deploy.resources`).
+- **Startup order (compose `app` profile):**
+  - Postgres, Redis and ClickHouse must be healthy before the API starts;
+  - the API applies migrations (`start.sh`), then reports healthy;
+  - the worker starts after the API and never migrates.
+- **Graceful shutdown:** `stop_grace_period` (30 s) is longer than
+  `SHUTDOWN_GRACE_SECONDS` (20 s). Verified natively (SIGTERM) and in a
+  container (`docker stop`).
 - **Configuration validation:**
-  - API: production refuses a missing or short JWT secret.
-  - Worker: refuses unsafe lease/heartbeat/visibility timing, an unknown
-    `MODEL_PROVIDER`, and `openai` without a key.
-  - Both validate types via Pydantic settings.
-- **Environment reference:** `.env.example`, grouped by subsystem with links
-  to the relevant docs.
+  - **API:** refuses a missing or weak JWT secret in production, and
+    `SameSite=None` without secure cookies. Webhooks stay off until
+    `WEBHOOK_SIGNING_KEY` is set.
+  - **Worker:** refuses unsafe lease timing, an unknown provider, and a bad
+    integrations file or egress host.
+- **Prerequisites:**
+  [deployment.md](deployment.md#prerequisites-added-by-the-runtime-hardening-and-program-ii-releases)
+  (Redis `maxmemory` + `noeviction`, connection limits, grace periods).
 - **Failure recovery:** [runbooks.md](runbooks.md).
 
-## Before a public deployment (not done; needs decisions or paid resources)
+## Open before a public deployment
 
-- Run CI on GitHub (push the branch), and add branch protection.
-- **Managed services:**
-  - Postgres with backups;
-  - Redis with AOF persistence. Without it, a Redis restart loses pending
-    messages; the sweeper re-dispatches them from Postgres, so runs are
-    delayed, not lost;
-  - ClickHouse, or accept the Postgres trace fallback and its measured cost.
-- Production secrets: `JWT_SECRET_KEY` (≥ 32 random characters),
-  `METRICS_TOKEN`, provider keys.
-- `TRUST_PROXY_HEADERS=true` only behind a proxy that sets `X-Forwarded-For`.
-- Address the remaining risks listed in [security.md](security.md): token
-  revocation, `localStorage` JWT, fail-open rate limiting, and no independent
-  penetration test.
-- Browser-level end-to-end tests (Playwright or similar). The UI is
-  type-checked and unit-tested, but no browser automation runs today.
+- **CI and branch protection:** run CI on GitHub (push the branch) and add
+  branch protection.
+- **Managed services, with backups.** Postgres; Redis with AOF persistence
+  (pending messages are otherwise re-dispatched from Postgres after a restart,
+  so runs are delayed, not lost); ClickHouse, or the Postgres trace fallback.
+- **Security headers:** a Content-Security-Policy and other headers at the
+  hosting layer.
+- **Remaining risks in [security.md](security.md#remaining-risks-before-a-public-deployment):**
+  - no MFA or password reset;
+  - plugins are unsandboxed operator code;
+  - connector allowlists are hostname-based;
+  - no penetration test.
+- **Open engineering findings:**
+  - A-SC-3: no queue class isolation;
+  - A-FE-5: header status until the Dashboard is visited;
+  - the admission lock ceiling (A-SC-2), which needs a design change to
+    lift.
+- **Capacity:** every capacity figure is from one laptop
+  ([benchmark limitations](release/benchmark-limitations.md)). Measure on
+  the target environment before any capacity planning.

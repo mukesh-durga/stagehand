@@ -53,7 +53,7 @@ Disk free at start: 108 GiB.
 | 23 | Browser E2E tests | done (API 305, worker 333, web 51 unit + 13 browser (+1 optional real-model)) | see git log |
 | 24 | Scalability & sustained reliability | done (API 305, worker 344, web 51) | see git log |
 | 25 | Integration boundaries (connectors) | done (API 316, worker 398 + 1 opt-in, web 51) | see git log |
-| 26 | Release candidate validation | pending | |
+| 26 | Release candidate validation | done (API 317, worker 401 + 1 opt-in, web 51 + 13 browser; clean install, two upgrade paths, container smoke, soak smoke) | see git log |
 
 ## Decisions (append as made)
 
@@ -357,6 +357,47 @@ Disk free at start: 108 GiB.
   - **Limitations:** mock targets only; plugins are trusted; no circuit
     breaker; no outbound webhooks.
 
+- E14. Phase 26 (release candidate):
+  - **New checks, all with isolated resources:**
+    - `scripts/clean_install_check.sh`: fresh copy, new venvs, `.env` from
+      `.env.example`, DB `stagehand_clean_check`, Redis DB 9;
+    - `scripts/upgrade_check.py`: `git archive` of the old ref,
+      `stagehand_upgrade_check`, Redis DB 10;
+    - a container smoke (scratchpad script): `stagehand-rc-*` containers,
+      DB `stagehand_container_check`, Redis DB 11, ClickHouse DB
+      `stagehand_rc_check`.
+
+    Each check removed its resources afterwards.
+  - **Found and fixed:**
+    - A-RC-1: a heartbeat tick after `finish()` suppressed `run_completed`;
+    - A-RC-2: blank template values stopped both services from starting;
+    - A-RC-3: unpinned ruff;
+    - S-SEC-1: CI pip cache path and branch trigger.
+
+    Each has a reproducing test or a validated config.
+  - **Documented:**
+    - A-RC-4: the legacy-list redispatch delay;
+    - S-SEC-2: the migration risks, in `docs/release/MIGRATION.md`.
+  - **A-SC-4 mitigated:**
+    - `infra/clickhouse/config.d/system-logs.xml` disables the five system
+      logs named in the out-of-memory errors;
+    - `stagehand-clickhouse` was recreated alone (`--no-deps`), with the data
+      volume kept;
+    - no new rows were written to the disabled logs;
+    - long-run stability is not demonstrated.
+  - **Machine actions:**
+    - `stagehand-clickhouse` was stopped twice during image builds,
+      restarted, and recreated once;
+    - no other container was touched. The `onboard` containers were
+      recreated at 11:49 UTC by something outside this session
+      (RestartCount 0).
+  - **Not done (needs authorization):** push, GitHub Actions run, PR,
+    deployment.
+  - **Observation, not explained:** 96 trace rows in the dev ClickHouse
+    carry timestamps about 2.5 h in the future. They come from 5 test runs
+    whose Postgres rows no longer exist. The worker stamps UTC correctly
+    (`clickhouse.py`); the origin is not determined.
+
 ## Phase backlog from the audit
 
 - P15: A-DX-1..8, S-DX-1..3, A-TL-6, A-TR-2/3/5.
@@ -370,14 +411,18 @@ Disk free at start: 108 GiB.
 
 ## Next task
 
-Phase 26 (release candidate validation). Fetch the exact spec from the
-transcript (search "Phase 26"); then the final engineering report.
+Program II is complete. Remaining steps need the owner's authorization:
+- push the branch and run CI on GitHub;
+- open the PR ([text](../release/PR_DESCRIPTION.md));
+- deploy.
 
-**Relevant open items:**
+**Open items:**
 
-- the `stagehand-clickhouse` `metric_log` merge memory pressure (E10; restart
-  count 23 at the time);
-- the `infra_bench.py` harness and the durability profiler (Phase 21) exist.
+- A-SC-3: queue class isolation;
+- A-FE-5: header status;
+- A-SC-2: the admission lock ceiling (needs a design change);
+- the long-run stability of the A-SC-4 mitigation;
+- CSP at the hosting layer.
 
 **Isolation:**
 

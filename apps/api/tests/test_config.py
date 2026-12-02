@@ -69,3 +69,15 @@ def test_candidate_env_files_safe_at_shallow_path(monkeypatch) -> None:
         assert isinstance(result, tuple)
         # Settings must still construct with those env-file candidates.
         assert Settings(_env_file=result or None).app_env
+
+
+def test_blank_template_values_mean_unset(monkeypatch) -> None:
+    """A fresh install copies .env.example, which leaves these blank (Phase 26 clean-install check)."""
+    from app.config import Settings
+
+    for name in ("CLICKHOUSE_ENABLED", "WORKER_ENABLED", "HOSTED_DEMO_EXECUTION", "TRACE_STORAGE", "COOKIE_SECURE"):
+        monkeypatch.setenv(name, "")
+    s = Settings(deployment_mode="local")
+    assert (s.clickhouse_enabled, s.worker_enabled, s.hosted_demo_execution, s.trace_storage) == (
+        True, True, False, "clickhouse")
+    assert s.cookie_secure is None

@@ -1,0 +1,25 @@
+{
+  "from": "main",
+  "old_revision": "0010_users",
+  "seeded": {
+    "workflow": "9df5203f-c731-4cde-b7bf-29c854a38e40",
+    "run": "4994db31-dd44-42b6-ab1c-378dc176a877",
+    "old_run_executed_by_old_worker": false,
+    "old_trace_events": 0
+  },
+  "new_revision": "0019_webhooks",
+  "claim_orphans": [
+    "1 unowned workflow(s) -> upgrade-a2fe3066@example.com",
+    "claimed"
+  ],
+  "checks": {
+    "old_password_signs_in": true,
+    "workflow_visible": true,
+    "old_run_status": "completed",
+    "old_run_trace_events": 10,
+    "new_run_status": "completed",
+    "replay_of_old_run": "completed",
+    "webhook_enable": 200
+  },
+  "ok": true
+}

@@ -1,0 +1,24 @@
+{
+  "from": "runtime-hardening",
+  "old_revision": "0016_analytics_indexes",
+  "seeded": {
+    "workflow": "5c7329cf-10ff-4443-8d5e-eea628dea216",
+    "run": "acfc35dc-aed5-46eb-96d4-87fbb0a5d098",
+    "old_run_executed_by_old_worker": true,
+    "old_trace_events": 10
+  },
+  "new_revision": "0019_webhooks",
+  "claim_orphans": [
+    "0 unowned workflow(s) -> upgrade-65737235@example.com"
+  ],
+  "checks": {
+    "old_password_signs_in": true,
+    "workflow_visible": true,
+    "old_run_status": "completed",
+    "old_run_trace_events": 10,
+    "new_run_status": "completed",
+    "replay_of_old_run": "completed",
+    "webhook_enable": 200
+  },
+  "ok": true
+}

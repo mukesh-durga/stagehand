@@ -3,6 +3,8 @@
 from functools import lru_cache
 from pathlib import Path
 
+from typing import Any
+
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -75,6 +77,13 @@ class Settings(BaseSettings):
     @classmethod
     def _blank_is_unset(cls, v: object) -> object:
         return None if v == "" else v
+
+    @field_validator("clickhouse_enabled", "trace_storage", mode="before")
+    @classmethod
+    def _blank_is_default(cls, v: object, info: Any) -> object:
+        # .env.example leaves these blank (the API reads blank as "mode
+        # default"); for the worker that is its field default.
+        return cls.model_fields[info.field_name].default if v == "" else v
 
     @model_validator(mode="after")
     def _check_timing(self) -> "Settings":

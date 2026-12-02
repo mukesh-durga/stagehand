@@ -167,6 +167,34 @@ def _params(lease: Lease) -> dict[str, Any]:
     return {"run_id": lease.run_id, "worker_id": lease.worker_id, "token": lease.fencing_token}
 
 
+_FINISHED_UNDER_SQL = text(
+    """
+    SELECT 1 FROM workflow_runs
+     WHERE id = :run_id AND fencing_token = :token
+       AND status NOT IN ('queued', 'running', 'dead_lettered')
+    """
+)
+
+
+def finished_under_lease(session_factory: Callable[[], Session], lease: Lease) -> bool:
+    """Whether a refused renewal only means the run already ended under this lease.
+
+    ``finish()`` commits the terminal state (and clears the lease) before the
+    orchestrator emits ``run_completed`` and stops the heartbeat. A tick in that
+    window is refused; it must not mark the lease lost, or the emitter would
+    suppress the run's terminal events (a race the Phase 26 clean-install
+    check surfaced). A takeover always bumps the fencing token, and the only
+    other writer that ends a running run is the dead-letter path (which needs
+    an expired lease, so it is excluded): a terminal row that still carries
+    our token was finished by this worker.
+    """
+    db = session_factory()
+    try:
+        return db.execute(_FINISHED_UNDER_SQL, {"run_id": lease.run_id, "token": lease.fencing_token}).first() is not None
+    finally:
+        db.close()
+
+
 def renew_lease(session_factory: Callable[[], Session], lease: Lease) -> bool:
     """Extend the lease from a *separate* session (heartbeat thread).
 

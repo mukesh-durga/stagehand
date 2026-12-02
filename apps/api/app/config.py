@@ -3,7 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Per-deployment-mode defaults for the optional mode flags. An explicitly-set env
@@ -102,6 +102,16 @@ class Settings(BaseSettings):
     worker_enabled: bool | None = None
     hosted_demo_execution: bool | None = None
     trace_storage: str | None = None  # "clickhouse" | "postgres"
+
+    @field_validator("clickhouse_enabled", "worker_enabled", "hosted_demo_execution", "trace_storage",
+                     "cookie_secure", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, v: object) -> object:
+        # .env.example leaves these blank ("use the mode default"). A blank
+        # value used to fail boolean parsing, so a fresh install did not start
+        # (found by the Phase 26 clean-install check).
+        return None if v == "" else v
+
     # AI provider selection. "mock" forces the deterministic provider (hosted demo).
     ai_provider: str = "mock"
 
