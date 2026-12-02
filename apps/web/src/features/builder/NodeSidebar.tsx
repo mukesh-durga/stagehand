@@ -1,39 +1,64 @@
-import { Plus } from "lucide-react";
+import { GripVertical } from "lucide-react";
+import type { DragEvent } from "react";
 
+import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 import type { WorkflowNodeType } from "@/types";
 
 import { NODE_META, NODE_TYPES_ORDER } from "./nodeMeta";
 
+/** MIME type carried by palette drags; the canvas drop handler reads it. */
+export const NODE_DRAG_MIME = "application/x-stagehand-node";
+
 interface NodeSidebarProps {
   onAddNode: (type: WorkflowNodeType) => void;
 }
 
+/** Node palette: click to add at a free spot, or drag onto the canvas. */
 export function NodeSidebar({ onAddNode }: NodeSidebarProps) {
+  const onDragStart = (e: DragEvent, type: WorkflowNodeType) => {
+    e.dataTransfer.setData(NODE_DRAG_MIME, type);
+    e.dataTransfer.effectAllowed = "move";
+  };
+
   return (
-    <aside className="flex w-48 shrink-0 flex-col gap-2 rounded-lg border border-border bg-card p-3">
-      <span className="px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        Add node
-      </span>
-      {NODE_TYPES_ORDER.map((type) => {
+    <aside aria-label="Node palette" className="flex w-56 shrink-0 flex-col gap-1 overflow-y-auto rounded-xl border border-border bg-surface p-2">
+      <span className="eyebrow px-2 pb-1 pt-1.5">Nodes</span>
+      {NODE_TYPES_ORDER.map((type, i) => {
         const meta = NODE_META[type];
         const Icon = meta.icon;
         return (
           <button
             key={type}
+            type="button"
+            draggable
+            aria-label={meta.label}
+            onDragStart={(e) => onDragStart(e, type)}
             onClick={() => onAddNode(type)}
             className={cn(
-              "flex items-center gap-2 rounded-md border border-l-4 border-border bg-background px-3 py-2 text-sm",
-              "transition-colors hover:bg-secondary",
-              meta.accent,
+              "group flex items-start gap-2.5 rounded-lg border border-transparent px-2 py-2 text-left",
+              "transition-colors duration-fast hover:border-border hover:bg-surface-raised",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet/60",
+              "cursor-grab active:cursor-grabbing",
             )}
           >
-            <Icon className={cn("h-4 w-4", meta.accent.split(" ").pop())} />
-            <span className="text-foreground">{meta.label}</span>
-            <Plus className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
+            <span className={cn("mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset", meta.chip)}>
+              <Icon className="size-3.5" aria-hidden="true" />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+                {meta.label}
+                <Kbd className="ml-auto opacity-0 transition-opacity group-hover:opacity-100">{i + 1}</Kbd>
+              </span>
+              <span className="text-xs leading-snug text-subtle">{meta.description}</span>
+            </span>
+            <GripVertical className="mt-1 size-3.5 shrink-0 text-subtle opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true" />
           </button>
         );
       })}
+      <p className="mt-auto px-2 pb-1 pt-3 text-2xs leading-relaxed text-subtle">
+        Drag onto the canvas, or press <Kbd>1</Kbd>–<Kbd>5</Kbd>. Connect handles to wire nodes.
+      </p>
     </aside>
   );
 }

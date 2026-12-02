@@ -13,6 +13,19 @@ export interface BuilderNodeData extends Record<string, unknown> {
   config: WorkflowNodeConfig;
   /** Live execution status from trace events (UI-only, not persisted). */
   runStatus?: NodeRunStatus;
+  /** Compact live details for the canvas (Phase 32; UI-only). */
+  run?: NodeRunBadge;
+}
+
+/** What the canvas shows besides the phase: retries, recovery, tools, model. */
+export interface NodeRunBadge {
+  retries: number;
+  /** node_started count: > 1 means the step was re-executed after an interruption. */
+  starts: number;
+  toolCalls: number;
+  activeTool?: string;
+  model?: string;
+  latencyMs?: number;
 }
 
 export type BuilderNode = Node<BuilderNodeData>;

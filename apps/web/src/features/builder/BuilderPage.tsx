@@ -8,18 +8,24 @@ import {
   ReactFlow,
   useEdgesState,
   useNodesState,
+  BackgroundVariant,
   type Connection,
   type NodeTypes,
+  type ReactFlowInstance,
 } from "@xyflow/react";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle, Loader2, MousePointerClick } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
+import { Dialog } from "@/components/ui/dialog";
+import { Kbd } from "@/components/ui/kbd";
 import {
   ApiError,
+  cancelRun,
   createRun,
   createWorkflow,
   getWorkflow,
+  getWorkflowVersions,
   updateWorkflow,
 } from "@/lib/api";
 import { executionSummary, type NodeStates } from "@/lib/runTrace";
@@ -28,6 +34,7 @@ import type {
   TraceEvent,
   WorkflowNodeConfig,
   WorkflowNodeType,
+  WorkflowVersion,
 } from "@/types";
 
 import { BuilderTopBar } from "./BuilderTopBar";
@@ -35,9 +42,9 @@ import { CustomNode } from "./CustomNode";
 import { fromWorkflowGraph, toWorkflowGraph, type BuilderEdge, type BuilderNode } from "./graph";
 import { LiveTracePanel } from "./LiveTracePanel";
 import { applyNodeStates, decorateEdges } from "./liveRun";
-import { NODE_META } from "./nodeMeta";
+import { NODE_META, NODE_TYPES_ORDER } from "./nodeMeta";
 import { NodeConfigPanel } from "./NodeConfigPanel";
-import { NodeSidebar } from "./NodeSidebar";
+import { NODE_DRAG_MIME, NodeSidebar } from "./NodeSidebar";
 import { validateWorkflow } from "./validation";
 import { useRunTrace } from "../runs/useRunTrace";
 
@@ -49,6 +56,27 @@ const nodeTypes: NodeTypes = {
   output: CustomNode,
 };
 
+/** Run statuses during which the builder offers Stop instead of a fresh Run. */
+const ACTIVE_RUN = new Set(["queued", "running", "recovered · running", "cancelling"]);
+
+const SHORTCUTS: [string[], string][] = [
+  [["mod", "S"], "Save the workflow (creates a new version)"],
+  [["mod", "↵"], "Run with the current run input"],
+  [["1", "–", "5"], "Add Input, Agent, Tool, Router or Output"],
+  [["mod", "D"], "Duplicate the selected node"],
+  [["⌫"], "Delete the selected node or edge"],
+  [["F"], "Fit the graph to the view"],
+  [["Esc"], "Clear the selection"],
+  [["?"], "Show these shortcuts"],
+];
+
+const isTyping = (t: EventTarget | null) =>
+  t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
+
+/** Graph + metadata as saved; compared to detect unsaved edits. */
+const snapshotOf = (name: string, description: string, nodes: BuilderNode[], edges: BuilderEdge[]) =>
+  JSON.stringify([name, description, toWorkflowGraph(nodes, edges)]);
+
 export function BuilderPage() {
   const { workflowId } = useParams<{ workflowId: string }>();
   const navigate = useNavigate();
@@ -57,6 +85,12 @@ export function BuilderPage() {
   const [edges, setEdges, onEdgesChange] = useEdgesState<BuilderEdge>([]);
   const [loading, setLoading] = useState<boolean>(Boolean(workflowId));
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [versions, setVersions] = useState<WorkflowVersion[]>([]);
+  const [loadedVersion, setLoadedVersion] = useState<number | null>(null);
+  const [savedSnapshot, setSavedSnapshot] = useState<string | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const flow = useRef<ReactFlowInstance<BuilderNode, BuilderEdge> | null>(null);
 
   const {
     workflowName,
@@ -73,9 +107,12 @@ export function BuilderPage() {
   // Load existing workflow (or start empty for /workflows/new).
   useEffect(() => {
     reset();
+    setVersions([]);
+    setLoadedVersion(null);
     if (!workflowId) {
       setNodes([]);
       setEdges([]);
+      setSavedSnapshot(snapshotOf("", "", [], []));
       setLoading(false);
       return;
     }
@@ -87,14 +124,36 @@ export function BuilderPage() {
         const converted = fromWorkflowGraph(wf.graph);
         setNodes(converted.nodes);
         setEdges(converted.edges);
+        setLoadedVersion(wf.current_version_number);
+        setSavedSnapshot(snapshotOf(wf.name, wf.description ?? "", converted.nodes, converted.edges));
         setLoadError(null);
       })
       .catch((err) =>
         setLoadError(err instanceof Error ? err.message : "Failed to load workflow."),
       )
       .finally(() => setLoading(false));
+    getWorkflowVersions(workflowId).then(setVersions).catch(() => setVersions([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workflowId]);
+
+  // Live validation and unsaved-change tracking.
+  const graph = useMemo(() => toWorkflowGraph(nodes, edges), [nodes, edges]);
+  const liveIssues = useMemo(() => validateWorkflow(workflowName, graph), [workflowName, graph]);
+  const dirty = savedSnapshot !== null && snapshotOf(workflowName, workflowDescription, nodes, edges) !== savedSnapshot;
+
+  const handleSelectVersion = useCallback(
+    (versionNumber: number) => {
+      const v = versions.find((x) => x.version_number === versionNumber);
+      if (!v) return;
+      const converted = fromWorkflowGraph(v.graph);
+      setNodes(converted.nodes);
+      setEdges(converted.edges);
+      setLoadedVersion(versionNumber);
+      setSelectedNodeId(null);
+      requestAnimationFrame(() => flow.current?.fitView({ padding: 0.2, duration: 300 }));
+    },
+    [versions, setNodes, setEdges, setSelectedNodeId],
+  );
 
   // --- live run / trace state ---
   const [runId, setRunId] = useState<string | null>(null);
@@ -183,7 +242,7 @@ export function BuilderPage() {
         runMaxCostUsd.trim() !== "" && Number.isFinite(maxCost) && maxCost > 0 ? { max_cost_usd: maxCost } : undefined,
       );
       setRunId(run.id);
-      setRunStatus(run.status);
+      setRunStatus((cur) => (cur === "queued" ? run.status : cur));
     } catch (err) {
       clearNodeRunStatuses();
       // 429 = admission control: the queue is full; the message carries retry guidance.
@@ -193,6 +252,19 @@ export function BuilderPage() {
       ]);
     }
   }, [workflowId, clearNodeRunStatuses, markAllWaiting, setValidationErrors]);
+
+  const handleCancelRun = useCallback(async () => {
+    if (!runId) return;
+    setCancelling(true);
+    try {
+      await cancelRun(runId);
+      setRunStatus((cur) => (ACTIVE_RUN.has(cur) ? "cancelling" : cur));
+    } catch (err) {
+      setValidationErrors([err instanceof ApiError ? err.message : "Failed to cancel the run."]);
+    } finally {
+      setCancelling(false);
+    }
+  }, [runId, setValidationErrors]);
 
   const onConnect = useCallback(
     (connection: Connection) => {
@@ -211,11 +283,11 @@ export function BuilderPage() {
   );
 
   const handleAddNode = useCallback(
-    (type: WorkflowNodeType) => {
+    (type: WorkflowNodeType, at?: { x: number; y: number }) => {
       const id = `${type}-${crypto.randomUUID().slice(0, 8)}`;
       setNodes((nds) => {
         const count = nds.length;
-        const position = {
+        const position = at ?? {
           x: 80 + (count % 4) * 210,
           y: 80 + Math.floor(count / 4) * 130,
         };
@@ -223,14 +295,49 @@ export function BuilderPage() {
           id,
           type,
           position,
+          selected: true,
           data: { config: NODE_META[type].defaultConfig() },
         };
-        return [...nds, node];
+        return [...nds.map((n) => (n.selected ? { ...n, selected: false } : n)), node];
       });
       setSelectedNodeId(id);
     },
     [setNodes, setSelectedNodeId],
   );
+
+  // Drag from the palette, drop on the canvas at the pointer.
+  const onDragOver = useCallback((e: React.DragEvent) => {
+    if (!e.dataTransfer.types.includes(NODE_DRAG_MIME)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  }, []);
+  const onDrop = useCallback(
+    (e: React.DragEvent) => {
+      const type = e.dataTransfer.getData(NODE_DRAG_MIME) as WorkflowNodeType;
+      if (!type || !(type in NODE_META) || !flow.current) return;
+      e.preventDefault();
+      const p = flow.current.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+      handleAddNode(type, { x: p.x - 94, y: p.y - 24 });
+    },
+    [handleAddNode],
+  );
+
+  const handleDuplicate = useCallback(() => {
+    const src = nodes.find((n) => n.id === selectedNodeId);
+    if (!src) return;
+    const id = `${src.type}-${crypto.randomUUID().slice(0, 8)}`;
+    setNodes((nds) => [
+      ...nds.map((n) => (n.selected ? { ...n, selected: false } : n)),
+      {
+        id,
+        type: src.type,
+        position: { x: src.position.x + 32, y: src.position.y + 32 },
+        selected: true,
+        data: { config: structuredClone(src.data.config) },
+      },
+    ]);
+    setSelectedNodeId(id);
+  }, [nodes, selectedNodeId, setNodes, setSelectedNodeId]);
 
   const handleConfigChange = useCallback(
     (patch: Partial<WorkflowNodeConfig>) => {
@@ -274,8 +381,11 @@ export function BuilderPage() {
 
     try {
       if (workflowId) {
-        await updateWorkflow(workflowId, payload);
+        const saved = await updateWorkflow(workflowId, payload);
+        setSavedSnapshot(snapshotOf(workflowName, workflowDescription, nodes, edges));
+        setLoadedVersion(saved.current_version_number);
         setSaveStatus("saved");
+        getWorkflowVersions(workflowId).then(setVersions).catch(() => undefined);
       } else {
         const created = await createWorkflow(payload);
         setSaveStatus("saved");
@@ -299,6 +409,35 @@ export function BuilderPage() {
   ]);
 
   const selectedNode = nodes.find((n) => n.id === selectedNodeId) ?? null;
+  const runActive = runId !== null && ACTIVE_RUN.has(runStatus);
+
+  // Keyboard shortcuts. Modifier shortcuts work everywhere; single keys only
+  // when focus is not in a field.
+  const keys = useRef({ handleSave, handleRun, handleAddNode, handleDuplicate, runActive, canRun: Boolean(workflowId) });
+  keys.current = { handleSave, handleRun, handleAddNode, handleDuplicate, runActive, canRun: Boolean(workflowId) };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const k = keys.current;
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        void k.handleSave();
+      } else if (mod && e.key === "Enter") {
+        e.preventDefault();
+        if (k.canRun && !k.runActive) void k.handleRun();
+      } else if (mod && e.key.toLowerCase() === "d" && !isTyping(e.target)) {
+        e.preventDefault();
+        k.handleDuplicate();
+      } else if (!mod && !e.altKey && !isTyping(e.target)) {
+        if (e.key === "?") setShortcutsOpen(true);
+        else if (e.key === "Escape") setSelectedNodeId(null);
+        else if (e.key === "f" || e.key === "F") flow.current?.fitView({ padding: 0.2, duration: 300 });
+        else if (/^[1-5]$/.test(e.key)) k.handleAddNode(NODE_TYPES_ORDER[Number(e.key) - 1]);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [setSelectedNodeId]);
 
   return (
     <div className="flex h-full flex-col gap-3">
@@ -306,7 +445,16 @@ export function BuilderPage() {
         onSave={() => void handleSave()}
         onBack={() => navigate("/workflows")}
         onRun={() => void handleRun()}
+        onCancelRun={() => void handleCancelRun()}
+        onShowShortcuts={() => setShortcutsOpen(true)}
+        onSelectVersion={handleSelectVersion}
         canRun={Boolean(workflowId)}
+        runActive={runActive}
+        cancelling={cancelling}
+        issues={liveIssues}
+        dirty={dirty}
+        versions={versions}
+        loadedVersion={loadedVersion}
       />
 
       {loadError && (
@@ -319,7 +467,7 @@ export function BuilderPage() {
       <div className="flex min-h-0 flex-1 gap-3">
         <NodeSidebar onAddNode={handleAddNode} />
 
-        <div className="relative min-w-0 flex-1 overflow-hidden rounded-lg border border-border bg-card">
+        <div className="relative min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-surface-sunken" onDragOver={onDragOver} onDrop={onDrop}>
           {loading ? (
             <div className="flex h-full items-center justify-center text-muted-foreground">
               <Loader2 className="h-5 w-5 animate-spin" />
@@ -334,13 +482,29 @@ export function BuilderPage() {
               onConnect={onConnect}
               onNodeClick={(_, node) => setSelectedNodeId(node.id)}
               onPaneClick={() => setSelectedNodeId(null)}
+              onInit={(instance) => { flow.current = instance; }}
               fitView
+              fitViewOptions={{ padding: 0.2, maxZoom: 1.2 }}
               colorMode="dark"
+              proOptions={{ hideAttribution: true }}
             >
-              <Background />
-              <Controls />
-              <MiniMap pannable zoomable />
+              <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="hsl(var(--border-strong))" />
+              <Controls showInteractive={false} />
+              <MiniMap pannable zoomable nodeStrokeWidth={2} nodeColor="hsl(var(--surface-overlay))" />
             </ReactFlow>
+          )}
+          {!loading && nodes.length === 0 && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div className="flex max-w-xs animate-fade-up flex-col items-center gap-2 text-center">
+                <span className="flex size-10 items-center justify-center rounded-xl bg-violet/10 text-accent-foreground ring-1 ring-inset ring-violet/25">
+                  <MousePointerClick className="size-5" />
+                </span>
+                <p className="text-sm font-medium text-foreground">Start with an Input node</p>
+                <p className="text-xs leading-relaxed text-subtle">
+                  Drag nodes from the palette, or press <Kbd>1</Kbd>–<Kbd>5</Kbd>. A runnable workflow goes from an Input to an Output.
+                </p>
+              </div>
+            </div>
           )}
         </div>
 
@@ -364,6 +528,19 @@ export function BuilderPage() {
           onClose={() => setRunId(null)}
         />
       )}
+
+      <Dialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} title="Keyboard shortcuts" description="Single-key shortcuts work when focus is not in a text field.">
+        <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2.5 text-sm">
+          {SHORTCUTS.map(([combo, what]) => (
+            <div key={what} className="contents">
+              <dt className="flex items-center gap-1">
+                {combo.map((c) => (c === "–" ? <span key={c} className="text-subtle">–</span> : <Kbd key={c}>{c === "mod" ? (/Mac/.test(navigator.platform) ? "⌘" : "Ctrl") : c}</Kbd>))}
+              </dt>
+              <dd className="text-muted-foreground">{what}</dd>
+            </div>
+          ))}
+        </dl>
+      </Dialog>
     </div>
   );
 }

@@ -1,86 +1,123 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
+import { RotateCcw, Wrench } from "lucide-react";
+import { memo } from "react";
 
+import { STATE_TONES, StatusDot, type ExecState } from "@/components/ui/status";
 import { cn } from "@/lib/utils";
 import type { WorkflowNodeType } from "@/types";
 
-import { NODE_META } from "./nodeMeta";
 import type { BuilderNode } from "./graph";
+import { NODE_META } from "./nodeMeta";
 
-export function CustomNode({ type, data, selected }: NodeProps<BuilderNode>) {
+/** Canvas state from the live phase plus retry/recovery details (Phase 32). */
+function visualState(phase: string | undefined, retries: number, starts: number): { state: ExecState; label: string } | null {
+  if (!phase) return null;
+  switch (phase) {
+    case "running": return retries > 0 ? { state: "retrying", label: `retry ${retries}` } : starts > 1 ? { state: "recovered", label: "resuming" } : { state: "running", label: "running" };
+    case "completed": return starts > 1 ? { state: "recovered", label: "recovered" } : { state: "completed", label: "completed" };
+    case "reused": return { state: "recovered", label: "checkpoint" };
+    case "failed": return { state: "failed", label: "failed" };
+    case "skipped": return { state: "skipped", label: "skipped" };
+    case "cancelled": return { state: "cancelled", label: "cancelled" };
+    case "needs_reconciliation": return { state: "reconciliation", label: "reconcile" };
+    case "waiting": case "not_run": return { state: "waiting", label: phase.replace("_", " ") };
+    default: return { state: "idle", label: phase };
+  }
+}
+
+function summary(type: WorkflowNodeType, c: Record<string, unknown>): string | null {
+  if (type === "agent") {
+    const tools = Array.isArray(c.allowedTools) ? c.allowedTools.length : 0;
+    const policy = String(c.modelPolicy ?? "adaptive");
+    return `${policy}${tools ? ` · ${tools} tool${tools > 1 ? "s" : ""}` : ""}${c.agentMode === "dynamic" || c.maxSteps ? " · loop" : ""}`;
+  }
+  if (type === "tool") return c.toolName ? String(c.toolName) : "choose a tool";
+  if (type === "input") return c.inputKey ? `key: ${String(c.inputKey)}` : "run input";
+  if (type === "output") return c.outputKey ? `key: ${String(c.outputKey)}` : "final result";
+  return null;
+}
+
+export const CustomNode = memo(function CustomNode({ type, data, selected }: NodeProps<BuilderNode>) {
   const nodeType = type as WorkflowNodeType;
   const meta = NODE_META[nodeType];
   const Icon = meta.icon;
-  const label = data.config.label || meta.label;
-
+  const config = data.config as Record<string, unknown>;
+  const label = (config.label as string) || meta.label;
   const showTarget = nodeType !== "input";
   const showSource = nodeType !== "output";
   const branches = nodeType === "router" ? (data.config.branches ?? []) : [];
+  const run = data.run;
+  const vis = visualState(data.runStatus, run?.retries ?? 0, run?.starts ?? 0);
+  const tone = vis ? STATE_TONES[vis.state] : null;
+  const sub = summary(nodeType, config);
 
   return (
     <div
+      data-state={vis?.state}
       className={cn(
-        "min-w-[160px] rounded-md border border-l-4 bg-card px-3 py-2 shadow-sm",
-        meta.accent,
-        selected ? "ring-2 ring-ring" : "border-border",
+        "group relative min-w-[188px] max-w-[240px] rounded-xl border bg-surface/95 shadow-e2 backdrop-blur transition-[border-color,box-shadow,opacity] duration-base",
+        selected ? "border-violet/70 shadow-glow" : "border-border hover:border-border-strong",
+        vis?.state === "running" && "border-violet/60 shadow-glow",
+        vis?.state === "retrying" && "border-warning/60",
+        vis?.state === "recovered" && "border-cyan/60 shadow-glow-cyan",
+        vis?.state === "failed" && "border-destructive/60",
+        vis?.state === "reconciliation" && "border-warning/60",
+        vis?.state === "skipped" && "opacity-45",
       )}
     >
-      {showTarget && (
-        <Handle type="target" position={Position.Left} className="!h-2 !w-2 !bg-muted-foreground" />
-      )}
-
-      <div className="flex items-center gap-2">
-        <Icon className={cn("h-4 w-4", meta.accent.split(" ").pop())} />
-        <div className="flex flex-col">
-          <span className="text-sm font-medium leading-tight text-card-foreground">
-            {label}
-          </span>
-          <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
-            {meta.label}
-          </span>
+      {showTarget && <Handle type="target" position={Position.Left} className="!size-2.5 !border-2 !border-surface !bg-border-strong" />}
+      <div className="flex items-center gap-2.5 px-3 py-2.5">
+        <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset", meta.chip)}>
+          <Icon className="size-3.5" aria-hidden="true" />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-[13px] font-medium leading-tight text-foreground">{label}</span>
+          <span className="truncate font-mono text-[10px] leading-tight text-subtle">{sub ?? meta.label.toLowerCase()}</span>
         </div>
-        {data.runStatus && (
-          <span
-            data-testid="node-status"
-            data-status={data.runStatus}
-            className={cn(
-              "ml-auto rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase",
-              data.runStatus === "running" && "animate-pulse bg-primary/20 text-primary",
-              data.runStatus === "completed" && "bg-success/20 text-success",
-              data.runStatus === "reused" && "bg-success/10 text-success",
-              data.runStatus === "failed" && "bg-destructive/20 text-destructive",
-              data.runStatus === "needs_reconciliation" && "bg-amber-500/20 text-amber-500",
-              (data.runStatus === "waiting" ||
-                data.runStatus === "skipped" ||
-                data.runStatus === "cancelled" ||
-                data.runStatus === "not_run") &&
-                "bg-secondary text-muted-foreground",
-            )}
-          >
-            {String(data.runStatus).replace("_", " ")}
-          </span>
-        )}
       </div>
-
-      {showSource && branches.length === 0 && (
-        <Handle type="source" position={Position.Right} className="!h-2 !w-2 !bg-muted-foreground" />
+      {(vis || run?.activeTool || (run && run.toolCalls > 0)) && (
+        <div className="flex items-center gap-1.5 border-t border-border/70 px-3 py-1.5">
+          {vis && tone && (
+            <span
+              data-testid="node-status"
+              data-status={data.runStatus}
+              className={cn("inline-flex items-center gap-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide", tone.bg, tone.text)}
+            >
+              <StatusDot state={vis.state} className="size-1.5" />
+              {vis.label}
+            </span>
+          )}
+          {run && run.retries > 0 && vis?.state !== "retrying" && (
+            <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-warning" title={`${run.retries} retries`}><RotateCcw className="size-2.5" />{run.retries}</span>
+          )}
+          {run && run.toolCalls > 0 && (
+            <span className={cn("ml-auto inline-flex items-center gap-1 rounded-md px-1 font-mono text-[10px]", run.activeTool ? "bg-amber-500/15 text-amber-300" : "text-subtle")}
+                  title={run.activeTool ? `calling ${run.activeTool}` : `${run.toolCalls} tool calls`}>
+              <Wrench className={cn("size-2.5", run.activeTool && "animate-spin-slow")} />
+              {run.activeTool ?? run.toolCalls}
+            </span>
+          )}
+          {run?.latencyMs != null && !run.activeTool && !(run.toolCalls > 0) && (
+            <span className="ml-auto font-mono text-[10px] text-subtle">{run.latencyMs >= 1000 ? `${(run.latencyMs / 1000).toFixed(1)}s` : `${run.latencyMs}ms`}</span>
+          )}
+        </div>
       )}
+      {showSource && branches.length === 0 && <Handle type="source" position={Position.Right} className="!size-2.5 !border-2 !border-surface !bg-border-strong" />}
       {branches.length > 0 && (
         // One output handle per branch; edges remember which branch they leave from.
-        <div className="mt-2 flex flex-col items-end gap-1 border-t border-border pt-1">
+        <div className="flex flex-col items-end gap-1 border-t border-border/70 px-3 py-1.5">
           {branches.map((b) => (
-            <div key={b.id} className="relative pr-2 text-[10px] text-muted-foreground">
+            <div key={b.id} className="relative pr-1 font-mono text-[10px] text-muted-foreground">
               {b.label || b.id}
-              {data.config.default === b.id && " (default)"}
-              <Handle
-                id={b.id}
-                type="source"
-                position={Position.Right}
-                className="!-right-[14px] !h-2 !w-2 !bg-amber-500"
-              />
+              {data.config.default === b.id && <span className="text-subtle"> · default</span>}
+              <Handle id={b.id} type="source" position={Position.Right} className="!-right-[17px] !size-2.5 !border-2 !border-surface !bg-pink-400" />
             </div>
           ))}
         </div>
       )}
+      {vis?.state === "running" && (
+        <span aria-hidden="true" className="pointer-events-none absolute -inset-px rounded-xl ring-1 ring-violet/40 animate-pulse" />
+      )}
     </div>
   );
-}
+});

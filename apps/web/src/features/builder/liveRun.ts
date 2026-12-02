@@ -1,7 +1,21 @@
 import type { NodeStates } from "@/lib/runTrace";
 import type { NodeRunStatus } from "@/types";
 
-import type { BuilderEdge, BuilderNode } from "./graph";
+import type { NodeRunState } from "@/lib/runTrace";
+
+import type { BuilderEdge, BuilderNode, NodeRunBadge } from "./graph";
+
+function badgeOf(s: NodeRunState): NodeRunBadge {
+  const active = [...s.toolCalls].reverse().find((c) => c.status === "running");
+  return {
+    retries: s.retries, starts: s.starts, toolCalls: s.toolCalls.length, activeTool: active?.tool,
+    model: s.models[s.models.length - 1], latencyMs: s.latencyMs,
+  };
+}
+
+const sameBadge = (a: NodeRunBadge | undefined, b: NodeRunBadge) =>
+  !!a && a.retries === b.retries && a.starts === b.starts && a.toolCalls === b.toolCalls &&
+  a.activeTool === b.activeTool && a.model === b.model && a.latencyMs === b.latencyMs;
 
 /**
  * Apply per-node run state to the canvas. Only nodes whose state object
@@ -13,9 +27,11 @@ export function applyNodeStates(nodes: BuilderNode[], prev: NodeStates, next: No
   let changed = false;
   const out = nodes.map((n) => {
     const s = next[n.id];
-    if (!s || s === prev[n.id] || n.data.runStatus === s.phase) return n;
+    if (!s || s === prev[n.id]) return n;
+    const run = badgeOf(s);
+    if (n.data.runStatus === s.phase && sameBadge(n.data.run, run)) return n;
     changed = true;
-    return { ...n, data: { ...n.data, runStatus: s.phase as NodeRunStatus } };
+    return { ...n, data: { ...n.data, runStatus: s.phase as NodeRunStatus, run } };
   });
   return changed ? out : nodes;
 }

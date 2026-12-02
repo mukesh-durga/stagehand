@@ -57,7 +57,7 @@ export function LiveTracePanel({
             {runStatus}
           </Badge>
           <StreamStatus state={stream} detail={streamDetail} onRetry={onRetry} />
-          {running > 1 && <span className="text-xs text-primary">{running} branches running</span>}
+          {running > 1 && <span className="text-xs text-accent-foreground">{running} branches running</span>}
           <span className="hidden text-xs text-muted-foreground md:inline">
             {[
               summary.peakParallel > 1 && `peak ${summary.peakParallel} parallel`,
