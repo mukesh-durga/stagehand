@@ -1,22 +1,43 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 
 import { AppShell } from "@/components/layout/AppShell";
-import { BuilderPage } from "@/features/builder/BuilderPage";
-import { DashboardPage } from "@/features/dashboard/DashboardPage";
+import { LoadingBlock } from "@/components/ui/loading";
 import { LandingPage } from "@/features/public/LandingPage";
 import { SignInPage } from "@/features/public/SignInPage";
 import { SignUpPage } from "@/features/public/SignUpPage";
-import { OpsPage } from "@/features/ops/OpsPage";
-import { RoutingPage } from "@/features/routing/RoutingPage";
-import { TemplatesPage } from "@/features/templates/TemplatesPage";
-import { UsagePage } from "@/features/usage/UsagePage";
-import { RunDetailPage } from "@/features/runs/RunDetailPage";
-import { RunDiffPage } from "@/features/runs/RunDiffPage";
-import { RunsListPage } from "@/features/runs/RunsListPage";
-import { SettingsPage } from "@/features/settings/SettingsPage";
-import { WorkflowsPage } from "@/features/workflows/WorkflowsPage";
 import { SIGNED_OUT_EVENT, getToken, hasSession, refreshAccessToken } from "@/lib/auth";
+
+/**
+ * Code splitting (Phase 36). The landing and auth pages are in the entry
+ * chunk; every app page loads on demand. The builder and run debugger pull in
+ * React Flow only when they are opened.
+ */
+const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
+  lazy(() => load().then((m) => ({ default: m[name] })));
+
+const DashboardPage = page(() => import("@/features/dashboard/DashboardPage"), "DashboardPage");
+const WorkflowsPage = page(() => import("@/features/workflows/WorkflowsPage"), "WorkflowsPage");
+const BuilderPage = page(() => import("@/features/builder/BuilderPage"), "BuilderPage");
+const RunsListPage = page(() => import("@/features/runs/RunsListPage"), "RunsListPage");
+const RunDetailPage = page(() => import("@/features/runs/RunDetailPage"), "RunDetailPage");
+const RunDiffPage = page(() => import("@/features/runs/RunDiffPage"), "RunDiffPage");
+const RoutingPage = page(() => import("@/features/routing/RoutingPage"), "RoutingPage");
+const DemosPage = page(() => import("@/features/demos/DemosPage"), "DemosPage");
+const OpsPage = page(() => import("@/features/ops/OpsPage"), "OpsPage");
+const TemplatesPage = page(() => import("@/features/templates/TemplatesPage"), "TemplatesPage");
+const UsagePage = page(() => import("@/features/usage/UsagePage"), "UsagePage");
+const SettingsPage = page(() => import("@/features/settings/SettingsPage"), "SettingsPage");
+const DesignSystemPage = page(() => import("@/features/design/DesignSystemPage"), "DesignSystemPage");
+
+/** Pages inside the shell suspend here, so the sidebar and header stay put while a chunk loads. */
+function PageSuspense() {
+  return (
+    <Suspense fallback={<LoadingBlock label="Loading page…" />}>
+      <Outlet />
+    </Suspense>
+  );
+}
 
 /**
  * Route guard. The access token lives in memory, so after a reload it is
@@ -62,6 +83,7 @@ export function App() {
       {/* App pages — require the local auth flag; unauthed users go to /signin. */}
       <Route element={<RequireAuth />}>
         <Route element={<AppShell />}>
+          <Route element={<PageSuspense />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/workflows" element={<WorkflowsPage />} />
           <Route path="/workflows/new" element={<BuilderPage />} />
@@ -74,7 +96,10 @@ export function App() {
           <Route path="/templates" element={<TemplatesPage />} />
           <Route path="/usage" element={<UsagePage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/demos" element={<DemosPage />} />
+          <Route path="/design-system" element={<DesignSystemPage />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </Route>
         </Route>
       </Route>
     </Routes>
