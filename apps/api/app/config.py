@@ -149,6 +149,10 @@ class Settings(BaseSettings):
     cheap_model_name: str = ""
     strong_model_name: str = ""
     default_eval_model_name: str = ""
+    # Read by the worker; the API only reports them (GET /models, Phase 34).
+    model_provider: str = "auto"
+    routing_policy: str = "ucb1"
+    ucb_exploration_weight: float = 0.5
 
     # Run limits / defaults
     # Durable run queue (Redis Stream). Must match the worker's RUN_STREAM_KEY.

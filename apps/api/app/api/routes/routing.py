@@ -8,9 +8,15 @@ from sqlalchemy.orm import Session
 from app.api.authz import CurrentUser, owned_workflow_ids
 from app.db.postgres import get_db
 from app.schemas.routing import RoutingStatResponse
-from app.services import routing_service
+from app.services import model_catalog, routing_service
 
 router = APIRouter(tags=["routing"])
+
+
+@router.get("/models")
+def list_models(user: CurrentUser) -> dict:
+    """Configured model roles and provider availability (no secrets)."""
+    return model_catalog.catalog()
 
 
 @router.get("/routing/stats", response_model=list[RoutingStatResponse])

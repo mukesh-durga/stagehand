@@ -267,9 +267,10 @@ go to the new best model.
    - With 80 steps, the exploration cost is never paid back. That is what the
      matched simulation predicted (always-strong regret 0.6 vs 2.5–3.5 for
      learners).
-2. **What learning buys here is latency.** Learners cut mean latency by
-   29–34% against always-strong (790–873 ms vs 1,195 ms), at 0.04–0.09 lower
-   quality. Whether that trade is worth it depends on the weights. The default
+2. **What learning buys here is latency.** The c = 0.5 learners cut mean
+   latency by 27–34% against always-strong (790–873 ms vs 1,195 ms), at
+   0.04–0.09 lower quality. UCB1 with c = 1 was not faster (1,226 ms).
+   (Corrected in Phase 34: this sentence said 29–34% for all learners.) Whether that trade is worth it depends on the weights. The default
    weights (0.7 quality / 0.2 latency) say no for this workload.
 3. **Sliding window was the best learner,** as the matched simulation
    predicted (pre-registered parameters):
