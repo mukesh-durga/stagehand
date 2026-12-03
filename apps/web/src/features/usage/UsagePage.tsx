@@ -79,7 +79,7 @@ export function UsagePage() {
   }, [load]);
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-6">
+    <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1.5">
           <span className="index-label"><b>Operate</b><span aria-hidden="true">/</span>Usage</span>
@@ -92,7 +92,7 @@ export function UsagePage() {
           <Button variant="outline" onClick={() => void load()}>
             <RefreshCw className="h-3.5 w-3.5" /> Refresh
           </Button>
-          <Button onClick={() => void handleBackfill()} disabled={backfilling}>
+          <Button variant="outline" onClick={() => void handleBackfill()} disabled={backfilling} title="Rebuild usage events from past runs">
             {backfilling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
             Backfill usage
           </Button>
