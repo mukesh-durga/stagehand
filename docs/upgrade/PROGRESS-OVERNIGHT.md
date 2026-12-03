@@ -55,8 +55,8 @@
 | 59 ClickHouse | done: 59a spill (5ac754a); retention and incident doc | eeeda14 |
 | 60 deploy profile | done: docker-compose.cloud.yml, Caddy, .env.cloud.example, scripts/cloud/*, docs/deployment/cloud.md. Not deployed; no builds run | 741a93f |
 | 61 public security | done: SIGNUP_MODE/invite/MAX_USERS, COOKIE_PATH, session purge, wsBase, VITE_UPLOAD_BASE_URL, security.md section | 741a93f |
-| 62 UI integration | done: confirmations, a11y fixes, uploaded-content provenance; refinement list in docs/design-review/phase62-ui-integration.md. Browser suite not yet run (Phase 64) | see git log |
-| 63 dependencies | pending | |
+| 62 UI integration | done: confirmations, a11y fixes, uploaded-content provenance; refinement list in docs/design-review/phase62-ui-integration.md. Browser suite not yet run (Phase 64) | 83407cd |
+| 63 dependencies | done: pip-audit clean (API, worker), npm prod 0; dev 8→0 (vite 7.3.8, vitest 4.1.12, playwright 1.65.2); CSP fixes (relative /api base, blob: media); container rebuild deferred with commands | see git log |
 | 64 perf/test isolation | pending | |
 | 65 product journey | pending | |
 | 66 validation | pending | |
@@ -67,6 +67,8 @@
 
 | Time (local) | Operation | Waited | Held |
 |---|---|---|---|
+| 04:27 | `vite build` after the Vite 7 upgrade (Phase 63); memory 36% free before | 0 s (lock free) | ~3 s |
+| 04:28 | `vite build` with the same-origin settings, to a scratch outDir (Phase 63) | 0 s | ~3 s |
 
 ## Notes per phase
 

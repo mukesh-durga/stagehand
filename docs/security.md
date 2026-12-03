@@ -297,6 +297,71 @@ installed versions, and `npm audit --omit=dev`.
 After the upgrades, both Python environments and the web production
 dependencies report no known vulnerabilities.
 
+### Dependency review (2026-12-03, Phase 63)
+
+| Scope | Tool | Result |
+|---|---|---|
+| API Python environment (53 packages, exact installed versions) | `pip-audit 2.10.1` from a separate scratch venv, `-r <pip freeze> --no-deps` | No known vulnerabilities |
+| Worker Python environment (30 packages) | same | No known vulnerabilities |
+| Web production dependencies | `npm audit --omit=dev` | 0 vulnerabilities |
+| Web development tooling | `npm audit` | **8 before** (2 critical, 3 high, 3 moderate), **0 after** |
+
+The development advisories were in Vitest 2.1.9 (tinypool, `@vitest/mocker`,
+the UI server), the Vite 5.4.21 dev server (path traversal, `server.fs`
+bypasses, launch-editor on Windows, its esbuild dev server) and Playwright
+1.52 (browser downloads not verified). None of this code ships in the built
+site, but the dev server and test runner run on developer machines and in CI.
+
+Upgrades:
+
+| Package | From | To | Notes |
+|---|---|---|---|
+| vite | 5.4.21 | 7.3.8 | Needs Node 20.19+ or 22.12+. CI uses Node 20 (latest 20.x). Check the Vercel project's Node.js version (see the upgrade runbook). `@vitejs/plugin-react` 4.7 supports Vite 7. |
+| vitest | 2.1.9 | 4.1.12 | 4.1.12 is the first version without the mocker and tinypool advisories (3.2.7 still has both) |
+| @playwright/test | 1.52.0 | 1.65.2 | Locally the installed Google Chrome is used, so no browser download was needed |
+| @types/node | 20.17.10 | ^20.19.0 | Vite 7 peer range |
+
+- **Lockfile repair.** npm 10.9.2 crashed while resolving Vitest 4's
+  optional peers (`Cannot read properties of null (reading 'edgesOut')`).
+  The lockfile was produced with npm 11.21.3 through `npx`; the global npm
+  was not changed. The lockfile format is still v3. Only the build and test
+  tool packages changed; production packages kept their locked versions.
+- **Verified after the upgrade:** `tsc` for the app and the e2e specs, 89
+  unit tests, and `vite build` (1.6 s). The browser suite runs in Phase 64
+  and 66.
+
+#### Found while upgrading: two CSP defects (fixed)
+
+- **A relative API base broke the build.** `csp.mjs` called
+  `new URL(VITE_API_BASE_URL)`, which throws for `/api`, the same-origin
+  Vercel rewrite chosen in Phase 61. Relative bases now add nothing (they are
+  `'self'`). `VITE_WS_BASE_URL` and `VITE_UPLOAD_BASE_URL` add their origins
+  to `connect-src`.
+- **Audio previews were blocked in production builds.** `media-src 'self'`
+  does not match the `blob:` URLs the Files page plays audio from. It is now
+  `media-src 'self' blob:`.
+- Tests: `apps/web/src/lib/csp.test.ts` (they fail on the old module). A
+  build with `VITE_API_BASE_URL=/api VITE_WS_BASE_URL=wss://api.example.org`
+  emits `connect-src 'self' https://api.example.org wss://api.example.org`.
+
+#### Container packaging (not rebuilt tonight)
+
+- Both images run as a non-root user. `.env` and tests are excluded from the
+  build context.
+- **Technical debt.** `pip install .` resolves from `pyproject.toml` ranges
+  at build time, so an image can contain newer versions than the audited
+  venvs. Base images (`python:3.12-slim`, `debian:bookworm-slim`) are tags,
+  not digests. whisper.cpp is cloned by tag (`v1.9.5`), not by commit.
+- No image was rebuilt: the shared Docker VM has 2.9 GB and earlier builds
+  coincided with OOM kills ([clickhouse-stability.md](clickhouse-stability.md)).
+  To audit an image after building it on the deployment host:
+
+  ```bash
+  docker compose -f docker-compose.yml -f docker-compose.cloud.yml build api   # then worker, one at a time
+  docker compose -f docker-compose.yml -f docker-compose.cloud.yml run --rm --no-deps api pip freeze > api-image.txt
+  pip-audit -r api-image.txt --no-deps --disable-pip    # from any venv with pip-audit
+  ```
+
 ## Public access (Phase 61)
 
 ### Who can sign up

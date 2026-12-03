@@ -13,29 +13,45 @@
 // through the CSSOM, which style-src does not restrict, so 'unsafe-inline' is
 // not needed for styles either.
 
+/**
+ * Origins the app connects to. A relative base ("/api", a same-origin
+ * rewrite on the static host) is covered by 'self' and adds nothing; an
+ * absolute one adds its http(s) origin and the matching ws(s) origin.
+ * @param {string | undefined} base
+ * @returns {string[]}
+ */
+function originsOf(base) {
+  if (base && !/^[a-z][a-z0-9+.-]*:\/\//i.test(base)) return [];
+  const url = new URL(base || "http://localhost:8000");
+  const secure = url.protocol === "https:" || url.protocol === "wss:";
+  return [`${secure ? "https:" : "http:"}//${url.host}`, `${secure ? "wss:" : "ws:"}//${url.host}`];
+}
+
 /** @param {string | undefined} apiBaseUrl */
 export function apiOrigins(apiBaseUrl) {
-  const url = new URL(apiBaseUrl || "http://localhost:8000");
-  const ws = url.protocol === "https:" ? "wss:" : "ws:";
-  return [url.origin, `${ws}//${url.host}`];
+  return originsOf(apiBaseUrl);
 }
 
 /**
- * @param {{ apiBaseUrl?: string, forMeta?: boolean }} opts
+ * @param {{ apiBaseUrl?: string, wsBaseUrl?: string, uploadBaseUrl?: string, forMeta?: boolean }} opts
  * @returns {string}
  */
-export function buildCsp({ apiBaseUrl, forMeta = false } = {}) {
-  const [http, ws] = apiOrigins(apiBaseUrl);
+export function buildCsp({ apiBaseUrl, wsBaseUrl, uploadBaseUrl, forMeta = false } = {}) {
+  // Phase 61: with a same-origin /api rewrite, WebSockets (and optionally
+  // uploads) go straight to the API host, so those origins are allowed too.
+  const connect = [...originsOf(apiBaseUrl), ...(wsBaseUrl ? originsOf(wsBaseUrl) : []),
+    ...(uploadBaseUrl ? originsOf(uploadBaseUrl) : [])];
   const directives = {
     "default-src": ["'self'"],
     "script-src": ["'self'"],
     "style-src": ["'self'"],
     "img-src": ["'self'", "data:", "blob:"],
     "font-src": ["'self'", "data:"],
-    "connect-src": ["'self'", http, ws],
+    "connect-src": ["'self'", ...connect],
     "worker-src": ["'self'", "blob:"],
     "manifest-src": ["'self'"],
-    "media-src": ["'self'"],
+    // Audio previews play from blob: object URLs (the content endpoint needs the token).
+    "media-src": ["'self'", "blob:"],
     "object-src": ["'none'"],
     "frame-src": ["'none'"],
     "base-uri": ["'self'"],
@@ -47,10 +63,13 @@ export function buildCsp({ apiBaseUrl, forMeta = false } = {}) {
     .join("; ");
 }
 
-/** Headers for the static host (preview server; mirrored in vercel.json). */
-export function securityHeaders(apiBaseUrl) {
+/**
+ * Headers for the static host (preview server; mirrored in vercel.json).
+ * @param {{ apiBaseUrl?: string, wsBaseUrl?: string, uploadBaseUrl?: string }} bases
+ */
+export function securityHeaders(bases) {
   return {
-    "Content-Security-Policy": buildCsp({ apiBaseUrl }),
+    "Content-Security-Policy": buildCsp(bases),
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
