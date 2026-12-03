@@ -1,0 +1,94 @@
+# Multimodal and BYOK product experience refinement: tracker
+
+Started 2026-12-03 from `ddbfbbc` on `enhancement-iii`. Frontend and
+documentation only: no execution semantics, API or worker changes. Local
+commits, one per phase; no push, merge or deploy.
+
+**Resume point after a context compaction: the first row below that is not
+"done".** Read this file, then `git log --oneline -15`.
+
+## Standing rules (from the brief)
+
+- Shared machine: Stagehand, Onboard.dev and Veylattice have equal priority.
+  Browser suites and inference run under the `heavy` lock
+  (`/usr/bin/python3 /tmp/ai-dev-resource-locks/lockctl.py run heavy stagehand "<op>" -- <cmd>`),
+  Playwright workers = 1, no Docker/Colima/Ollama restarts, no prune, no new
+  model downloads.
+- Keep the Fable visual language (tokens, kinds, motion rules in
+  `docs/design-system.md` and `docs/design-review/motion.md`). No new
+  animation dependency. Live-run motion is driven by trace events only.
+- Never show a stored key. No fake pricing, plans or Stripe. No claim of
+  native audio understanding or cross-modal embeddings. Emulator-tested
+  providers are labelled as such.
+- Third-party design references (`docs/design-references/21`–`27`) stay
+  local, are never used in app pages, and are not deleted.
+- The macOS-voice speech samples are not to be published (internal checks
+  only) until their redistribution rights are verified.
+- Commits end with `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`.
+
+## Phases
+
+| Phase | Scope | Status | Commit |
+|---|---|---|---|
+| 69 | Inspection: service check, baseline captures (`docs/design-review/multimodal-refinement/before`), findings | done | see git log |
+| 70 | Shared kit: modality vocabulary (icons, labels), `ConfirmDialog`, capability chips, motion additions | pending | |
+| 71 | Builder: media node cards, typed connections, compatibility feedback, run-files dialog | pending | |
+| 72 | Files page: workspace layout, search, storage, retention, states | pending | |
+| 73 | Models and providers: sections, capability matrix, connection cards | pending | |
+| 74 | Usage and quota: who pays, reset, exhaustion actions | pending | |
+| 75 | Run debugger: media outputs, evidence, transcript, retrieval, routing decisions | pending | |
+| 76 | Landing page: multimodal positioning, hero inputs, capability section | pending | |
+| 77 | Demos page: multimodal demonstrations with recorded evidence | pending | |
+| 78 | Public asset inventory | pending | |
+| 79 | Final validation, screenshots, deliverables, handoff | pending | |
+
+## Environment notes
+
+- Dev stack (`scripts/dev_stack.sh status`): API :8010, web :5173 (Vite dev,
+  hot reload), 2 workers, `MODEL_PROVIDER=ollama`.
+- Review account for captures: see the scratchpad file `refine-account.txt`
+  (never commit or print the password).
+- Capture script: `apps/web/scripts/shot.mjs`; sweep: `scripts/inspect-ui.mjs`.
+
+## Findings (Phase 69)
+
+Services at the start (verified, not assumed): Ollama 0.40.18 up with no
+model loaded; API, Postgres, Redis, ClickHouse healthy; 2 workers; web 200.
+Memory 33% free, swap 18.9 of 19.5 GB used, load 2.8. The dev stack's API
+and workers were restarted once with `BYOK_ALLOW_LOOPBACK_ENDPOINTS=true`
+(a self-hosted setting) so a key can point at the local Ollama `/v1`
+endpoint; Ollama itself was not touched.
+
+Review data: a new account with 12 uploaded files (the synthetic demo media
+plus two text notes), the document-review and audio templates cloned, five
+real runs (3 invoices, 2 calls; qwen2.5:3b, Tesseract, whisper.cpp) and one
+provider key pointing at local Ollama `/v1` (tested: connected, 21 ms).
+Vision runs (3.2 GB model) are deferred until memory allows.
+
+| # | Surface | Finding |
+|---|---|---|
+| F1 | Builder nodes | The four media steps look the same apart from a small icon. A node does not say what it reads or what it produces, so a graph does not show where an image, a PDF or a call enters and what it becomes. The Input node does not show the files a run needs. |
+| F2 | Builder edges | Edges carry only the colour of their source. Nothing marks a transcript, extracted fields or retrieved passages. |
+| F3 | Builder inspector | Accepted file kinds are a sentence of help text. No indication whether a verified model or processor exists for the step. |
+| F4 | Builder palette | Nine items overflow at 1000 px height: the last description is cut off. |
+| F5 | Run-files dialog | One plain select per name; file kinds, previews and what each step accepts are text only. |
+| F6 | Files | Generic card column (`max-w-5xl`), not the page pattern (`PageHeader`, `.segmented`, `EmptyState`, `ErrorState`). No search or sort, no storage or quota figure, no retention explanation, no expired state, no per-file upload progress, browser `confirm`. |
+| F7 | Models and providers | One long column. Hosted, own-key, own-endpoint and self-hosted are not visibly separated. Capabilities are chips in a row, not aligned columns, so models cannot be compared. Processors are mixed with models. Nothing says which integrations were tested against an emulator only. Browser `confirm` for revoke and remove. |
+| F8 | Usage | Meters are flat and ungrouped; the reset time has no countdown; the exhausted state links one option only; "who pays" is a table without an explanation of free, estimated and billed. "Backfill usage" is styled as the primary action. |
+| F9 | Debugger | Media outputs are dense text: no page chip for evidence, no time axis for a transcript, no score bars for retrieval, no image beside a vision answer. The run page never shows the files the run read. Capability and resource decisions are plain key-value lines. |
+| F10 | Landing | No mention of images, documents, speech, retrieval, BYOK or quotas. The hero shows one text request. |
+| F11 | Demos | The four multimodal templates and the own-key scenario are not presented. Nothing distinguishes live runs, recordings, synthetic data and emulator-tested providers. |
+| F12 | Motion | Uploads, artifact processing and media steps have no motion of their own. |
+| F13 | Hosted model list | The shared Ollama also serves another project's model (`qwen2.5-coder:7b-instruct`); it appears as "available" with declared capabilities. Shown as reported; the page should make "declared, not used" readable. |
+
+## Lock activity log
+
+| Time (local) | Operation | Waited | Held |
+|---|---|---|---|
+| ~10:00 | seed: 3 document + 2 audio runs (qwen2.5:3b, Tesseract, whisper.cpp); 32% free before, 33% after | 0 s | ~20 s |
+| ~10:00 | BYOK connection test against local Ollama `/v1` | 0 s | ~5 s |
+| ~10:01 | baseline screenshots, one headless browser | waited for onboard-dev (`make check-web`) | ~2 min |
+
+## Deferred checks
+
+(none yet)
