@@ -141,7 +141,7 @@ def _check_agents(nodes: list) -> None:
                 raise GraphValidationError(f"Agent '{n.id}': {key} must be an integer in [{lo}, {hi}].")
 
 
-MEDIA_NODE_TYPES = frozenset({NodeType.vision, NodeType.document})
+MEDIA_NODE_TYPES = frozenset({NodeType.vision, NodeType.document, NodeType.transcribe})
 _DOCUMENT_MODES = ("auto", "native", "ocr", "vision", "combined")
 _FIELD_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,63}")
 _FIELD_TYPES = ("string", "number", "integer", "date", "boolean")
@@ -166,6 +166,10 @@ def _check_media_nodes(nodes: list) -> None:
                 raise GraphValidationError(f"{label}: {key} must be a model name such as 'qwen2.5vl:3b'.")
         if n.type == NodeType.document:
             _check_document(label, cfg)
+        if n.type == NodeType.transcribe:
+            lang = cfg.get("language", "auto")
+            if not isinstance(lang, str) or not (lang == "auto" or re.fullmatch(r"[a-z]{2,3}", lang)):
+                raise GraphValidationError(f"{label}: language must be 'auto' or a code such as 'en'.")
         refs = cfg.get("artifacts")
         if refs not in (None, ""):
             items = refs if isinstance(refs, list) else [refs]

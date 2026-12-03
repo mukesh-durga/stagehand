@@ -17,6 +17,7 @@ class NodeType(str, Enum):
     # Multimodal steps (Phases 41-44), executed by the worker.
     vision = "vision"
     document = "document"
+    transcribe = "transcribe"
 
 
 class Position(BaseModel):

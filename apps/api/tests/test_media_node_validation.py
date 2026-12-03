@@ -61,3 +61,10 @@ def test_document_step_is_saved(client: TestClient) -> None:
 def test_invalid_document_steps_are_rejected(client: TestClient, cfg, needle) -> None:
     resp = client.post("/workflows", json={"name": "d", "graph": _graph("document", **cfg)})
     assert resp.status_code == 400 and needle in resp.json()["detail"], resp.text
+
+
+def test_transcribe_step_language_is_checked(client: TestClient) -> None:
+    ok = client.post("/workflows", json={"name": "t", "graph": _graph("transcribe", artifacts="call", language="en")})
+    assert ok.status_code == 201, ok.text
+    bad = client.post("/workflows", json={"name": "t", "graph": _graph("transcribe", language="english; rm")})
+    assert bad.status_code == 400 and "language must be" in bad.json()["detail"]

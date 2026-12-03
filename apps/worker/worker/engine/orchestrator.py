@@ -48,6 +48,7 @@ from worker.engine.nodes.input_node import InputNode
 from worker.engine.nodes.output_node import OutputNode
 from worker.engine.nodes.router_node import RouterNode
 from worker.engine.nodes.tool_node import ToolNode
+from worker.engine.nodes.transcribe_node import TranscribeNode
 from worker.engine.nodes.vision_node import VisionNode
 from worker.engine.retry_manager import RetryBudget
 from worker.engine.run_state import CANCELLED, COMPLETED, FAILED, NEEDS_RECONCILIATION
@@ -68,6 +69,7 @@ NODE_REGISTRY: dict[str, NodeExecutor] = {
     "output": OutputNode(),
     "vision": VisionNode(),
     "document": DocumentNode(),
+    "transcribe": TranscribeNode(),
 }
 
 

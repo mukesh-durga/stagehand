@@ -116,7 +116,7 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 | 40 | Secure ingestion API, retention | done (API 360, worker 471+1 skip) | b3f029c |
 | 41 | Vision (qwen2.5vl:3b) | done (API 370, worker 480+2 skip; live test passed) | see git log |
 | 42 | Documents (pdfium, Tesseract, vision) | done (API 378, worker 487+3 skip; live test passed) | see git log |
-| 43 | Audio (whisper.cpp) | | |
+| 43 | Audio (whisper.cpp) | done (API 379, worker 491+3 skip; real whisper in tests) | see git log |
 | 44 | Embeddings and retrieval (nomic-embed-text) | | |
 | 45a | Provider credentials (BYOK), encryption, connectivity tests | | |
 | 45b | Quotas: per-user and global reservations | | |
@@ -168,9 +168,22 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
   2480.0 with page-1 evidence; po_number null (absent, not invented); about 10 s
   end to end, cold.
 
+## Phase 43 notes
+
+- `transcribe` node (`engine/nodes/transcribe_node.py`). Needs a registry
+  entry for whisper.cpp that is available and verified; otherwise it raises a
+  `CapabilityError`. The transcript is cached per (owner, sha, model, language).
+- The output carries `scope`: transcription only. No claims about tone,
+  emotion, speakers or non-speech sound.
+- `apps/worker/tests/data/support_call.wav` is committed (made with macOS
+  `say`), so the audio tests run where `say` is unavailable.
+- Live evidence (2026-12-03): whisper.cpp base (148 MB ggml) on the 10.9 s
+  support call: WER 0.0, language en, 3 segments, 580 ms.
+
 ## Exact next task
 
-Phase 43: `transcribe` node with whisper.cpp (`worker/media/audio.py`):
-segments with timestamps, detected language, cached in `artifact_derived`,
-`whisper` slot, cancellation. Output says transcription only: no claim of
-audio understanding (tone, speaker identity, non-speech sounds).
+Phase 44: `retrieve` node and indexing. Chunk derived text (document or
+transcript output, or artifacts) with `media/embed.py`, embed with
+nomic-embed-text, store in `artifact_chunks` (owner-scoped), cosine top-k in
+the worker over the owner's chunks only, with source attribution (artifact,
+page or segment, snippet). Text-only embeddings: no cross-modal claim.
