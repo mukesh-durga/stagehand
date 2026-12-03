@@ -126,7 +126,7 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 | 48 | Reference workflows A–D (+E BYOK switch) | done (API 411; 8 real runs, results in docs/workflows/multimodal.md) | see git log |
 | 49 | API and frontend (artifacts, nodes, providers, quotas, usage) | done (API 413; web 84 unit, e2e multimodal 4/4, smoke 14/14) | see git log |
 | 50 | Security and reliability validation | done (API 415, worker 532+5 skip; docs/multimodal/security.md) | see git log |
-| 51 | Final verification | | |
+| 51 | Final verification | done (API 415, worker 532+5, web 84, e2e smoke 14 + multimodal 4 + real-model multimodal 1; prod build) | see git log |
 | 52 | Deployment preparation and cost analysis (no deploy) | | |
 
 ## Phase 41 notes
@@ -275,19 +275,26 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 
 ## Exact next task
 
-Phase 51: final verification.
-- Run real inference once per modality on the dev stack (:8010) through the
-  UI or API: vision, document, OCR, audio, retrieval and BYOK.
-- Build for production.
-- Run the full e2e suite (or smoke plus multimodal).
-- Take screenshots.
-- Unload models afterwards.
+Phase 52: deployment preparation (no deploy). Done in the working tree:
+- worker image with Tesseract and whisper.cpp v1.9.5;
+- shared `artifacts` volume;
+- API container has the private key blanked;
+- `scripts/fetch_whisper_model.sh`.
 
-Then Phase 52 (deployment preparation, no deploy):
-- `docs/deployment/self-hosting.md` (the 429 options and the providers page
-  link to it; compose has the `app` profile; Ollama runs on the host);
-- a conservative free-tier profile;
-- cost analysis ($0/month target, $10 at most).
+Remaining:
+- `docker build` both images and run a container media check;
+- an optional `ollama` compose service (internal only, not published);
+- `.env.freetier.example`;
+- `docs/deployment/self-hosting.md` and `docs/deployment/free-tier.md`, with
+  the cost analysis (research notes in the session: Oracle A1 is reportedly
+  now 2 OCPU / 12 GB; Render has no free workers; Upstash is 500K
+  commands/month, too low for stream polling; Hetzner CAX21 is about
+  €10.49 + VAT).
+
+Phase 51 notes:
+- `apps/web/e2e/real-multimodal.spec.ts` (E2E_REAL_MULTIMODAL=1) ran
+  templates B, A and C through the browser on real local models in 1.7 min.
+- Screenshots: `docs/release/screenshots/real-*.jpg`.
 
 Phase 50 notes:
 - Fixed the document prompt fence escape (`document_node.fenced`).
