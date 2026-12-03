@@ -22,6 +22,8 @@ import type { NodeExecution, ToolReceipt, TraceEvent, WorkflowRun } from "@/type
 import { BudgetPanel } from "./BudgetPanel";
 import { CallsPanel } from "./CallsPanel";
 import { CheckpointsPanel } from "./CheckpointsPanel";
+import { QuotaStop } from "./QuotaStop";
+import { RunFilesCard } from "./RunFiles";
 import { ReceiptsPanel } from "./ReceiptsPanel";
 import { EvalSection } from "./EvalSection";
 import { ExecutionSummaryCard } from "./ExecutionSummaryCard";
@@ -445,7 +447,9 @@ export function RunDetailPage() {
 
       <Section id="story" title="Story">
         <RunExplanation items={explanations} onSelectNode={selectNode} />
+        {run.termination_reason === "quota_exceeded" && <QuotaStop />}
         <ExecutionSummaryCard summary={summary} />
+        <RunFilesCard run={run} states={states} nodeTypes={nodeTypes} onSelectNode={selectNode} />
       </Section>
 
       <Section id="graph" title="Execution graph">

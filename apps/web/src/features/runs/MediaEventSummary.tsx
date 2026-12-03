@@ -1,5 +1,6 @@
 import { ArrowRight, Check, X } from "lucide-react";
 
+import { cn } from "@/lib/utils";
 import type { TraceEvent } from "@/types";
 
 type Meta = Record<string, unknown>;
@@ -36,46 +37,67 @@ export function MediaEventSummary({ event }: { event: TraceEvent }) {
     case "capability_filtered": {
       const excluded = (m.excluded_models ?? {}) as Record<string, string>;
       const states = (m.capability_states ?? {}) as Record<string, string>;
+      const needed = list(m.required_capabilities);
+      const names = Object.keys(excluded);
       return (
-        <div className="flex flex-col divide-y divide-border rounded-lg border border-border px-3">
-          <Line label="Needed">{list(m.required_capabilities).join(", ") || "—"}</Line>
-          <Line label="Chose">
+        <div className="flex flex-col divide-y divide-border rounded-lg border border-border px-3" data-testid="capability-decision">
+          <Line label="This step needs">
+            <span className="flex flex-wrap gap-1">
+              {needed.length ? needed.map((c) => (
+                <span key={c} className={cn("inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[10px] ring-1 ring-inset",
+                  states[c] === "verified" ? "bg-success/10 text-success ring-success/30" : "bg-surface-raised text-muted-foreground ring-border")}>
+                  {states[c] === "verified" && <Check className="size-2.5" aria-hidden="true" />}
+                  {c.replace(/_/g, " ")}{states[c] ? `: ${states[c]}` : ""}
+                </span>
+              )) : "—"}
+            </span>
+          </Line>
+          <Line label="Chosen">
             <span className="font-mono">{String(m.selected_model ?? event.model_name ?? "—")}</span>
-            {Object.keys(states).length > 0 && (
-              <span className="ml-1 text-muted-foreground">({Object.entries(states).map(([c, s]) => `${c}: ${s}`).join(", ")})</span>
-            )}
+            {m.selected_resource ? <span className="ml-1.5 text-muted-foreground">({m.selected_resource === "byok" ? "your key" : "hosted, free"})</span> : null}
           </Line>
           {typeof m.reason === "string" && m.reason && <Line label="Why">{m.reason}</Line>}
-          {Object.keys(excluded).length > 0 && (
-            <Line label={`Not eligible (${Object.keys(excluded).length})`}>
-              <ul className="flex flex-col gap-0.5">
-                {Object.entries(excluded).map(([model, why]) => (
-                  <li key={model} className="flex gap-1.5">
-                    <X className="mt-0.5 size-3 shrink-0 text-destructive" aria-hidden="true" />
-                    <span><span className="font-mono">{model}</span> <span className="text-muted-foreground">— {why}</span></span>
-                  </li>
-                ))}
-              </ul>
+          {names.length > 0 && (
+            <Line label={`Not eligible (${names.length})`}>
+              <details open={names.length <= 3}>
+                <summary className="cursor-pointer select-none text-muted-foreground">models and processors that cannot do this step</summary>
+                <ul className="mt-1 flex flex-col gap-1">
+                  {Object.entries(excluded).map(([model, why]) => (
+                    <li key={model} className="flex gap-1.5">
+                      <X className="mt-0.5 size-3 shrink-0 text-destructive" aria-hidden="true" />
+                      <span><span className="font-mono">{model}</span> <span className="text-muted-foreground">— {why}</span></span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
             </Line>
           )}
         </div>
       );
     }
-    case "resource_switched":
+    case "resource_switched": {
+      const own = m.selected_resource === "byok";
+      const lane = (r: unknown) => (r === "byok" ? "your provider key" : r === "free" ? "hosted, free" : String(r ?? "?"));
       return (
-        <div className="flex flex-col divide-y divide-border rounded-lg border border-warning/40 bg-warning/[0.06] px-3">
+        <div className="flex flex-col divide-y divide-border rounded-lg border border-warning/40 bg-warning/[0.06] px-3" data-testid="resource-decision">
           <Line label="Moved">
-            <span className="inline-flex items-center gap-1.5 font-mono">
-              {String(m.from_resource ?? "?")} <ArrowRight className="size-3" aria-hidden="true" /> {String(m.selected_resource ?? "?")}
-              {m.selected_model ? <span className="text-muted-foreground">({String(m.selected_model)})</span> : null}
+            <span className="inline-flex flex-wrap items-center gap-1.5">
+              <span className="rounded-md border border-border bg-surface-raised px-1.5 py-px font-mono text-[10px]">{lane(m.from_resource)}</span>
+              <ArrowRight className="size-3 text-warning" aria-hidden="true" />
+              <span className="rounded-md border border-warning/40 bg-warning/10 px-1.5 py-px font-mono text-[10px] text-warning">{lane(m.selected_resource)}</span>
+              {m.selected_model ? <span className="font-mono text-muted-foreground">{String(m.selected_model)}</span> : null}
             </span>
           </Line>
           {typeof m.reason === "string" && <Line label="Because">{m.reason}</Line>}
-          {m.selected_resource === "byok" && (
-            <Line label="Billing">Your own provider key; your provider bills this call (Stagehand estimates it).</Line>
-          )}
+          <Line label="Who pays">
+            {own
+              ? "Your provider bills this call. Stagehand records an estimate from token counts; the provider's invoice is the actual amount."
+              : "Nobody per call: a Stagehand-hosted model, counted against the daily quota."}
+          </Line>
+          {own && <Line label="Allowed by">This step is in auto mode, on a key you marked for auto-routing or named in the step.</Line>}
         </div>
       );
+    }
     case "document_processed": {
       const methods = (m.methods ?? {}) as Record<string, number>;
       return (

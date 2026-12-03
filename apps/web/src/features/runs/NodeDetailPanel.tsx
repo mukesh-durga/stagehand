@@ -5,7 +5,7 @@ import { branchEvaluations, type NodeRunState, type ToolCall } from "@/lib/runTr
 import { cn } from "@/lib/utils";
 import { formatCost } from "@/lib/format";
 
-import { MediaOutputView } from "./MediaOutputView";
+import { MediaOutputView, StepFiles } from "./MediaOutputView";
 
 const TOOL_TONE: Record<ToolCall["status"], string> = {
   running: "text-accent-foreground",
@@ -73,7 +73,21 @@ export function NodeDetailPanel({ state, onClose, output }: {
         )}
       </div>
 
-      <MediaOutputView output={output} />
+      {s.media?.processor && s.models.length === 0 && (
+        <div className="flex justify-between gap-3 text-xs">
+          <span className="text-muted-foreground">processor</span>
+          <span className="break-all text-right font-mono">{s.media.processor}</span>
+        </div>
+      )}
+      {s.media?.switchedTo === "byok" && (
+        <p className="rounded-lg border border-warning/40 bg-warning/[0.06] px-2.5 py-2 text-2xs leading-relaxed text-muted-foreground">
+          <span className="font-medium text-warning">Ran on your own provider key.</span> Hosted quota or capability ran out and this step is in
+          auto mode on a key you allowed. Your provider bills these calls; the figure here is an estimate.
+        </p>
+      )}
+      <MediaOutputView output={output} files={s.media?.files} />
+      {/* A media step with files but no stored output yet (still running, or failed). */}
+      {output === undefined && s.media && s.media.files.length > 0 && <StepFiles files={s.media.files} />}
 
       {s.branch && (
         <div>
