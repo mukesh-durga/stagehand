@@ -1,18 +1,18 @@
 import {
-  Ban, Bot, Coins, GitBranch, HeartPulse, Loader2, PlayCircle, ShieldCheck, Split, Terminal, TicketCheck,
+  Ban, Bot, Coins, GitBranch, HeartPulse, Loader2, PlayCircle, ShieldCheck, Split, TicketCheck,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusPill, toExecState } from "@/components/ui/status";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { ApiError, cancelRun, cloneTemplate, createRun, getRun, getRunTrace, listWorkflows } from "@/lib/api";
+import { cancelRun, createRun, getRun, getRunTrace } from "@/lib/api";
 import { FINAL_STATUSES, reduceNodeStates } from "@/lib/runTrace";
-import type { Workflow, WorkflowRun } from "@/types";
+import type { WorkflowRun } from "@/types";
 
+import { MultimodalDemos } from "./MultimodalDemos";
+import { Command, DemoCard, demoWorkflow, ProvenanceLegend, Recorded, useAction } from "./parts";
 import { RECORDED } from "./recorded";
 
 /** Synthetic support messages, the same set the recorded demo used (run_reference_workflows.py). */
@@ -24,71 +24,6 @@ const MESSAGES = [
   "Please refund the unused months of my annual plan.",
   "Do you have an office in Lisbon?",
 ];
-
-const DEMO_PREFIX = "Demo · ";
-
-/** Reuse the demo copy of a template, or clone one. Never touches other workflows. */
-async function demoWorkflow(slug: string, name: string): Promise<Workflow> {
-  const full = DEMO_PREFIX + name;
-  const existing = (await listWorkflows()).find((w) => w.name === full);
-  return existing ?? cloneTemplate(slug, { name: full, description: `Created by the Demos page from the ${slug} template.` });
-}
-
-function useAction() {
-  const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const run = useCallback(async (key: string, fn: () => Promise<void>) => {
-    setBusy(key);
-    setError(null);
-    try {
-      await fn();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "The demo could not start. Is the API reachable?");
-    } finally {
-      setBusy(null);
-    }
-  }, []);
-  return { busy, error, run };
-}
-
-function DemoCard({ letter, title, icon, summary, shows, children, testId }: {
-  letter: string; title: string; icon: ReactNode; summary: string; shows: string[]; children: ReactNode; testId: string;
-}) {
-  return (
-    <Card className="flex min-w-0 flex-col" data-testid={testId}>
-      <CardHeader>
-        <div className="flex items-center gap-3">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-violet/10 text-accent-foreground ring-1 ring-inset ring-violet/25">{icon}</span>
-          <div>
-            <span className="eyebrow">Demonstration {letter}</span>
-            <CardTitle className="text-base">{title}</CardTitle>
-          </div>
-        </div>
-        <CardDescription className="mt-2">{summary}</CardDescription>
-        <ul className="mt-2 flex flex-wrap gap-1.5">
-          {shows.map((s) => <li key={s}><Badge variant="outline">{s}</Badge></li>)}
-        </ul>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">{children}</CardContent>
-    </Card>
-  );
-}
-
-/** A dated recording. `source` says what answered the model calls in it. */
-function Recorded({ source, children }: { source: string; children: ReactNode }) {
-  return (
-    <div className="rounded-lg border border-border bg-surface-sunken p-3 text-xs leading-relaxed text-muted-foreground">
-      <span className="eyebrow mb-1.5 block">Recorded 2026-12-01 · {source}</span>
-      {children}
-    </div>
-  );
-}
-
-function Command({ children }: { children: string }) {
-  return (
-    <pre tabIndex={0} className="overflow-x-auto rounded-lg border border-border bg-surface-sunken px-3 py-2 font-mono text-2xs text-muted-foreground"><Terminal className="mr-1.5 inline size-3 text-subtle" />{children}</pre>
-  );
-}
 
 interface RoutedRun { message: string; run: WorkflowRun; model?: string; reason?: string }
 
@@ -187,17 +122,21 @@ export function DemosPage() {
         <span className="index-label"><b>Observe</b><span aria-hidden="true">/</span>Demonstrations</span>
         <h1 className="text-[1.7rem] font-semibold leading-tight tracking-[-0.03em]">See the runtime work</h1>
         <p className="max-w-3xl text-sm text-muted-foreground">
-          Four guided demonstrations on the reference workflows. Live buttons run on this deployment with whatever provider the worker is configured
-          for; with no model configured, the deterministic mock provider answers at no cost, so no paid provider is needed. Anything that would need to
-          kill a process is shown as a clearly marked recording, with the command to reproduce it on isolated workers.
+          Guided demonstrations on the reference workflows: four on the runtime itself, five on images, documents and speech. Live buttons run on
+          this deployment with whatever provider the worker is configured for; with no model configured, the deterministic mock provider answers at
+          no cost, so no paid provider is needed. Anything that cannot be shown live is a clearly marked, dated recording with the command to
+          reproduce it.
         </p>
       </div>
 
+      <ProvenanceLegend />
+
       {error && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 
+      <h2 className="index-label mt-2"><b>01</b><span aria-hidden="true">/</span>The runtime</h2>
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <DemoCard
-          letter="A" testId="demo-triage" title="Intelligent incident triage" icon={<Bot className="size-4" />}
+          eyebrow="Demonstration A" provenance={["live", "recording", "synthetic"]} testId="demo-triage" title="Intelligent incident triage" icon={<Bot className="size-4" />}
           summary="An agent classifies a support message with an adaptive model choice, a router sends it to a queue, technical details are extracted in parallel, and an idempotent ticket is opened."
           shows={["agent", "approved tools", "model routing", "conditional branches", "durable ticket", "evaluation"]}
         >
@@ -213,7 +152,7 @@ export function DemosPage() {
         </DemoCard>
 
         <DemoCard
-          letter="B" testId="demo-recovery" title="Distributed crash recovery" icon={<HeartPulse className="size-4" />}
+          eyebrow="Demonstration B" provenance={["recording", "live"]} testId="demo-recovery" title="Distributed crash recovery" icon={<HeartPulse className="size-4" />}
           summary="A parallel runbook runs, its worker is killed with SIGKILL after the first checkpoint, the lease expires, and another worker resumes from the checkpoints. The ticket is created exactly once."
           shows={["parallel DAG", "lease fencing", "checkpoint reuse", "idempotent side effect", "replay and diff"]}
         >
@@ -237,7 +176,7 @@ export function DemosPage() {
         </DemoCard>
 
         <DemoCard
-          letter="C" testId="demo-routing" title="Adaptive model routing" icon={<Split className="size-4" />}
+          eyebrow="Demonstration C" provenance={["live", "synthetic"]} testId="demo-routing" title="Adaptive model routing" icon={<Split className="size-4" />}
           summary="Queue a batch of tasks and watch which model the router picks for each. The measured experiments, including where adaptive routing lost to always-strong, are on the Routing page."
           shows={["UCB", "exploration", "per-task choice", "measured quality and latency", "limitations"]}
         >
@@ -245,7 +184,7 @@ export function DemosPage() {
         </DemoCard>
 
         <DemoCard
-          letter="D" testId="demo-governance" title="Runtime governance" icon={<ShieldCheck className="size-4" />}
+          eyebrow="Demonstration D" provenance={["live", "synthetic"]} testId="demo-governance" title="Runtime governance" icon={<ShieldCheck className="size-4" />}
           summary="Budgets stop a run before a step would exceed them, cancellation aborts in-flight work, routers skip unselected branches, and uncertain side effects wait for a human."
           shows={["budget enforcement", "cancellation", "conditional execution", "reconciliation"]}
         >
@@ -264,6 +203,8 @@ export function DemosPage() {
           </p>
         </DemoCard>
       </div>
+
+      <MultimodalDemos />
     </div>
   );
 }

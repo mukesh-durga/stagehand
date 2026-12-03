@@ -220,6 +220,12 @@ test("@smoke demos: governance budget demo stops the run before the step", async
   await signInUI(page, account);
   await page.goto("/demos");
   await expect(page.getByTestId("demo-recovery")).toContainText("Recorded 2026-12-01");
+  // Every card says where its content comes from; multimodal recordings are dated and labelled synthetic.
+  await expect(page.getByTestId("demo-provenance")).toContainText("Emulator-tested");
+  await expect(page.getByTestId("demo-documents")).toContainText("Recorded 2026-12-03");
+  await expect(page.getByTestId("demo-documents").getByRole("list", { name: "Where this comes from" })).toContainText("Synthetic data");
+  await expect(page.getByTestId("demo-calls")).toContainText("No sample call ships with the app");
+  await expect(page.getByTestId("demo-own-key")).toContainText("not a paid provider");
   await page.getByRole("button", { name: /\$0\.000001 budget/ }).click();
   await expect(page).toHaveURL(/\/runs\/[0-9a-f-]{36}$/);
   await expect(page.getByTestId("run-status")).toHaveAttribute("data-status", "failed");
