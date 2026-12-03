@@ -69,7 +69,7 @@ class FakeProviders:
                                              "usage": {"input_tokens": 11, "output_tokens": 2}})
                 if ":generateContent" in self.path:
                     return self._reply(200, {"candidates": [{"content": {"parts": [{"text": "hi"}]}}],
-                                             "usageMetadata": {"promptTokenCount": 9, "candidatesTokenCount": 1}})
+                                             "usageMetadata": {"promptTokenCount": 9, "candidatesTokenCount": 1, "thoughtsTokenCount": 4}})
                 self._reply(200, {"model": body["model"], "choices": [{"message": {"content": "READY 42 7391"}}],
                                   "usage": {"prompt_tokens": 12, "completion_tokens": 3}})
 
@@ -103,11 +103,14 @@ def officials_on(fake, monkeypatch):
     monkeypatch.setitem(byok.OFFICIAL_BASE, "gemini", f"{fake.url}/gemini/v1beta")
 
 
-def _store(db, owner, public, provider="openai", *, base_url=None, status="active", key=KEY, models=None):
+def _store(db, owner, public, provider="openai", *, base_url=None, status="active", key=KEY, models=None,
+           legacy=False):
     cid = uuid.uuid4()
+    aad = (sealedbox.legacy_aad_for(owner, cid, provider) if legacy
+           else sealedbox.aad_for(owner, cid, provider, base_url))
     row = ProviderCredential(id=cid, owner_id=owner, provider=provider, label=f"{provider}-{cid.hex[:4]}",
                              base_url=base_url, key_id=sealedbox.key_id(public), status=status,
-                             ciphertext=sealedbox.seal(key, public, sealedbox.aad_for(owner, cid, provider)),
+                             ciphertext=sealedbox.seal(key, public, aad),
                              default_models=models or {"light": "model-a", "strong": "model-b"}, models_json={})
     db.add(row)
     db.flush()
@@ -291,3 +294,96 @@ def test_live_byok_path_against_local_ollama(db_session, monkeypatch, worker_key
     assert "READY" in out["text"].upper() and done.metadata_json["cost_source"] == "local_compute"
     models = byok.provider_for(cid, str(owner)).list_models()
     assert any(m["id"].startswith("qwen2.5") for m in models)
+
+
+def test_a_changed_endpoint_no_longer_opens_the_key(db_session, monkeypatch, worker_keys):
+    """Audit B-1: someone who can write the database (but not read keys) repoints
+    an OpenAI-compatible credential at their own host. The key must not open."""
+    use_session(monkeypatch, db_session)
+    owner = make_owner(db_session)
+    cid = _store(db_session, owner, worker_keys[1], "openai_compatible", base_url="https://llm.example.com/v1")
+    assert byok.load_credential(cid, str(owner))[1] == KEY
+    row = db_session.get(ProviderCredential, uuid.UUID(cid))
+    row.base_url = "https://attacker.example.net/v1"
+    db_session.flush()
+    with pytest.raises(byok.CredentialUnavailableError, match="different endpoint"):
+        byok.load_credential(cid, str(owner))
+
+
+def test_legacy_seals_open_only_where_the_endpoint_is_fixed_in_code(db_session, monkeypatch, worker_keys):
+    use_session(monkeypatch, db_session)
+    owner = make_owner(db_session)
+    official = _store(db_session, owner, worker_keys[1], "anthropic", legacy=True)
+    assert byok.load_credential(official, str(owner))[1] == KEY
+    custom = _store(db_session, owner, worker_keys[1], "openai_compatible", base_url="https://llm.example.com/v1",
+                    legacy=True)
+    with pytest.raises(byok.CredentialUnavailableError, match="save the key again"):
+        byok.load_credential(custom, str(owner))
+
+
+@pytest.mark.parametrize("host", ["localhost.", "ip6-localhost", "LOCALHOST", "api.localhost"])
+def test_loopback_aliases_are_treated_as_loopback(monkeypatch, worker_keys, host):
+    """Audit B-6."""
+    monkeypatch.setattr(get_settings(), "byok_allow_loopback_endpoints", False)
+    info = byok.CredentialInfo(id=str(uuid.uuid4()), owner_id="o", provider="openai_compatible", label="x",
+                               base_url=f"https://{host}/v1")
+    with pytest.raises(byok.CredentialUnavailableError, match="self-hosted"):
+        byok.build_provider(info, "")
+
+
+def test_provider_specific_request_shapes(db_session, monkeypatch, worker_keys, officials_on, fake):
+    """Audit B-7/B-8/B-3, checked against the emulator only (no live calls):
+    OpenAI uses max_completion_tokens and omits temperature for reasoning
+    models; JSON mode always mentions "json"; Anthropic never gets an empty
+    text block; Gemini thinking tokens are billed as output."""
+    use_session(monkeypatch, db_session)
+    owner = make_owner(db_session)
+    oa = byok.provider_for(_store(db_session, owner, worker_keys[1], "openai"), str(owner))
+    oa.generate(model="gpt-4o-mini", messages=[{"role": "user", "content": "hi"}], max_tokens=50, format="json")
+    body = fake.requests[-1]["body"]
+    assert body["max_completion_tokens"] == 50 and "max_tokens" not in body and "temperature" in body
+    assert "json" in str(body["messages"]).lower()
+    oa.generate(model="o4-mini", messages=[{"role": "user", "content": "hi"}], max_tokens=50)
+    assert "temperature" not in fake.requests[-1]["body"]
+
+    an = byok.provider_for(_store(db_session, owner, worker_keys[1], "anthropic"), str(owner))
+    an.generate(model="m", messages=[{"role": "user", "content": ""}, {"role": "assistant", "content": "ok"},
+                                     {"role": "user", "content": "go"}])
+    assert all(b.get("text", "x").strip() for m in fake.requests[-1]["body"]["messages"] for b in m["content"])
+    ge = byok.provider_for(_store(db_session, owner, worker_keys[1], "gemini"), str(owner))
+    assert ge.generate(model="m", messages=[{"role": "user", "content": "go"}]).output_tokens == 1 + 4
+
+
+def test_revoking_a_key_stops_the_next_call_of_a_running_step(db_session, monkeypatch, worker_keys, officials_on,
+                                                                fake):
+    """Audit B-4: the provider is opened once per step; revocation must still
+    stop its next call (retry, fallback or tool-loop turn)."""
+    use_session(monkeypatch, db_session)
+    owner = make_owner(db_session)
+    cid = _store(db_session, owner, worker_keys[1])
+    prov = byok.provider_for(cid, str(owner))
+    prov.generate(model="m", messages=[{"role": "user", "content": "one"}])
+    sent = len(fake.requests)
+    db_session.get(ProviderCredential, uuid.UUID(cid)).status = "revoked"
+    db_session.flush()
+    with pytest.raises(byok.CredentialUnavailableError, match="revoked during this step"):
+        prov.generate(model="m", messages=[{"role": "user", "content": "two"}])
+    assert len(fake.requests) == sent  # nothing reached the provider
+
+
+def test_exhausted_account_429_is_not_retried_and_http_dates_are_honoured(db_session, monkeypatch, worker_keys,
+                                                                          officials_on, fake):
+    """Audit B-10."""
+    from email.utils import format_datetime
+    from datetime import datetime, timedelta, timezone
+
+    from worker.integrations.http import _retry_after
+
+    use_session(monkeypatch, db_session)
+    owner = make_owner(db_session)
+    prov = byok.provider_for(_store(db_session, owner, worker_keys[1]), str(owner))
+    fake.script.append((429, {"error": {"code": "insufficient_quota", "message": "You exceeded your quota"}}))
+    with pytest.raises(byok.CredentialRejectedError, match="not retried"):
+        prov.generate(model="m", messages=[{"role": "user", "content": "x"}])
+    later = format_datetime(datetime.now(timezone.utc) + timedelta(seconds=30), usegmt=True)
+    assert 25 <= _retry_after(later) <= 31 and _retry_after("7") == 7.0 and _retry_after("soon") is None

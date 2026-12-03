@@ -83,6 +83,13 @@ def _public_key() -> str:
     return key
 
 
+def is_loopback_name(host: str) -> bool:
+    """Names that resolve to this machine (audit B-6: "localhost." and
+    "ip6-localhost" used to pass the loopback gate)."""
+    h = host.lower().rstrip(".")
+    return h in ("localhost", "ip6-localhost", "ip6-loopback") or h.endswith(".localhost")
+
+
 def check_base_url(url: str | None, provider: str) -> str | None:
     """Static checks; the worker re-checks every resolved address at connect time."""
     spec = CATALOG[provider]
@@ -101,7 +108,7 @@ def check_base_url(url: str | None, provider: str) -> str | None:
         raise CredentialError("Base URL must be an http(s) URL with a host.")
     if parts.username or parts.password or parts.query or parts.fragment:
         raise CredentialError("Base URL must not contain credentials, a query or a fragment.")
-    loopback = host == "localhost"
+    loopback = is_loopback_name(host)
     try:
         ip = ipaddress.ip_address(host)
         loopback = ip.is_loopback
@@ -148,7 +155,8 @@ def check_default_models(value: Any) -> dict[str, str]:
 
 def _seal(cred: ProviderCredential, api_key: str) -> None:
     pub = _public_key()
-    cred.ciphertext = sealedbox.seal(api_key, pub, sealedbox.aad_for(cred.owner_id, cred.id, cred.provider))
+    cred.ciphertext = sealedbox.seal(api_key, pub, sealedbox.aad_for(cred.owner_id, cred.id, cred.provider,
+                                                                     cred.base_url))
     cred.key_id = sealedbox.key_id(pub)
     cred.secret_hint = ("…" + api_key[-4:]) if len(api_key) >= 12 else ("set" if api_key else "none")
 

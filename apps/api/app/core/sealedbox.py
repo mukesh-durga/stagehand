@@ -95,5 +95,18 @@ def open_sealed(blob: bytes, private_key: str, aad: str) -> str:
         raise SealedBoxError("credential failed to open (wrong key or tampered data)") from exc
 
 
-def aad_for(owner_id: object, credential_id: object, provider: str) -> str:
+def aad_for(owner_id: object, credential_id: object, provider: str, base_url: str | None = None) -> str:
+    """Associated data a credential is sealed under (v2).
+
+    It binds the ciphertext to its owner, row, provider *and endpoint*, so a
+    row copied to another tenant, or an endpoint changed in the database (by a
+    compromised API, which cannot read keys but can write rows), no longer
+    opens: the worker would otherwise send the key to the new endpoint
+    (audit B-1)."""
+    return f"stagehand/credential/v2|{owner_id}|{credential_id}|{provider}|{(base_url or '').rstrip('/')}"
+
+
+def legacy_aad_for(owner_id: object, credential_id: object, provider: str) -> str:
+    """v1 (Phase 45): no endpoint binding. Only for providers whose endpoint
+    is fixed in code; never for OpenAI-compatible rows."""
     return f"stagehand/credential/v1|{owner_id}|{credential_id}|{provider}"

@@ -26,10 +26,12 @@ import http.client
 import json
 import socket
 import ssl
+import threading
 import time
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
+from worker.engine.call_scope import CallAbortedError, current_scope
 from worker.integrations.config import ConnectionConfig
 from worker.integrations.errors import (
     IntegrationAuthError,
@@ -50,10 +52,20 @@ USER_AGENT = "stagehand-connector/1"
 
 
 def _retry_after(value: str | None) -> float | None:
+    """Seconds from a Retry-After header: delta-seconds or an HTTP-date (audit B-10)."""
+    if not value:
+        return None
     try:
-        return max(0.0, float(value)) if value else None
+        return max(0.0, float(value))
     except ValueError:
-        return None  # HTTP-date form: let the engine's backoff decide
+        pass
+    try:
+        from email.utils import parsedate_to_datetime
+
+        when = parsedate_to_datetime(value)
+        return max(0.0, when.timestamp() - time.time())
+    except (TypeError, ValueError, IndexError, OverflowError):
+        return None
 
 
 class HttpClient:
@@ -137,13 +149,31 @@ class HttpClient:
             return socket.create_connection((pinned, self._port), timeout, source)
 
         conn._create_connection = _connect_pinned  # type: ignore[attr-defined]
+        # Cancellation and the overall deadline both close the socket from
+        # another thread (audit B-2). The socket timeout alone is per read, so a
+        # slowly dripping response could outlive the deadline, and a cancelled
+        # or timed-out attempt kept its request (and provider slot) open while
+        # the retry sent another.
+        scope = current_scope()
+        scope.raise_if_aborted()
+        # Keep our own reference: for a "Connection: close" response http.client
+        # hands the socket to the response and sets conn.sock to None.
+        held: dict[str, socket.socket] = {}
+        unregister = scope.on_abort(lambda: _close_socket(held))
+        timer = threading.Timer(max(0.001, deadline_ms / 1000 - time.time()), _close_socket, args=(held,))
+        timer.daemon = True
+        timer.start()
         try:
             # Phase 1: connect. A failure here means nothing reached the target.
             try:
                 conn.connect()
             except (OSError, ssl.SSLError) as exc:
+                if scope.aborted:
+                    raise CallAbortedError(scope.reason or "aborted") from exc
                 raise IntegrationUnavailableError(f"{name}: cannot connect ({type(exc).__name__})",
                                                   connection=name) from exc
+            held["sock"] = conn.sock
+            scope.raise_if_aborted()
             # Phase 2: send and wait. From here on the target may have the request.
             conn.sock.settimeout(max(0.001, deadline_ms / 1000 - time.time()))
             try:
@@ -151,13 +181,28 @@ class HttpClient:
                              headers=self._headers(idempotency_key, deadline_ms, payload is not None))
                 resp = conn.getresponse()
                 raw = resp.read(MAX_RESPONSE_BYTES + 1)
+                # A shutdown from the abort or the deadline timer ends the read
+                # early with a truncated body: classify it as what it was.
+                if scope.aborted:
+                    raise CallAbortedError(scope.reason or "aborted")
+                if time.time() * 1000 >= deadline_ms:
+                    raise IntegrationTimeoutError(f"{name}: no response before the deadline", connection=name)
             except (socket.timeout, TimeoutError) as exc:
+                if scope.aborted:
+                    raise CallAbortedError(scope.reason or "aborted") from exc
                 raise IntegrationTimeoutError(f"{name}: no response before the deadline",
                                               connection=name) from exc
-            except (OSError, http.client.HTTPException) as exc:
+            except (OSError, http.client.HTTPException, ValueError) as exc:
+                if scope.aborted:
+                    raise CallAbortedError(scope.reason or "aborted") from exc
+                if time.time() * 1000 >= deadline_ms:
+                    raise IntegrationTimeoutError(f"{name}: no response before the deadline",
+                                                  connection=name) from exc
                 raise IntegrationTimeoutError(f"{name}: connection lost after sending ({type(exc).__name__})",
                                               connection=name) from exc
         finally:
+            timer.cancel()
+            unregister()
             conn.close()
         return self._interpret(resp.status, resp.getheader("Retry-After"), raw)
 
@@ -175,7 +220,12 @@ class HttpClient:
         except ValueError:
             data = None
         if isinstance(data, dict):
-            detail = str(data.get("error") or data.get("detail") or "")[:300]
+            detail = str(data.get("error") or data.get("detail") or "")
+            # Remove our own secret BEFORE truncating (audit B-9): cutting first
+            # could leave a fragment of an echoed key that exact matching misses.
+            if self._secret:
+                detail = detail.replace(self._secret, "[REDACTED]")
+            detail = detail[:300]
         kw = {"connection": name, "status": status}
         if 200 <= status < 300:
             if not isinstance(data, dict):
@@ -197,3 +247,13 @@ class HttpClient:
         if 400 <= status < 500:
             raise IntegrationRejectedError(msg, **kw)
         raise IntegrationServerError(msg, **kw)
+
+
+def _close_socket(held: dict[str, socket.socket]) -> None:
+    """Unblock a reader in another thread and drop the connection."""
+    sock = held.get("sock")
+    if sock is not None:
+        try:
+            sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass

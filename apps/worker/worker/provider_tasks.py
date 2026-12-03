@@ -27,6 +27,11 @@ from worker.config import get_settings
 
 logger = logging.getLogger(__name__)
 
+# Reasoning models (OpenAI o-series/GPT-5) and Gemini 2.5 "thinking" count
+# hidden reasoning against the output limit, so a tiny limit returns empty text
+# and the probe wrongly fails (audit B-8). Answers stay short; this is a cap.
+PROBE_MAX_TOKENS = 256
+
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
@@ -62,13 +67,13 @@ def _probe(provider: Any, model: str) -> dict[str, Any]:
 
     def text() -> tuple[bool, str]:
         t = provider.generate(model=model, messages=[{"role": "user", "content": "Reply with exactly: READY"}],
-                              temperature=0.0, max_tokens=8).text
+                              temperature=0.0, max_tokens=PROBE_MAX_TOKENS).text
         return "READY" in t.upper(), t[:60]
 
     def structured() -> tuple[bool, str]:
         t = provider.generate(model=model, messages=[{"role": "user", "content":
                               'What is 17 + 25? Answer as JSON like {"sum": 0}.'}],
-                              temperature=0.0, max_tokens=24, format="json").text
+                              temperature=0.0, max_tokens=PROBE_MAX_TOKENS, format="json").text
         start, end = t.find("{"), t.rfind("}")
         return json.loads(t[start:end + 1]).get("sum") == 42, t[:60]
 
@@ -76,7 +81,7 @@ def _probe(provider: Any, model: str) -> dict[str, Any]:
         png = encode_image(samples.text_image(["CODE 7391"], header=("ALERT", (200, 40, 40))), 640)
         t = provider.generate(model=model, messages=[{"role": "user", "content": [
             {"type": "text", "text": "What number follows the word CODE? Reply with the number only."},
-            {"type": "image", "artifact_id": "probe"}]}], temperature=0.0, max_tokens=12,
+            {"type": "image", "artifact_id": "probe"}]}], temperature=0.0, max_tokens=PROBE_MAX_TOKENS,
             image_loader=lambda part: png).text
         return "7391" in t, t[:60]
 

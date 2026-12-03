@@ -116,7 +116,9 @@ def allowed_hosts(env: dict[str, str] | None = None) -> tuple[str, ...]:
 
 
 def _is_loopback(host: str) -> bool:
-    if host == "localhost":
+    h = host.lower().rstrip(".")
+    # "localhost." and "ip6-localhost" resolve here too (audit B-6).
+    if h in ("localhost", "ip6-localhost", "ip6-loopback") or h.endswith(".localhost"):
         return True
     try:
         return ipaddress.ip_address(host).is_loopback

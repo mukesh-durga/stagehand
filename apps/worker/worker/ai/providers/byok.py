@@ -24,6 +24,7 @@ only verified for endpoints we could reach without a paid key (see docs).
 from __future__ import annotations
 
 import base64
+import re
 import json
 import time
 import uuid
@@ -99,19 +100,24 @@ def load_credential(credential_id: Any, owner_id: str | None) -> tuple[Credentia
                               base_url=row.base_url or OFFICIAL_BASE.get(row.provider, ""),
                               default_models=dict(row.default_models or {}), models=dict(row.models_json or {}),
                               daily_spend_limit_usd=row.daily_spend_limit_usd)
-        blob, aad = bytes(row.ciphertext), sealedbox.aad_for(row.owner_id, row.id, row.provider)
+        blob = bytes(row.ciphertext)
+        aads = [sealedbox.aad_for(row.owner_id, row.id, row.provider, row.base_url)]
+        if row.provider in OFFICIAL_BASE:  # endpoint fixed in code: v1 rows stay valid
+            aads.append(sealedbox.legacy_aad_for(row.owner_id, row.id, row.provider))
     s = get_settings()
     keys = [k for k in (s.credential_private_key, s.credential_private_key_previous) if k]
     if not keys:
         raise CredentialUnavailableError("this worker has no CREDENTIAL_PRIVATE_KEY, so it cannot open "
                                          "personal provider credentials")
     for key in keys:
-        try:
-            return info, sealedbox.open_sealed(blob, key, aad)
-        except sealedbox.SealedBoxError:
-            continue
+        for aad in aads:
+            try:
+                return info, sealedbox.open_sealed(blob, key, aad)
+            except sealedbox.SealedBoxError:
+                continue
     raise CredentialUnavailableError(f"provider credential '{info.label}' cannot be opened on this worker "
-                                     "(sealed with a different key); re-save it")
+                                     "(sealed with a different key, or for a different endpoint); "
+                                     "save the key again")
 
 
 def check_endpoint(provider: str, base_url: str) -> None:
@@ -157,6 +163,9 @@ def _parts(content: Any, loader: Any) -> list[tuple[str, Any]]:
 class _ByokProvider(ModelProvider):
     supports_images = True
     provider = ""
+    # Set by provider_for(): the owner to re-check the stored credential for
+    # before every request. None for providers built from an unsaved key.
+    recheck_owner: str | None = None
 
     def __init__(self, info: CredentialInfo, secret: str) -> None:
         check_endpoint(info.provider, info.base_url)
@@ -195,9 +204,16 @@ class _ByokProvider(ModelProvider):
     def _request(self, method: str, path: str, body: dict[str, Any] | None = None,
                  query: dict[str, Any] | None = None) -> dict[str, Any]:
         label = f"{self.info.provider} ({self.info.label})"
+        if self.recheck_owner is not None:
+            assert_still_active(self.info.id, self.recheck_owner)
         try:
             return self.http.request(method, path, body=body, query=query)
         except IntegrationRateLimitedError as exc:
+            # A 429 that means "no credit / daily quota used up" will not clear
+            # on retry: fail the step instead of retrying it (audit B-10).
+            if _EXHAUSTED.search(str(exc)):
+                raise CredentialRejectedError(f"{label}: the provider reports the account's quota or credit is "
+                                              "used up (HTTP 429); not retried, no other provider used") from None
             raise ModelRateLimitError(f"{label}: rate limited by the provider",
                                       retry_after_s=exc.retry_after_s) from None
         except IntegrationNotFoundError as exc:
@@ -215,6 +231,14 @@ class _ByokProvider(ModelProvider):
 
     def list_models(self) -> list[dict[str, Any]]:
         raise NotImplementedError
+
+
+# 429 bodies that mean an exhausted account rather than a transient rate limit:
+# OpenAI "insufficient_quota", Gemini per-day quota metrics.
+_EXHAUSTED = re.compile(r"insufficient_quota|PerDay|billing", re.I)
+
+# o1/o3/o4-mini... and the GPT-5 family: request parameters differ (see generate).
+_OPENAI_REASONING = re.compile(r"^(o\d|gpt-5)", re.I)
 
 
 class OpenAIStyleProvider(_ByokProvider):
@@ -239,12 +263,29 @@ class OpenAIStyleProvider(_ByokProvider):
             if m.get("role") == "tool":
                 item = {"role": "user", "content": f"Tool result ({m.get('tool_name', 'tool')}): {content}"}
             wire.append(item)
-        body: dict[str, Any] = {"model": model, "messages": wire, "temperature": temperature,
-                                "max_tokens": max_tokens, "stream": False}
+        body: dict[str, Any] = {"model": model, "messages": wire, "stream": False}
+        if self.info.provider == "openai":
+            # Audit B-7 (from OpenAI's public API reference; verified against the
+            # emulator only): current chat models take max_completion_tokens
+            # (max_tokens is deprecated, and rejected by reasoning models), and
+            # reasoning models reject a non-default temperature.
+            body["max_completion_tokens"] = max_tokens
+            if not _OPENAI_REASONING.match(model):
+                body["temperature"] = temperature
+        else:  # OpenAI-compatible servers (Ollama, vLLM, LM Studio...) take max_tokens
+            body["temperature"] = temperature
+            body["max_tokens"] = max_tokens
         if tools:
             body["tools"] = tools
         if format:
             body["response_format"] = {"type": "json_object"}
+            # json_object mode requires the word "json" somewhere in the messages.
+            if not any("json" in str(m.get("content", "")).lower() for m in wire):
+                note = "Respond with a single JSON object."
+                if wire and wire[0]["role"] == "system" and isinstance(wire[0]["content"], str):
+                    wire[0]["content"] = f"{wire[0]['content']}\n\n{note}"
+                else:
+                    wire.insert(0, {"role": "system", "content": note})
         start = time.monotonic()
         data = self._request("POST", "/chat/completions", body)
         try:
@@ -281,9 +322,13 @@ class AnthropicProvider(_ByokProvider):
             if m.get("role") == "system":
                 system.extend(v for k, v in parts if k == "text")
                 continue
+            # Anthropic rejects empty text blocks (audit B-8).
             blocks = [{"type": "text", "text": v} if k == "text" else
                       {"type": "image", "source": {"type": "base64", "media_type": "image/png",
-                                                   "data": base64.b64encode(v).decode()}} for k, v in parts]
+                                                   "data": base64.b64encode(v).decode()}}
+                      for k, v in parts if k != "text" or str(v).strip()]
+            if not blocks:
+                blocks = [{"type": "text", "text": "(empty message)"}]
             role = "assistant" if m.get("role") == "assistant" else "user"
             wire.append({"role": role, "content": blocks})
         if format:
@@ -338,7 +383,9 @@ class GeminiProvider(_ByokProvider):
         usage = data.get("usageMetadata") or None
         return ModelResponse(text="".join(p.get("text", "") for p in parts), model_name=name,
                              input_tokens=int((usage or {}).get("promptTokenCount") or 0),
-                             output_tokens=int((usage or {}).get("candidatesTokenCount") or 0),
+                             # Thinking tokens are billed as output by Gemini (audit B-3).
+                             output_tokens=int((usage or {}).get("candidatesTokenCount") or 0)
+                             + int((usage or {}).get("thoughtsTokenCount") or 0),
                              latency_ms=int((time.monotonic() - start) * 1000), usage_reported=usage is not None)
 
     def list_models(self) -> list[dict[str, Any]]:
@@ -365,7 +412,28 @@ def build_provider(info: CredentialInfo, secret: str) -> _ByokProvider:
 
 def provider_for(credential_id: Any, owner_id: str | None) -> _ByokProvider:
     info, secret = load_credential(credential_id, owner_id)
-    return build_provider(info, secret)
+    provider = build_provider(info, secret)
+    provider.recheck_owner = owner_id
+    return provider
+
+
+def assert_still_active(credential_id: str, owner_id: str | None) -> None:
+    """Re-read a credential's owner and status (audit B-4).
+
+    A node opens its provider once and reuses it for retries, the fallback and
+    every tool-loop turn; a key revoked or deleted meanwhile must stop the next
+    call, as the credential service promises ("re-checked on every call")."""
+    from worker import artifacts
+    from worker.models import ProviderCredential
+
+    with artifacts.session_factory() as db:
+        row = db.get(ProviderCredential, uuid.UUID(str(credential_id)))
+        if row is None or str(row.owner_id) != str(owner_id):
+            raise CredentialUnavailableError(f"provider credential {credential_id} no longer exists")
+        if row.status != "active":
+            raise CredentialUnavailableError(
+                f"provider credential '{row.label}' was {row.status} during this step; the step was not "
+                "continued with any other provider")
 
 
 # --- pricing: estimates only ---------------------------------------------------------

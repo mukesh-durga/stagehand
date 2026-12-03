@@ -40,17 +40,17 @@ synthetic and the hardware is an M3 Pro with Metal GPU acceleration.
 |---|---|---|---|---|
 | T-1 | Medium | Traces | A ClickHouse insert failure dropped the batch, so outages (16 OOM restarts, see Phase 59) lost history. A worker started during an outage disabled ClickHouse for its lifetime and wrote to `trace_events_pg`, which the API does not read in ClickHouse mode. | **Fixed** 5ac754a |
 | T-2 | Low | Traces | The diff, eval and usage readers did not de-duplicate ClickHouse rows by `event_id`; only the trace timeline did. | **Fixed** 5ac754a |
-| B-1 | Medium | BYOK | The AAD binds owner, credential id and provider but not `base_url`. An attacker with database write access (the threat model's "compromised API") could repoint an openai_compatible row and have the worker send the key to their host. | see below |
-| B-2 | Medium | BYOK | BYOK HTTP calls do not register with the cancellation scope. Timeout or cancel abandons the thread and the retry sends a second, billed request. The socket timeout is per operation, not an overall deadline. | see below |
-| B-3 | Medium | BYOK | The per-credential daily spend limit is skipped when `QUOTA_ENABLED=false`, yet the UI says it is enforced. Gemini `thoughtsTokenCount` is not billed as output. | see below |
-| B-4 | Low | BYOK | Revocation is checked once per node, not per call. Retries, fallback and tool loops reuse the opened provider. | see below |
-| B-5 | Low | BYOK | Media nodes: after a BYOK candidate fails, the fallback is built from `candidates[0]` (the free model). No charge to the user, but it crosses the resource boundary. | see below |
-| B-6 | Low | BYOK | `localhost.` and `ip6-localhost` pass the "loopback endpoints disabled" gate. Limited by https and certificate verification. | see below |
-| B-7 | Medium | BYOK | OpenAI request shape: `max_tokens` and `temperature` are rejected by reasoning models (o-series, GPT-5 family); `json_object` needs "json" in the prompt. The emulator shares these assumptions. | see below |
-| B-8 | Low | BYOK | Gemini 2.5 thinking can consume `maxOutputTokens=8` in probes. Anthropic rejects empty text blocks. | see below |
-| B-9 | Low | BYOK | Error text is truncated to 300 characters before the key is scrubbed, so a key split by the cut survives in part. Redaction has no pattern for Google `AIza…` keys. | see below |
-| B-10 | Info | BYOK | `insufficient_quota` 429 is retried as transient. An HTTP-date `Retry-After` is ignored. | see below |
-| B-11 | Info | BYOK | Rotation supports one previous key; there is no re-seal tooling. | documented |
+| B-1 | Medium | BYOK | The AAD binds owner, credential id and provider but not `base_url`. An attacker with database write access (the threat model's "compromised API") could repoint an openai_compatible row and have the worker send the key to their host. | **Fixed** Phase 56 |
+| B-2 | Medium | BYOK | BYOK HTTP calls do not register with the cancellation scope. Timeout or cancel abandons the thread and the retry sends a second, billed request. The socket timeout is per operation, not an overall deadline. | **Fixed** Phase 56 |
+| B-3 | Medium | BYOK | The per-credential daily spend limit is skipped when `QUOTA_ENABLED=false`, yet the UI says it is enforced. Gemini `thoughtsTokenCount` is not billed as output. | **Fixed** Phase 56 |
+| B-4 | Low | BYOK | Revocation is checked once per node, not per call. Retries, fallback and tool loops reuse the opened provider. | **Fixed** Phase 56 |
+| B-5 | Low | BYOK | Media nodes: after a BYOK candidate fails, the fallback is built from `candidates[0]` (the free model). No charge to the user, but it crosses the resource boundary. | **Fixed** Phase 56 |
+| B-6 | Low | BYOK | `localhost.` and `ip6-localhost` pass the "loopback endpoints disabled" gate. Limited by https and certificate verification. | **Fixed** Phase 56 |
+| B-7 | Medium | BYOK | OpenAI request shape: `max_tokens` and `temperature` are rejected by reasoning models (o-series, GPT-5 family); `json_object` needs "json" in the prompt. The emulator shares these assumptions. | **Fixed** Phase 56 |
+| B-8 | Low | BYOK | Gemini 2.5 thinking can consume `maxOutputTokens=8` in probes. Anthropic rejects empty text blocks. | **Fixed** Phase 56 |
+| B-9 | Low | BYOK | Error text is truncated to 300 characters before the key is scrubbed, so a key split by the cut survives in part. Redaction has no pattern for Google `AIza…` keys. | **Fixed** Phase 56 |
+| B-10 | Info | BYOK | `insufficient_quota` 429 is retried as transient. An HTTP-date `Retry-After` is ignored. | **Fixed** Phase 56 |
+| B-11 | Info | BYOK | Rotation supports one previous key; there is no re-seal tooling. | Documented (security.md) |
 | B-12 | Info | BYOK | NAT64 `64:ff9b::/96` is not unmapped. | documented |
 | Q-1 | Medium | Usage | The worker writes usage rows with empty `metadata_json`, so `charge_class` exists only for API backfill. The Phase 49 "who pays" split shows all real calls as unclassified. | see below |
 | Q-2 | Medium | Quotas | MP3, OGG and some FLAC files have no measured duration: no audio cap, billed by `size/32000`. A failed or timed-out transcription or OCR is charged 0, so it is a free CPU burn. | see below |
@@ -61,7 +61,7 @@ synthetic and the hardware is an M3 Pro with Metal GPU acceleration.
 | Q-7 | Low | Artifacts | MP3 and OGG signature checks are shallow. Mitigated by nosniff and a CSP sandbox on content. | see below |
 | Q-8 | Low | Artifacts | A preview cache write is not atomic, so a truncated PNG can be served afterwards. | **Fixed** Phase 55 |
 | Q-9 | Low | Artifacts | PDF and preview child processes have no memory limit. Image decode runs in the API thread pool. | **Fixed** Phase 55 |
-| Q-10 | Low | Quotas | A refused call still settles one `inference_requests` reservation. | see below |
+| Q-10 | Low | Quotas | A refused call still settles one `inference_requests` reservation. | **Fixed** Phase 56 |
 | Q-11 | Low | Quotas | Embedding calls are not metered. | see below |
 | Q-12 | Info | Config | `MODEL_PROVIDER=auto` with `OPENAI_API_KEY` set sends free calls to a paid platform key. `BYOK_ALLOW_LOOPBACK_ENDPOINTS=true` lets BYOK reach the platform's Ollama. | see below |
 | M-1 | **High** | Media | The OCR page render has no pixel cap (`document_node` calls `render_page_isolated` without `max_side`), and child processes have no memory limit. A one-page PDF about 14,400 pt wide renders at 200 dpi to about 40k×40k px, several GB, which can OOM the worker host. Retrieval indexing uses the same path. | **Fixed** Phase 55 |

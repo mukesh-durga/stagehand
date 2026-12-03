@@ -199,3 +199,33 @@ def test_embeddings_stay_on_hosted_models(env):
         RetrieveNode().execute({"id": "k", "type": "retrieve", "config": {"query": "x", "scope": "library",
                                                                            "resourceMode": "byok_only"}},
                                ctx, ctx.input)
+
+
+def test_a_failing_key_in_a_media_step_never_falls_back_to_a_hosted_model(env, monkeypatch, fake):
+    """Audit B-5: auto mode; the hosted vision model is unavailable, so the step
+    moves to the user's key; that key then fails. The configured fallback is a
+    hosted model: it must not be used (it is planned per failing candidate)."""
+    owner = make_owner(env["db"])
+    monkeypatch.setattr(env["settings"], "model_provider", "ollama")
+    e = caps.ModelEntry(model="vl-a", provider="ollama", available=True,
+                        capabilities={"image_understanding": "verified", "text_generation": "verified"})
+    e.input_modalities, e.output_modalities = caps._modalities(e.capabilities)
+    caps.set_registry_for_tests([e])
+
+    class Gone:
+        kind = "ollama"
+
+        def generate(self, *, model, **kw):
+            raise ModelNotAvailableError("vl-a was removed from this worker")
+    monkeypatch.setattr(media_common, "get_provider", lambda s=None: Gone())
+    _cred(env, owner, auto_route=True, probes={"gpt-eye": {"results": {"image_understanding": {"passed": True}}}})
+    png = store_artifact(env["db"], env["root"], owner, samples.solid_shape("circle", (0, 0, 255)), kind="image",
+                         media_type="image/png", metadata={"width": 400, "height": 400})
+    ctx = _ctx(owner, {"artifacts": {"p": png}})
+    fake.script.extend([(500, {"error": "upstream exploded"})] * 3)
+    with pytest.raises(Exception) as info:
+        VisionNode().execute({"id": "v", "type": "vision", "config": {
+            "resourceMode": "auto", "fallbackModel": "vl-a", "maxRetries": 0}}, ctx, ctx.input)
+    assert not isinstance(info.value, AssertionError)
+    assert not _events(ctx, "fallback_used")
+    assert all(r["body"]["model"] == "gpt-eye" for r in fake.requests)

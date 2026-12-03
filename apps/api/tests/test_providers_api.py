@@ -180,3 +180,13 @@ def test_workflows_may_only_name_their_owners_credentials(client: TestClient, an
     assert stolen.status_code == 400 and "not yours" in stolen.json()["detail"]
     bad = client.post("/workflows", json={"name": "w", "graph": _agent_graph("not-a-uuid")})
     assert bad.status_code == 400 and "credential id" in bad.json()["detail"]
+
+
+def test_loopback_aliases_need_the_self_hosted_setting(monkeypatch):
+    """Audit B-6: "localhost." and friends are loopback too."""
+    from app.services import provider_credentials as pc
+
+    monkeypatch.setattr(get_settings(), "byok_allow_loopback_endpoints", False)
+    for host in ("localhost.", "ip6-localhost", "api.localhost"):
+        with pytest.raises(pc.CredentialError, match="self-hosted"):
+            pc.check_base_url(f"https://{host}/v1", "openai_compatible")

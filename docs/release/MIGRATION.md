@@ -122,6 +122,14 @@ Settings that need a decision. Everything else has a safe default; see
 A blank value in `.env` (`KEY=`) now means "use the default". Before this
 release, a blank boolean stopped the API from starting.
 
+## Personal provider keys sealed before the overnight hardening
+
+Credentials are now sealed with their endpoint bound into the associated data
+(v2). OpenAI, Anthropic and Gemini credentials saved earlier keep working.
+**OpenAI-compatible credentials saved earlier must be saved again**: the
+worker refuses them with "save the key again". See
+[docs/multimodal/security.md](../multimodal/security.md).
+
 ## Rolling back
 
 ```bash

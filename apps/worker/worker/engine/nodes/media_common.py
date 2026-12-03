@@ -176,13 +176,19 @@ def model_call(*, node_id: str, context: ExecutionContext, text: str, images: Im
     the_plan = resource_router.plan(required, mode=mode, owner_id=context.owner_id, credential_id=credential_id,
                                     pinned=pinned, prefer_role=role)
     fallback_name = config.get(fallback_key)
-    fallback = None
-    if fallback_name:
-        # The fallback must meet the same requirements, on the same resource.
-        first = the_plan.candidates[0]
-        fallback = resource_router.plan(
-            required, mode="byok_only" if first.resource == "byok" else "free_only", owner_id=context.owner_id,
-            credential_id=first.credential_id, pinned=str(fallback_name), prefer_role=role).candidates[0]
+
+    def fallback_for(cand: resource_router.Candidate) -> resource_router.Candidate | None:
+        """The fallback for the candidate that actually failed: same requirements,
+        same resource and same credential. Planned per candidate (audit B-5):
+        planning it from the first candidate let a failing personal key fall
+        back to a hosted model."""
+        if not fallback_name:
+            return None
+        return resource_router.plan(
+            required, mode="byok_only" if cand.resource == "byok" else "free_only", owner_id=context.owner_id,
+            credential_id=cand.credential_id, pinned=str(fallback_name), prefer_role=role).candidates[0]
+
+    fallback = fallback_for(the_plan.candidates[0])
     if emitter is not None:
         meta = the_plan.report()
         meta.update(input_modalities=modalities, images=n_images, fallback_model=fallback.model if fallback else None)
@@ -276,14 +282,15 @@ def model_call(*, node_id: str, context: ExecutionContext, text: str, images: Im
         except PERMANENT:
             raise
         except Exception as exc:
-            if fallback is None:
+            fb_cand = fallback if cand is cands[0] else fallback_for(cand)
+            if fb_cand is None or fb_cand.resource != cand.resource or fb_cand.credential_id != cand.credential_id:
                 raise
             if emitter is not None:
-                emitter.emit_fallback_used(node_id, fallback_model=fallback.model, reason=str(exc))
+                emitter.emit_fallback_used(node_id, fallback_model=fb_cand.model, reason=str(exc))
             fb = RetryManager(RetryPolicy(max_retries=0, timeout_ms=timeout_ms),
                               on_attempt=lambda a: attempt_n.__setitem__("n", a), non_retryable=PERMANENT,
                               cancel_event=context.cancel_event)
-            metered, used = fb.run(call(prepare(fallback), fallback, True)), fallback
+            metered, used = fb.run(call(prepare(fb_cand), fb_cand, True)), fb_cand
             break
     assert metered is not None and used is not None
     response = metered.response

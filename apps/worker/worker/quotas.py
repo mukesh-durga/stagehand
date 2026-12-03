@@ -56,14 +56,17 @@ class RunQuota:
     owner_id: str | None
     run_id: str | None = None
     exempt_user: bool = False
+    # False when QUOTA_ENABLED=false: hosted metrics (requests, tokens, pages,
+    # audio) are not counted, but a personal credential's own daily spend limit
+    # is still enforced. Before, quotas off returned no RunQuota at all, which
+    # silently disabled the spend limit the UI promises (audit B-3).
+    hosted: bool = True
 
     @classmethod
-    def for_owner(cls, owner_id: Any, role: str | None, run_id: Any) -> RunQuota | None:
+    def for_owner(cls, owner_id: Any, role: str | None, run_id: Any) -> RunQuota:
         s = get_settings()
-        if not s.quota_enabled:
-            return None
         return cls(owner_id=str(owner_id) if owner_id else None, run_id=str(run_id) if run_id else None,
-                   exempt_user=bool(s.quota_exempt_admins and role == "admin"))
+                   exempt_user=bool(s.quota_exempt_admins and role == "admin"), hosted=bool(s.quota_enabled))
 
     def scopes(self, metric: str) -> list[tuple[str, int | None]]:
         s = get_settings()
@@ -101,12 +104,17 @@ class RunQuota:
                 res.ids["byok_spend_microusd"] = self._reserve("byok_spend_microusd",
                                                                int(round(reserve_cost_usd * 1e6)), scope)
                 return res
+            if not self.hosted:
+                return res
             res.ids["inference_requests"] = self._reserve("inference_requests", 1)
             res.ids["tokens"] = self._reserve("tokens", reserve_tokens)
             if vision:
                 res.ids["vision_requests"] = self._reserve("vision_requests", 1)
         except QuotaExceededError:
-            self.release(res)  # whatever was reserved before the refusal
+            # Nothing was called: settle whatever was reserved before the
+            # refusal at 0, including the request count (audit Q-10).
+            for rid in res.ids.values():
+                self._settle(rid, 0)
             raise
         return res
 
@@ -130,6 +138,9 @@ class RunQuota:
     @contextmanager
     def processing(self, metric: str, amount: int):  # type: ignore[no-untyped-def]
         """Reserve ``amount`` of ``metric`` around real work (pages, audio seconds)."""
+        if not self.hosted:
+            yield
+            return
         rid = self._reserve(metric, amount)
         try:
             yield

@@ -99,3 +99,61 @@ provider). Graphs without media steps take the same code path as before
 Phase 39. The only additions on that path are the quota hooks, which are
 no-ops when quotas are off, and the capability filter, which admits every
 text model.
+
+## Credential keys: rotation, backup and the overnight fixes (Phase 56)
+
+**Sealing (v2).** A credential is sealed under
+`stagehand/credential/v2|owner|credential id|provider|base URL`.
+
+- Binding the endpoint means a database writer cannot repoint an
+  OpenAI-compatible credential at their own host: the key no longer opens
+  (audit B-1).
+- Rows sealed before this change (v1) still open for OpenAI, Anthropic and
+  Gemini, whose endpoints are fixed in code.
+- **OpenAI-compatible credentials saved before this change must be saved
+  again** (Models and providers → rotate the key). Until then the worker
+  refuses them with "save the key again".
+
+**Who holds which key.**
+
+- `CREDENTIAL_PUBLIC_KEY`: the API, used to seal.
+- `CREDENTIAL_PRIVATE_KEY`: workers only. Compose blanks it for the API
+  container.
+- Generate a pair with `scripts/credential_keys.py`.
+
+**Backup.** Back up the private key separately from the database, for example
+in a password manager or a secrets store, never in the repository or in a
+database dump. If it is lost, every stored credential is unreadable: users
+must enter their keys again. Nothing else is lost.
+
+**Rotation.**
+
+1. Generate a new pair.
+2. Set the new private key as `CREDENTIAL_PRIVATE_KEY` and the old one as
+   `CREDENTIAL_PRIVATE_KEY_PREVIOUS` on the workers, and the new public key on
+   the API.
+3. Deploy the workers before the API.
+4. Ask users to re-save their keys, or wait: a re-save re-seals the key under
+   the new key. The `key_id` column shows which rows still use the old key.
+5. When no rows use the old key, remove `CREDENTIAL_PRIVATE_KEY_PREVIOUS`.
+
+Only one previous key is supported. There is no bulk re-seal tool, because
+the API cannot open rows by design.
+
+**Other fixes from the overnight audit**
+
+| ID | Fix | Test |
+|---|---|---|
+| B-2 | BYOK and connector HTTP calls close their socket on cancellation and at the overall deadline. Before, a slow-drip response ran past the deadline and a timed-out attempt kept its request open while the retry sent another. | `test_http_abort.py` |
+| B-3 | A credential's daily spend limit is enforced even with `QUOTA_ENABLED=false`. Gemini thinking tokens are billed as output. | `test_byok.py::test_provider_specific_request_shapes`, `test_worker_quotas.py` |
+| B-4 | A revoked or deleted key stops the next call of a step already running: retries, fallback and tool-loop turns. | `test_byok.py::test_revoking_a_key_stops_the_next_call_of_a_running_step` |
+| B-5 | A media step's fallback is planned for the candidate that failed, so a failing personal key never falls back to a hosted model. | `test_resource_routing.py::test_a_failing_key_in_a_media_step_never_falls_back_to_a_hosted_model` (fails on the old code) |
+| B-6 | `localhost.`, `ip6-localhost` and `*.localhost` count as loopback. | API and worker tests |
+| B-7, B-8 | OpenAI: `max_completion_tokens`, and no temperature for o-series and GPT-5 models. JSON mode always mentions "json". Anthropic never gets an empty text block. Probes allow 256 output tokens. **Checked against the emulator only**, following each provider's public API reference. | `test_byok.py::test_provider_specific_request_shapes` |
+| B-9 | Error text is scrubbed of the key before it is truncated. Google `AIza…` keys are redacted from logs. | `test_byok.py` |
+| B-10 | A 429 meaning an exhausted account (`insufficient_quota`, per-day quota) is not retried. HTTP-date `Retry-After` values are honoured. | `test_byok.py::test_exhausted_account_429_is_not_retried_and_http_dates_are_honoured` |
+
+Live connectivity is still verified only for an OpenAI-compatible endpoint
+(local Ollama `/v1`). OpenAI, Anthropic and Gemini are tested against the
+local emulator only, because no paid key was used.
+
