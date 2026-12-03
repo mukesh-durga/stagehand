@@ -531,6 +531,7 @@ export function QuotaLedger({ seen }: { seen: boolean }) {
 /* Measured multimodal results (synthetic data with exact answers)    */
 /* ---------------------------------------------------------------- */
 // Source: docs/multimodal/README.md §6–7 and apps/worker/evals/multimodal/README.md (2026-12-03, one M3 Pro laptop).
+// Speech was re-measured on the redistributable Piper clips: results/20261203T193026Z, docs/release/speech-fixtures.md.
 const MEDIA_RESULTS = [
   { kind: "pdf" as DataKind, value: "0.28%", label: "character error rate, OCR on scanned pages", engine: "Tesseract 5" },
   { kind: "audio" as DataKind, value: "2%", label: "word error rate, speech to text", engine: "whisper.cpp base" },

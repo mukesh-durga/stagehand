@@ -112,7 +112,9 @@ production or customer data; full methodology and caveats are in
 - **Multimodal pipeline on real local models** (synthetic test data with
   exact references, this laptop):
   - OCR character error rate 0.0028;
-  - speech word error rate 0.02;
+  - speech word error rate 0.02 (re-measured on 2026-12-03 on
+    redistributable clips from a public-domain-trained voice;
+    [speech-fixtures.md](docs/release/speech-fixtures.md));
   - retrieval hit@1 1.0 (9 queries);
   - vision questions 5/6;
   - invoice fields 24/24 per mode with page evidence, none fabricated.
@@ -157,6 +159,13 @@ production or customer data; full methodology and caveats are in
 - **Shared development machine.** Docker images were not rebuilt in the last
   round. The processor memory limit is enforced on Linux only, so it is not
   exercised by the macOS test run.
+- **Speech test audio is synthetic.** Every clip comes from one Piper voice
+  (public-domain LJ Speech recordings), so the speech figures say nothing
+  about accents, several speakers, phone lines or noise.
+- **External providers.** The OpenAI, Anthropic and Gemini adapters are
+  tested against local emulators only; no request has been made to those
+  services. The OpenAI-compatible path was verified live against a local
+  Ollama `/v1` endpoint.
 - **Not independently security-audited.** The release candidate review lists
   what remains:
   - [release-readiness.md](docs/release-readiness.md);
