@@ -79,10 +79,17 @@ equal).
 the figure measured on the withdrawn macOS clips, but it is a new measurement
 on different audio. The earlier figure is not carried over.
 
-Other checks on the new clips: `tests/test_transcribe_node.py` (word error
-rate at most 0.25 on `support_call.wav`, with timestamps) passed, and the
-real-model browser test transcribed `call_urgent.wav` and routed it to the
-urgent branch (see [validation](release-candidate-validation.md)).
+Other checks on the new clips:
+
+- `tests/test_transcribe_node.py` (word error rate at most 0.25 on
+  `support_call.wav`, with timestamps) passed.
+- The real-model browser test (`e2e/real-multimodal.spec.ts`) uploaded
+  `call_urgent.wav` and asserted a whisper.cpp transcript mentioning
+  checkout: 12.7 s of audio, 3 segments, 810 ms. Its capture
+  (`docs/release/screenshots/real-transcript.jpg`) also shows the router
+  taking the urgent branch, which the test does not assert. The transcript
+  has two small errors: "North Wind" for "Northwind" and "Check out" for
+  "Checkout". See [validation](release-candidate-validation.md).
 
 ## Limits
 

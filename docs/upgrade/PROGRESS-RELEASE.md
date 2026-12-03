@@ -25,8 +25,8 @@ one onto the development commits ([history-map.tsv](../release/history-map.tsv))
 |---|---|---|---|
 | 80 | Inspection, backup tag, sanitized replay, history verification | done | a041177 |
 | 81 | Redistribution-safe speech fixtures, speech evaluation re-run | done | 5061a0c |
-| 82 | Production startup guard, secret scan, dependency audit | done | this commit |
-| 83 | Release-candidate validation (suites, browser, real models, a11y) | | |
+| 82 | Production startup guard, secret scan, dependency audit | done | fff42bf |
+| 83 | Release-candidate validation (suites, browser, real models, a11y) | done | this commit |
 | 84 | Public presentation review (README, landing, evidence) | | |
 | 85 | Deployment readiness (Oracle, existing site, Vercel) | | |
 | 86 | Release and deployment runbook | | |
@@ -52,11 +52,38 @@ one onto the development commits ([history-map.tsv](../release/history-map.tsv))
   images upgrade pip at build time; application dependencies have no known
   vulnerability.
 
+## Phase 83 results so far (release branch at fff42bf)
+
+- API 450 passed / 0 skipped; worker 608 passed / 6 skipped (5 opt-in live,
+  1 Linux-only); web unit 116 passed; tsc clean (app, e2e); build OK; CI lint
+  commands pass; `alembic heads` = current = 0024; compose base, free-tier
+  and cloud render; cloud profile publishes only Caddy 80/443.
+- Browser mock suite (workers=1): 38 passed, 6 skipped (all opt-in). Phase
+  79's "39 passed, 5 skipped" had SCREENSHOTS=1, which turns the capture into
+  a passing test; same 38 functional tests.
+- Dev stack restarted on fff42bf **without** BYOK_ALLOW_LOOPBACK_ENDPOINTS
+  (14:50).
+- Real-multimodal spec, attempt 1 (15:00): failed at the first run (vision
+  triage still "running" after the 20 s wait; cold load of qwen2.5vl:3b with
+  load average ~7 and swap 19.7/20.5 GB). Not counted as a pass; retry when
+  the machine is quieter. Partial screenshot reverted.
+
 ## Lock log
 
-| Time | Operation | Wait | Result |
-|---|---|---|---|
-| 14:28 | Piper fixtures, first try | 0 s | failed (espeak-ng data path), released |
-| 14:29 | Piper fixtures (8 clips) | 0 s | done, released |
-| 14:30 | `evals.multimodal.run --only asr` | 0 s | WER 0.02 / 0.10, released |
-| 14:58 | OCR of 241 tracked images (tesseract, 1 thread) | 0 s | only `demo@stagehand.local`, released |
+Every row took the shared `heavy` lock and found it free (0 s wait). Times
+are local completion times from the output files (no lock history is kept).
+
+| Done at | Operation | Result |
+|---|---|---|
+| 14:28 | Piper fixtures, first try | failed (espeak-ng data path) |
+| 14:29 | Piper fixtures (8 clips + probe clip) | done |
+| 14:30 | `evals.multimodal.run --only asr` | WER 0.02 / 0.10 |
+| 14:40 | OCR of 241 tracked images (tesseract, 1 thread) | only `demo@stagehand.local` |
+| 14:41 | API pytest | 450 passed |
+| 14:43 | worker pytest | 608 passed, 6 skipped |
+| 14:43 | web unit, tsc, build, CI lint | pass |
+| 14:48 | Playwright mock suite, workers=1 | 38 passed, 6 skipped (opt-in) |
+| 14:49 | Playwright real-multimodal, attempt 1 | failed at the first run (20 s wait, cold vision model under load) |
+| 14:53 | Playwright real-multimodal, attempt 2 | passed (1.5 min); models unloaded after |
+| 14:54 | worker live vision + OpenAI-compatible tests | 54 passed; models unloaded after |
+| 14:57 | axe: 32 page/width combinations, 18 opened states | 0 violations |
