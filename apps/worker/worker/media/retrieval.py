@@ -24,7 +24,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from worker import artifacts
 from worker.media import embed
-from worker.models import ArtifactChunk
+from worker.models import Artifact, ArtifactChunk
 
 CHUNK_CHARS = 900
 CHUNK_OVERLAP = 150
@@ -95,7 +95,13 @@ def search(owner_id: str, query: str, *, model: str, artifact_ids: list[str] | N
     (qvec,), ms = embed.embed_texts([query], model=model, prefix=embed.QUERY_PREFIX)
     stmt = select(ArtifactChunk.artifact_id, ArtifactChunk.chunk_index, ArtifactChunk.page, ArtifactChunk.text,
                   ArtifactChunk.source, ArtifactChunk.locator, ArtifactChunk.embedding).where(
-        ArtifactChunk.owner_id == uuid.UUID(owner_id), ArtifactChunk.embedding_model == model)
+        ArtifactChunk.owner_id == uuid.UUID(owner_id), ArtifactChunk.embedding_model == model,
+        # Only chunks of artifacts that are still readable (audit M-8): a chunk
+        # inserted while its artifact was being deleted, or of an expired one,
+        # is never returned.
+        ArtifactChunk.artifact_id.in_(select(Artifact.id).where(
+            Artifact.owner_id == uuid.UUID(owner_id), Artifact.status == "ready",
+            (Artifact.expires_at.is_(None)) | (Artifact.expires_at > func.now()))))
     if artifact_ids is not None:
         stmt = stmt.where(ArtifactChunk.artifact_id.in_([uuid.UUID(a) for a in artifact_ids]))
     stmt = stmt.order_by(ArtifactChunk.created_at.desc()).limit(max_scanned + 1)

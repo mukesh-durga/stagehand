@@ -36,7 +36,9 @@ from app.services.media_probe import Limits, MediaRejected, preview, probe
 
 logger = logging.getLogger(__name__)
 
-ACTIVE_RUN_STATES = ("queued", "running")
+# Runs that can still read their artifacts. needs_reconciliation runs can be
+# resumed to queued (audit Q-5), so their files are kept too.
+ACTIVE_RUN_STATES = ("queued", "running", "needs_reconciliation")
 _SAFE = re.compile(r"[^A-Za-z0-9._ ()-]+")
 
 
@@ -243,8 +245,10 @@ def purge_expired(db: Session, now: datetime | None = None) -> dict[str, int]:
     """Delete expired artifacts that no active run references; clean stale uploads."""
     s = get_settings()
     now = now or datetime.now(timezone.utc)
+    # SKIP LOCKED: several API processes (and the periodic loop) never purge the same rows.
     expired = list(db.scalars(select(Artifact).where(
-        Artifact.status == "ready", Artifact.expires_at.is_not(None), Artifact.expires_at < now).limit(500)))
+        Artifact.status == "ready", Artifact.expires_at.is_not(None), Artifact.expires_at < now)
+        .order_by(Artifact.expires_at).limit(500).with_for_update(skip_locked=True)))
     busy = _referenced_by_active_runs(db, [a.id for a in expired])
     purged = 0
     for art in expired:

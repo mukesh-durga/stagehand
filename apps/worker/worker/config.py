@@ -222,6 +222,11 @@ class Settings(BaseSettings):
     whisper_threads: int = 4
     tesseract_cmd: str = "tesseract"
     ocr_dpi: int = 200
+    # Longest side of a page rendered for OCR (audit M-1); 4000 px keeps a
+    # letter page at full 200 dpi.
+    ocr_max_side: int = 4000
+    # Address-space cap for the PDF and OCR child processes (Linux).
+    processor_memory_limit_mb: int = 1536
     document_max_pages: int = 30
     document_max_text_chars: int = 60_000
     # Heavy local processors: at most this many at once per worker process.

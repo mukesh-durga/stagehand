@@ -251,6 +251,9 @@ class Settings(BaseSettings):
     max_artifacts_per_run: int = 16
     artifact_retention_days: int = 30
     incomplete_upload_ttl_minutes: int = 60
+    # Retention and quota-ledger pruning run at start-up and then every N
+    # seconds in a background thread of each API process (0 = start-up only).
+    retention_interval_seconds: int = 900
     # Untrusted PDFs are inspected in a child process with this time limit.
     media_probe_timeout_s: float = 20.0
     upload_rate_limit_per_minute: int = 30

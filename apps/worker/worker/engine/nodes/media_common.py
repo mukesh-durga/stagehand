@@ -81,10 +81,17 @@ class ImageInputs:
         return load
 
 
+MAX_PAGES_PER_CALL = 8
+MAX_CALL_TIMEOUT_MS = 600_000
+
+
 def image_inputs(refs: list[artifacts.ArtifactRef], *, pages: list[int] | None, max_pages: int,
                  max_side: int) -> ImageInputs:
     """Images and PDF pages as image parts. Audio and text artifacts are
     refused with a pointer to the right node, never skipped."""
+    # The API validates maxPages (1-8); the worker clamps too, so a graph that
+    # bypassed validation (seed, import) cannot ask for unbounded renders (audit M-7).
+    max_pages = max(1, min(int(max_pages), MAX_PAGES_PER_CALL))
     out = ImageInputs()
     for ref in refs:
         out._refs[ref.id] = ref
@@ -186,6 +193,7 @@ def model_call(*, node_id: str, context: ExecutionContext, text: str, images: Im
     temperature = float(config.get("temperature", 0.1))
     max_retries = min(int(config.get("maxRetries", 1)), 5)
     timeout_ms = int(config.get("timeoutMs") or config.get("timeout_ms") or settings.vision_timeout_ms)
+    timeout_ms = max(1_000, min(timeout_ms, MAX_CALL_TIMEOUT_MS))  # audit M-7
     max_side = settings.vision_max_image_side
     loader = images.loader(context, max_side) if images else None
     messages: list[dict[str, Any]] = [{"role": "user", "content": (

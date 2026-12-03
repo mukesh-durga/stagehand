@@ -154,7 +154,7 @@ class DocumentNode(NodeExecutor):
         elif ref.kind == "image":
             if mode == "native":
                 raise UnsupportedContentError(f"{ref.filename} is an image: it has no text layer (use mode ocr or auto)")
-            res = artifacts.cached(ref, ocr_mod.PROCESSOR, ocr_mod.VERSION, {"page": 1, "lang": "eng"},
+            res = artifacts.cached(ref, ocr_mod.PROCESSOR, ocr_mod.VERSION, {"page": 1, "lang": "eng", "engine": ocr_mod.engine_version()},
                                    lambda: charged(context.quota, "document_pages", 1, lambda: ocr_mod.ocr_png(
                                        encode_image(ref.read_bytes(), 4000), cancel=context.cancel_event)))
             cache_hits += res.hit
@@ -175,12 +175,14 @@ class DocumentNode(NodeExecutor):
                     pages.append({"page": p["page"], "text": p["text"] if has_text else "", "chars": p["chars"],
                                   "method": "native" if has_text else "none", "confidence": None})
                     continue
-                params = {"page": p["page"], "dpi": settings.ocr_dpi, "lang": "eng"}
+                params = {"page": p["page"], "dpi": settings.ocr_dpi, "lang": "eng",
+                          "max_side": settings.ocr_max_side, "engine": ocr_mod.engine_version()}
                 res = artifacts.cached(ref, ocr_mod.PROCESSOR, ocr_mod.VERSION, params,
                                        lambda n=p["page"]: charged(context.quota, "document_pages", 1,
                                                                    lambda: ocr_mod.ocr_png(
-                                           pdf_mod.render_page_isolated(ref.path, n, dpi=settings.ocr_dpi,
-                                                                        cancel=context.cancel_event),
+                                           pdf_mod.render_page_isolated(
+                                               ref.path, n, dpi=settings.ocr_dpi, max_side=settings.ocr_max_side,
+                                               cancel=context.cancel_event),
                                            cancel=context.cancel_event)))
                 cache_hits += res.hit
                 pages.append({"page": p["page"], "text": res.result["text"], "chars": res.result["chars"],

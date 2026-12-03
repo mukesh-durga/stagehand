@@ -1,6 +1,7 @@
 """FastAPI application entrypoint."""
 
 import logging
+import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -52,17 +53,49 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             logger.info("seeded %d templates", count)
     except Exception:  # noqa: BLE001 - never block startup on seeding
         logger.warning("template seeding skipped", exc_info=True)
-    # Artifact retention and abandoned uploads (also: POST /artifacts/maintenance/purge).
+    # Artifact retention, abandoned uploads and quota-ledger pruning: now and
+    # then periodically (audit Q-4; also POST /artifacts/maintenance/purge).
+    run_maintenance()
+    stop = threading.Event()
+    interval = get_settings().retention_interval_seconds
+    loop = None
+    if interval > 0:
+        loop = threading.Thread(target=_maintenance_loop, args=(stop, interval), name="retention", daemon=True)
+        loop.start()
     try:
+        yield
+    finally:
+        stop.set()
+
+
+def run_maintenance(max_passes: int = 20) -> dict[str, int]:
+    """Purge expired artifacts (500 per pass, until none are left) and prune
+    old quota-ledger rows. Never raises."""
+    totals = {"purged": 0, "kept_in_use": 0, "stale_rows": 0, "stale_parts": 0, "ledger_pruned": 0}
+    try:
+        from app.core import quota_ledger
         from app.services.artifact_service import purge_expired
 
+        for _ in range(max_passes):
+            with SessionLocal() as db:
+                result = purge_expired(db)
+            for k, v in result.items():
+                totals[k] = totals.get(k, 0) + v
+            if result.get("purged", 0) < 500:
+                break
         with SessionLocal() as db:
-            result = purge_expired(db)
-        if any(result.values()):
-            logger.info("artifact retention: %s", result)
-    except Exception:  # noqa: BLE001 - never block startup on maintenance
-        logger.warning("artifact retention skipped", exc_info=True)
-    yield
+            totals["ledger_pruned"] = quota_ledger.prune(db)
+            db.commit()
+        if any(totals.values()):
+            logger.info("maintenance: %s", totals)
+    except Exception:  # noqa: BLE001 - never break the API on maintenance
+        logger.warning("maintenance pass skipped", exc_info=True)
+    return totals
+
+
+def _maintenance_loop(stop: threading.Event, interval: float) -> None:
+    while not stop.wait(interval):
+        run_maintenance()
 
 
 def quota_exceeded_handler(request: Any, exc: Exception) -> JSONResponse:

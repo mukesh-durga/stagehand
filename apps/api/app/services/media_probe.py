@@ -137,6 +137,21 @@ def _probe_pdf(path: Path, limits: Limits) -> dict[str, Any]:
     return result
 
 
+# Address-space cap for parser children (Linux; audit Q-9). A hostile PDF or
+# image then fails the child with MemoryError instead of exhausting the host.
+CHILD_MEMORY_LIMIT_MB = 1536
+
+
+def _limit_memory() -> None:
+    try:
+        import resource
+
+        limit = CHILD_MEMORY_LIMIT_MB * 1024 * 1024
+        resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+    except (ImportError, ValueError, OSError):
+        pass  # not enforced on macOS; the pixel and page caps still apply
+
+
 def run_child(args: list[str], timeout_s: float) -> dict[str, Any]:
     """Run this module as a child process (``python -m app.services.media_probe``)."""
     try:
@@ -144,6 +159,7 @@ def run_child(args: list[str], timeout_s: float) -> dict[str, Any]:
             [sys.executable, "-m", "app.services.media_probe", *args],
             capture_output=True, timeout=timeout_s, check=False,
             cwd=str(Path(__file__).resolve().parents[2]),
+            preexec_fn=_limit_memory,  # noqa: PLW1509 - no threads are touched in the child
         )
     except subprocess.TimeoutExpired:
         return {"error": f"file took longer than {timeout_s:.0f} s to inspect"}
@@ -222,8 +238,21 @@ def _child_preview(path: str, out: str, kind: str, max_side: int) -> dict[str, A
 
 
 def preview(path: Path, out: Path, kind: str, max_side: int, timeout_s: float) -> dict[str, Any]:
+    """Render a preview into ``out`` atomically (audit Q-8): the child writes a
+    private temporary file, which replaces ``out`` only after it succeeded, so a
+    killed or concurrent render never leaves a truncated cached PNG."""
+    import os
+    import uuid
+
     out.parent.mkdir(parents=True, exist_ok=True)
-    return run_child(["preview", str(path), str(out), kind, str(max_side)], timeout_s)
+    tmp = out.with_name(f".{out.name}.{uuid.uuid4().hex}.part")
+    try:
+        result = run_child(["preview", str(path), str(tmp), kind, str(max_side)], timeout_s)
+        if "error" not in result and tmp.is_file():
+            os.replace(tmp, out)
+        return result
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 # --- audio ---------------------------------------------------------------

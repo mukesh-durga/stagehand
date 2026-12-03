@@ -46,13 +46,13 @@
 
 | Phase | Status | Commit |
 |---|---|---|
-| 53 audit | in progress | |
+| 53 audit | findings in docs/audit/OVERNIGHT_AUDIT.md (T, B, Q, M ids) | |
 | 54 reliability | pending | |
 | 55 artifacts | pending | |
 | 56 BYOK | pending | |
 | 57 quotas | pending | |
 | 58 scheduling | pending | |
-| 59 ClickHouse | evidence gathered | |
+| 59 ClickHouse | 59a spill/drain/breaker done; memory profile pending | 5ac754a |
 | 60 deploy profile | pending | |
 | 61 public security | pending | |
 | 62 UI integration | pending | |
@@ -69,3 +69,9 @@
 |---|---|---|---|
 
 ## Notes per phase
+
+### Fix plan (from the audit; check off by commit)
+- Phase 55 (artifacts): M-1 OCR pixel cap and child RLIMIT_AS, Q-9, Q-4 periodic retention and worker expires_at, Q-5 needs_reconciliation, Q-8 atomic preview, M-7 worker clamps, M-8 search status join.
+- Phase 56 (BYOK): B-1 base_url in AAD, B-2 cancel/deadline for BYOK HTTP, B-3 spend limit always on plus Gemini thoughts, B-4 per-attempt revocation, B-5 per-candidate fallback, B-6 localhost. names, B-7 OpenAI reasoning params, B-8, B-9 scrub-then-truncate plus AIza pattern, B-10.
+- Phase 57 (quotas): Q-1 worker charge_class, Q-2 audio duration bound and charging on failure, Q-3 judge quota, Q-10 refused call settles 0, Q-11 embedding metering, M-3 recovery double charge, M-4.
+- Phase 54 (reliability): M-2 fence media-derived input, M-5 cache/probe keys, M-6 unparseable vs absent.

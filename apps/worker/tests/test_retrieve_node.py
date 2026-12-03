@@ -154,3 +154,33 @@ def test_live_nomic_embed_finds_the_right_page(db_session, store_root, monkeypat
     out = _run(ctx, {"q": "How often do I have to change my password?"}, query="{{q}}", topK=2)
     print("LIVE", [(r["page"], r["score"]) for r in out["results"]], out["embedding_model"])
     assert out["results"][0]["page"] == 2
+
+
+def test_deleted_or_expired_artifacts_drop_out_of_library_search(db_session, store_root, monkeypatch, fake_embed):
+    """Audit M-8 / Q-4: chunks are only served while their artifact is readable."""
+    from datetime import datetime, timedelta, timezone
+
+    import uuid
+
+    from worker.models import Artifact
+
+    use_session(monkeypatch, db_session)
+    alice = make_owner(db_session)
+    pid = _policy(db_session, store_root, alice)
+    _run(_ctx(alice, {"policy": pid}), {"q": "encryption"}, query="{{q}}", minScore=0.0)  # indexes it
+
+    def library() -> list:
+        return _run(_ctx(alice, {}), {"q": "encryption laptops"}, query="{{q}}", scope="library",
+                    minScore=0.0)["results"]
+
+    assert library()
+    art = db_session.get(Artifact, uuid.UUID(pid))
+    art.expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+    db_session.flush()
+    assert library() == []
+    with pytest.raises(ArtifactAccessError, match="expired"):
+        _run(_ctx(alice, {"policy": pid}), {"q": "encryption"}, query="{{q}}")
+    art.expires_at = None
+    art.status = "deleted"
+    db_session.flush()
+    assert library() == []

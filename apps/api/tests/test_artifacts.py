@@ -247,3 +247,55 @@ def test_replay_reuses_the_same_artifacts_and_rechecks_them(client, fake_redis, 
     assert body["input"]["artifacts"] == {"shot": shot["id"]} and body["replay_of_run_id"] == run["id"]
     job = fake_redis.jobs()[-1]
     assert shot["sha256"] not in str(job)
+
+
+def test_runs_awaiting_reconciliation_keep_their_artifacts(client, fake_redis, db_session):
+    """Audit Q-5: a needs_reconciliation run can resume, so its files stay."""
+    from app.db.models.run import WorkflowRun
+
+    wf = _workflow(client)
+    a = upload(client, "a.png", ms.png()).json()
+    run = client.post(f"/workflows/{wf}/run", json={"input": {"artifacts": {"x": a["id"]}}}).json()
+    db_session.query(WorkflowRun).filter(WorkflowRun.id == uuid.UUID(run["id"])).update(
+        {WorkflowRun.status: "needs_reconciliation"})
+    assert client.delete(f"/artifacts/{a['id']}").status_code == 409
+    past = datetime.now(timezone.utc) - timedelta(days=1)
+    db_session.query(Artifact).filter(Artifact.id == uuid.UUID(a["id"])).update({Artifact.expires_at: past})
+    assert svc.purge_expired(db_session)["kept_in_use"] == 1
+
+
+def test_preview_cache_is_written_atomically(tmp_path, monkeypatch):
+    """Audit Q-8: a failed or killed render leaves no (truncated) cached preview."""
+    from pathlib import Path
+
+    from app.services import media_probe
+
+    out = tmp_path / "cache" / "p.png"
+
+    def half_written(args, _timeout):  # the child wrote part of the file, then timed out
+        Path(args[2]).write_bytes(b"\x89PNG\r\n")
+        return {"error": "file took longer than 1 s to inspect"}
+
+    monkeypatch.setattr(media_probe, "run_child", half_written)
+    assert "error" in media_probe.preview(tmp_path / "src.png", out, "image", 256, 1)
+    assert not out.exists() and not list(out.parent.glob("*.part"))
+
+    def ok(args, _timeout):
+        Path(args[2]).write_bytes(b"\x89PNG-complete")
+        return {"width": 1, "height": 1}
+
+    monkeypatch.setattr(media_probe, "run_child", ok)
+    assert media_probe.preview(tmp_path / "src.png", out, "image", 256, 1) == {"width": 1, "height": 1}
+    assert out.read_bytes() == b"\x89PNG-complete" and not list(out.parent.glob("*.part"))
+
+
+def test_maintenance_runs_until_the_backlog_is_purged(monkeypatch):
+    """Audit Q-4: retention keeps going past the 500-row pass and prunes the ledger."""
+    from app import main
+    from app.core import quota_ledger
+
+    passes = iter([{"purged": 500}, {"purged": 500}, {"purged": 7}])
+    monkeypatch.setattr(svc, "purge_expired", lambda _db: next(passes))
+    monkeypatch.setattr(quota_ledger, "prune", lambda _db: 3)
+    totals = main.run_maintenance()
+    assert totals["purged"] == 1007 and totals["ledger_pruned"] == 3

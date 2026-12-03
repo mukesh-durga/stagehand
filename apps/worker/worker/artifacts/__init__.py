@@ -18,6 +18,7 @@ import uuid
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -93,6 +94,13 @@ def load(artifact_id: Any, owner_id: str | None) -> ArtifactRef:
         art = db.get(Artifact, art_uuid)
         if art is None or str(art.owner_id) != str(owner_id) or art.status != "ready":
             raise ArtifactAccessError(f"artifact {art_uuid} not found")
+        # Retention is enforced here as well as by the API's purge (audit Q-4):
+        # an expired file is not read even if the purge has not removed it yet.
+        exp = art.expires_at
+        if exp is not None and (exp if exp.tzinfo else exp.replace(tzinfo=timezone.utc)) < datetime.now(timezone.utc):
+            raise ArtifactAccessError(
+                f"artifact '{art.filename}' expired on {exp:%Y-%m-%d %H:%M} UTC under the retention policy; "
+                "upload it again")
         ref = ArtifactRef(
             id=str(art.id), owner_id=str(art.owner_id), kind=art.kind, media_type=art.media_type,
             sha256=art.sha256, size_bytes=int(art.size_bytes), filename=art.filename,
