@@ -59,12 +59,21 @@ test.describe("multimodal", () => {
     await expect(page.getByAltText("Preview of contract.pdf")).toBeVisible();
     await expect(page.getByText(/1 page/)).toBeVisible();
     await shot(page, "files");
-    // Deleting asks first (Phase 62); accept the confirmation and check its text.
-    page.once("dialog", (d) => {
-      expect(d.message()).toContain("Delete call_routine.wav?");
-      void d.accept();
-    });
+    // The summary strip counts what is stored, by kind.
+    await expect(page.getByTestId("files-summary")).toContainText("3 files");
+    // Search narrows the list by name; clearing it brings every file back.
+    await page.getByLabel("Search files by name").fill("contract");
+    await expect(page.getByTestId("file-card")).toHaveCount(1);
+    await page.getByRole("button", { name: "Clear search" }).click();
+    await expect(page.getByTestId("file-card")).toHaveCount(3);
+    // Deleting asks first (Phase 62, a styled dialog since Phase 72): cancel keeps the file, confirm removes it.
     await page.getByRole("button", { name: "Delete call_routine.wav" }).click();
+    const confirm = page.getByRole("dialog", { name: "Delete call_routine.wav?" });
+    await expect(confirm).toContainText("Workflows that reference it by name will no longer find it.");
+    await confirm.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByTestId("file-card")).toHaveCount(3);
+    await page.getByRole("button", { name: "Delete call_routine.wav" }).click();
+    await page.getByRole("dialog", { name: "Delete call_routine.wav?" }).getByRole("button", { name: "Delete file" }).click();
     await expect(page.getByText("call_routine.wav", { exact: true })).toHaveCount(0);
   });
 
@@ -92,7 +101,7 @@ test.describe("multimodal", () => {
     await expect(page.getByText("note-100.txt", { exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Load more files" }).click();
     await expect(page.getByText("note-102.txt", { exact: true })).toBeVisible();
-    await expect(page.locator("main li").filter({ hasText: /^note-\d+\.txt/ })).toHaveCount(103);
+    await expect(page.getByTestId("file-card").filter({ hasText: /note-\d+\.txt/ })).toHaveCount(103);
     await expect(page.getByRole("button", { name: "Load more files" })).toHaveCount(0);
     expect(offsets).toEqual(["0", "100"]);
   });
@@ -158,11 +167,13 @@ test.describe("multimodal", () => {
     const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
     expect(stored).not.toContain(fake);
     await shot(page, "providers", true);
-    page.once("dialog", (d) => {
-      expect(d.message()).toContain('Revoke "Team OpenAI"?');
-      void d.accept();
-    });
-    await page.getByRole("button", { name: "Revoke" }).click();
+    // OpenAI's adapter is labelled as emulator-tested, never as verified live.
+    await expect(page.getByRole("list", { name: "Supported providers" }).getByText("emulator-tested").first()).toBeVisible();
+    // Revoking asks first, in a styled dialog (Phase 73).
+    await page.getByRole("button", { name: "Revoke", exact: true }).click();
+    const confirm = page.getByRole("dialog", { name: 'Revoke "Team OpenAI"?' });
+    await expect(confirm).toContainText("The stored key is wiped at once.");
+    await confirm.getByRole("button", { name: "Revoke key" }).click();
     await expect(page.getByText("revoked", { exact: true })).toBeVisible();
     await expect(page.getByText("yours · key wiped")).toBeVisible();
   });

@@ -1,6 +1,7 @@
-import { AudioLines, FileText, ImageOff, Play } from "lucide-react";
+import { ImageOff, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { artifactDataKind, DATA_KIND, KindGlyph } from "@/features/media/modality";
 import { fetchArtifactBlob } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { Artifact } from "@/types";
@@ -10,7 +11,11 @@ import type { Artifact } from "@/types";
  * access token and shown through an object URL (revoked on unmount): the
  * content endpoints are owner-scoped, so a plain <img src> cannot load them.
  */
-export function ArtifactThumb({ artifact, className }: { artifact: Artifact; className?: string }) {
+export function ArtifactThumb({ artifact, className, children }: {
+  artifact: Artifact; className?: string;
+  /** Extra content for files without a visual preview (audio, text), e.g. a duration. */
+  children?: React.ReactNode;
+}) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const previewable = artifact.kind === "image" || artifact.media_type === "application/pdf";
@@ -34,18 +39,25 @@ export function ArtifactThumb({ artifact, className }: { artifact: Artifact; cla
     };
   }, [artifact.id, previewable, near]);
 
-  const box = cn("flex items-center justify-center overflow-hidden rounded-md border border-border bg-surface-raised", className);
+  const box = cn("relative flex items-center justify-center overflow-hidden rounded-md border border-border bg-surface-sunken", className);
   if (previewable && url) {
     return (
       <div ref={boxRef} className={box}>
-        <img src={url} alt={`Preview of ${artifact.filename}`} className="size-full object-contain" />
+        <img src={url} alt={`Preview of ${artifact.filename}`} className="size-full animate-fade-in object-contain" />
       </div>
     );
   }
-  const Icon = artifact.kind === "audio" ? AudioLines : failed ? ImageOff : FileText;
+  const kind = artifactDataKind(artifact);
+  // A preview that is still loading shimmers; a file with no preview shows its kind.
+  const loading = previewable && !failed;
   return (
-    <div ref={boxRef} className={cn(box, "kind-media text-kind")}>
-      <Icon className="size-6 opacity-80" aria-hidden="true" />
+    <div ref={boxRef} className={cn(box, "kind-media text-kind", loading && "skeleton rounded-md")}>
+      {!loading && <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-dots opacity-50" />}
+      {failed
+        ? <ImageOff className="relative size-6 opacity-80" aria-label="Preview unavailable" />
+        : !loading && <KindGlyph kind={kind} className="relative size-6 opacity-85" />}
+      {!loading && !failed && children}
+      <span className="sr-only">{failed ? "" : DATA_KIND[kind].hint}</span>
     </div>
   );
 }
@@ -82,7 +94,7 @@ export function AudioPreview({ artifact }: { artifact: Artifact }) {
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
-  if (url) return <audio controls src={url} className="h-8 w-full" aria-label={`Play ${artifact.filename}`} />;
+  if (url) return <audio controls autoPlay src={url} className="h-8 w-full animate-fade-in" aria-label={`Play ${artifact.filename}`} />;
   return (
     <button
       type="button"
@@ -96,7 +108,7 @@ export function AudioPreview({ artifact }: { artifact: Artifact }) {
           .catch(() => setFailed(true))
           .finally(() => setLoading(false));
       }}
-      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+      className="inline-flex h-8 w-full items-center gap-2 rounded-md border border-border bg-surface-sunken px-2.5 text-xs text-muted-foreground transition-colors duration-fast hover:border-border-strong hover:text-foreground"
     >
       <Play className="size-3 fill-current" aria-hidden="true" />{" "}
       {loading ? "Loading…" : failed ? "Could not load: retry" : "Play"}
