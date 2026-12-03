@@ -116,3 +116,64 @@ length.
 Four independent branches of 300 ms each finish in ≥ 1.2 s at concurrency 1.
 At concurrency 4 they take less than half that. The test asserts this ratio;
 measured distributions are in [experiments.md](experiments.md) (Phase 5).
+
+## Small CPU-only hosts (Phase 58)
+
+The target deployment is one small ARM VM with no GPU. All of these controls
+live in Stagehand's own configuration. None changes the Ollama server's
+settings; the deployment's own Ollama container gets
+`OLLAMA_MAX_LOADED_MODELS=1` and `OLLAMA_NUM_PARALLEL=1` in its compose file.
+
+| Control | Setting | Free-tier value |
+|---|---|---|
+| Runs per worker process | `WORKER_MAX_CONCURRENT_RUNS` | 1 |
+| Parallel branches per run | `DEFAULT_RUN_CONCURRENCY` | 2 |
+| Hosted text calls at once (per worker) | `OLLAMA_MAX_CONCURRENCY` | 1 |
+| Vision, whisper and OCR at once | `VISION_MAX_CONCURRENCY`, `WHISPER_MAX_CONCURRENCY`, `OCR_MAX_CONCURRENCY` | 1 each |
+| Context window per call | `OLLAMA_NUM_CTX` (new) | 4096 |
+| Text-model residency after a call | `OLLAMA_KEEP_ALIVE` (new); vision uses `VISION_KEEP_ALIVE` | `5m` |
+| Generated tokens per call | `MAX_OUTPUT_TOKENS` (new; caps every provider) | 512 |
+| Start no new run below this much free memory | `MIN_AVAILABLE_MEMORY_MB` (new; Linux) | 1200 |
+| Page renders, child memory | `OCR_MAX_SIDE` 4000 and a 25 Mpx ceiling; `PROCESSOR_MEMORY_LIMIT_MB` | 1536 |
+| Admission (runs in flight, per user, per workflow) | `MAX_INFLIGHT_RUNS`, `MAX_ACTIVE_RUNS_PER_USER`, … | 4 / 1 / 2 |
+
+Per-process limits multiply by the number of worker processes. The free-tier
+profile runs **one** worker, so they are also the host-wide limits.
+
+**Routing order.** Each step applies these checks in turn:
+
+1. Capability: the model must have the capability verified.
+2. Availability: the model must be installed.
+3. Authorisation: free models, or the user's own key per resource mode.
+4. Quota.
+5. Only then the adaptive policy picks among the remaining candidates.
+
+Vision, document and transcription steps never use the bandit, and no step
+drops a modality to make a request fit. Running out of free quota moves a
+step to the user's own key only in `auto` mode, only with a key that allows
+auto-routing, and the switch is traced as `resource_switched`. Free usage
+never moves to a platform-paid provider: a shared deployment refuses to start
+with a platform OpenAI key (Phase 57).
+
+**Model sizes** (installed Q4_K_M builds, on-disk size from Ollama; resident
+memory is similar, plus the context cache):
+
+| Model | Role | Size |
+|---|---|---|
+| qwen2.5:0.5b | cheap text | 0.40 GB |
+| qwen2.5:3b | strong text | 1.93 GB |
+| qwen2.5vl:3b | vision | 3.20 GB |
+| nomic-embed-text | embeddings | 0.27 GB |
+| whisper.cpp ggml-base | speech | 0.15 GB (mmap) |
+
+**Model switching costs latency.** With one model resident, a workflow that
+alternates between models (for example vision, then the strong text model)
+reloads a model at each switch. On the M3 Pro (Metal), the same vision
+question took 6.6 s warm and up to 20.5 s when the model had to load. That is
+the spread of `vision_qa` latencies in
+`apps/worker/evals/multimodal/results/20261203T060024Z/raw.jsonl`. **CPU-only
+latency has not been measured.** Expect loads and inference to be several
+times slower on a 2-OCPU ARM VM. Measure there before publishing numbers. To
+reduce reloads, keep workflows on one text model where possible (set
+`CHEAP_MODEL_NAME` and `STRONG_MODEL_NAME` to the same model on the smallest
+hosts) and raise `OLLAMA_KEEP_ALIVE` only if memory allows.

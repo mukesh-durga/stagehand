@@ -88,6 +88,18 @@ def _build_clickhouse() -> Any | None:
 WORKER_REGISTRY_PREFIX = "stagehand:workers:"
 
 
+def available_memory_mb() -> int | None:
+    """MemAvailable from /proc/meminfo (Linux), or None where it is not readable."""
+    try:
+        with open("/proc/meminfo") as fh:
+            for line in fh:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) // 1024
+    except (OSError, ValueError, IndexError):
+        return None
+    return None
+
+
 def _build_writer(settings: Settings, clickhouse: Any | None) -> BatchingWriter:
     sinks: list[Any] = []
     spill = drainer = None
@@ -360,6 +372,20 @@ class Worker:
             wait(list(self._inflight), timeout=timeout)
             self._reap()
 
+    def _memory_ok(self) -> bool:
+        floor = self.settings.min_available_memory_mb
+        if floor <= 0:
+            return True
+        avail = available_memory_mb()
+        if avail is None or avail >= floor:
+            return True
+        now = time.monotonic()
+        if now - getattr(self, "_last_memory_log", 0.0) > 60:
+            self._last_memory_log = now
+            logger.warning("not starting new runs: %d MB available, floor %d MB", avail, floor)
+        metrics.MEMORY_DEFERRALS.inc()
+        return False
+
     def _reap(self) -> None:
         for fut in [f for f in self._inflight if f.done()]:
             self._inflight.discard(fut)
@@ -388,6 +414,12 @@ class Worker:
                 wait(list(self._inflight), timeout=block_ms / 1000, return_when=FIRST_COMPLETED)
                 self._reap()
                 return 0
+        if not self._memory_ok():
+            # Phase 58: on a small host, wait instead of starting another run
+            # (and its model load) while memory is short. Messages stay in the
+            # stream for this or another worker.
+            time.sleep(min(block_ms / 1000, 2.0))
+            return 0
         messages: list[QueueMessage] = []
         if now - self._last_reclaim >= self.settings.reclaim_interval_seconds:
             self._last_reclaim = now

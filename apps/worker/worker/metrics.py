@@ -39,6 +39,8 @@ CALLS_ABORTED = Counter("stagehand_calls_aborted_total",
                         "In-flight model/tool attempts interrupted", ["reason"])
 CALLS_ABANDONED = Counter("stagehand_calls_abandoned_total",
                           "Interrupted attempts that did not stop within the grace period")
+MEMORY_DEFERRALS = Counter("stagehand_worker_memory_deferrals_total",
+                           "Polls that started no run because available memory was below the floor")
 TRACE_SINK_FAILURES = Counter("stagehand_trace_sink_failures_total", "Trace batches a history sink refused", ["sink"])
 TRACE_SPILLED = Counter("stagehand_trace_events_spilled_total",
                         "Trace events written to trace_event_spill because the sink refused them", ["sink"])

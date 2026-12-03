@@ -30,6 +30,7 @@ from worker.ai.providers.base import (
 from worker.engine.budget import BudgetLedger
 from worker.engine.call_scope import CallAbortedError
 from worker.security.redaction import scrub_text
+from worker.config import get_settings
 
 
 def _scrub_content(content: Any) -> Any:
@@ -76,6 +77,9 @@ def metered_generate(
     """``slot_kind`` overrides the concurrency slot (e.g. ``ollama-vision``);
     ``extra_input_tokens`` covers non-text input (image patches) that the
     character-based estimate cannot see."""
+    cap = get_settings().max_output_tokens
+    if cap > 0:  # Phase 58: deployment-wide ceiling on generated tokens per call
+        max_tokens = min(int(max_tokens), cap)
     # Secret-shaped strings never leave the worker for a model provider.
     clean: list[Message] = []
     for m in messages:

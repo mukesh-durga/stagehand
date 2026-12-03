@@ -51,7 +51,7 @@
 | 55 artifacts | done | 318b7f2 |
 | 56 BYOK | done (B-1..B-10, Q-10) | 9d20595 |
 | 57 quotas | done | 42c2f7d |
-| 58 scheduling | pending | |
+| 58 scheduling | done (num_ctx, keep_alive, output cap, memory gate) | see git log |
 | 59 ClickHouse | 59a spill/drain/breaker done; memory profile pending | 5ac754a |
 | 60 deploy profile | pending | |
 | 61 public security | pending | |

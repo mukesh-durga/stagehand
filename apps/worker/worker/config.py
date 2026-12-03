@@ -139,6 +139,19 @@ class Settings(BaseSettings):
     default_provider_max_concurrency: int = 64
     openai_max_concurrency: int = 8
     ollama_max_concurrency: int = 2
+    # Phase 58, Stagehand-side controls for small CPU-only hosts (none of them
+    # change the Ollama server's own configuration):
+    # - context window requested per call (0 = the model's default). Smaller
+    #   windows use less memory and make CPU prompt processing faster.
+    ollama_num_ctx: int = 0
+    # - how long Ollama keeps a text model loaded after a call ("" = server
+    #   default). "0" unloads at once: least memory, slowest next call.
+    ollama_keep_alive: str = ""
+    # - hard cap on generated tokens per call, whatever a step asks (0 = none).
+    max_output_tokens: int = 0
+    # - do not start new runs while the host has less memory available than
+    #   this (Linux /proc/meminfo; 0 = off). Running runs are not affected.
+    min_available_memory_mb: int = 0
 
     # Model provider: "auto" (OpenAI if OPENAI_API_KEY is set, else mock),
     # "mock", "ollama" (local, free) or "openai".

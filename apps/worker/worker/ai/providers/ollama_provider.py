@@ -127,6 +127,12 @@ class OllamaProvider(ModelProvider):
             "stream": stream,
             "options": {"temperature": temperature, "num_predict": max_tokens},
         }
+        from worker.config import get_settings
+
+        settings = get_settings()
+        if settings.ollama_num_ctx > 0:  # Phase 58: per-request, never a server setting
+            payload["options"]["num_ctx"] = settings.ollama_num_ctx
+        keep_alive = keep_alive or settings.ollama_keep_alive or None
         if seed is not None:
             payload["options"]["seed"] = seed
         if format is not None:
