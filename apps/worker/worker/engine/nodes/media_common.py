@@ -127,19 +127,34 @@ def vision_call(*, node_id: str, context: ExecutionContext, text: str, images: I
                 config: dict[str, Any], response_format: Any = None, label: str = "vision") -> VisionCall:
     """Capability-filter, then call a vision model with retries and an optional
     compatible fallback. Never calls a model without verified image input."""
+    return model_call(node_id=node_id, context=context, text=text, images=images, config=config,
+                      response_format=response_format, label=label)
+
+
+def model_call(*, node_id: str, context: ExecutionContext, text: str, images: ImageInputs | None,
+               config: dict[str, Any], response_format: Any = None, label: str = "model",
+               model_key: str = "model", fallback_key: str = "fallbackModel") -> VisionCall:
+    """One capability-checked model call: with ``images`` it needs verified
+    image understanding (the vision role is preferred); without, verified text
+    generation (the strong role is preferred). Structured output adds its own
+    requirement. The fallback must meet the same requirements."""
     settings = get_settings()
     emitter = context.emitter
-    required = ["image_understanding"] + (["structured_output"] if response_format else [])
-    pinned = config.get("model") if isinstance(config.get("model"), str) and config.get("model").strip() else None
-    selection = capability_router.select(required, pinned=pinned.strip() if pinned else None, prefer_role="vision")
-    fallback_name = config.get("fallbackModel") or config.get("fallback_model")
+    required = (["image_understanding"] if images else ["text_generation"]) + (
+        ["structured_output"] if response_format else [])
+    modalities = ["image", "text"] if images else ["text"]
+    n_images = len(images.parts) if images else 0
+    raw_pin = config.get(model_key)
+    pinned = raw_pin.strip() if isinstance(raw_pin, str) and raw_pin.strip() else None
+    selection = capability_router.select(required, pinned=pinned, prefer_role="vision" if images else "strong")
+    fallback_name = config.get(fallback_key)
     fallback = None
     if fallback_name:
         # A fallback must also be able to see the images; otherwise refuse up front.
         fallback = capability_router.select(required, pinned=str(fallback_name))
     if emitter is not None:
         meta = selection.report()
-        meta.update(input_modalities=["image", "text"], images=len(images.parts),
+        meta.update(input_modalities=modalities, images=n_images,
                     fallback_model=fallback.model if fallback else None)
         emitter.emit("capability_filtered", "success", node_id=node_id, model_name=selection.model, metadata=meta)
 
@@ -152,33 +167,39 @@ def vision_call(*, node_id: str, context: ExecutionContext, text: str, images: I
     if isinstance(provider, MockModelProvider):
         provider.fail_times = int(config.get("failTimes") or 0)
         provider.force_failure = bool(config.get("forceFailure") or False)
-    loader = images.loader(context, max_side)
-    messages = [{"role": "user", "content": [{"type": "text", "text": text}, *images.parts]}]
+    loader = images.loader(context, max_side) if images else None
+    messages: list[dict[str, Any]] = [{"role": "user", "content": (
+        [{"type": "text", "text": text}, *images.parts] if images else text)}]
+    is_ollama = getattr(provider, "kind", "") == "ollama"
     attempt_n = {"n": 0}
 
     def call(model: str, fallback_used: bool):  # type: ignore[no-untyped-def]
         def attempt() -> MeteredResult:
             if context.cancel_event.is_set():
-                raise RunCancelledError("run cancelled before vision call")
-            extra: dict[str, Any] = {"image_loader": loader}
-            if getattr(provider, "kind", "") == "ollama":
-                extra["keep_alive"] = settings.vision_keep_alive
+                raise RunCancelledError("run cancelled before model call")
+            extra: dict[str, Any] = {}
+            if images:
+                extra["image_loader"] = loader
+            if is_ollama:
+                if images:
+                    extra["keep_alive"] = settings.vision_keep_alive
                 if response_format:
                     extra["format"] = response_format
 
             def on_start() -> None:
                 if emitter is not None:
-                    emitter.emit_model_called(node_id, model, metadata={
-                        "attempt": attempt_n["n"], "fallback": fallback_used,
-                        "input_modalities": ["image", "text"], "images": len(images.parts),
-                        "image_sources": images.sources, "image_tokens_estimate": images.token_estimate,
-                        "max_image_side": max_side, "prompt_summary": text[:200]})
+                    meta: dict[str, Any] = {"attempt": attempt_n["n"], "fallback": fallback_used,
+                                            "input_modalities": modalities, "images": n_images,
+                                            "prompt_summary": text[:200]}
+                    if images:
+                        meta.update(image_sources=images.sources, image_tokens_estimate=images.token_estimate,
+                                    max_image_side=max_side)
+                    emitter.emit_model_called(node_id, model, metadata=meta)
             return metered_generate(
                 context.budget, provider, model=model, messages=messages, temperature=temperature,
                 max_tokens=max_tokens, node_id=node_id, label=label, on_start=on_start,
-                slot_timeout_s=timeout_ms / 1000, slot_kind="ollama-vision"
-                if getattr(provider, "kind", "") == "ollama" else None,
-                extra_input_tokens=images.token_estimate, **extra)
+                slot_timeout_s=timeout_ms / 1000, slot_kind="ollama-vision" if (images and is_ollama) else None,
+                extra_input_tokens=images.token_estimate if images else 0, **extra)
         return attempt
 
     def on_retry(attempt: int, exc: BaseException, delay_ms: int) -> None:
@@ -214,7 +235,7 @@ def vision_call(*, node_id: str, context: ExecutionContext, text: str, images: I
             output_tokens=response.output_tokens, estimated_cost_usd=response.estimated_cost_usd,
             latency_ms=response.latency_ms, metadata={
                 "output_summary": (response.text or "")[:200], "cost_source": response.cost_source,
-                "usage_source": metered.usage_source, "input_modalities": ["image", "text"],
-                "images": len(images.parts), "capability_state": selection.entry.state("image_understanding"),
+                "usage_source": metered.usage_source, "input_modalities": modalities,
+                "images": n_images, "capability_state": selection.entry.state(required[0]),
                 "reserved_tokens": metered.reserved_tokens, "budget": context.budget.snapshot().as_dict()})
     return VisionCall(response, metered, used, selection)

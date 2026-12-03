@@ -40,3 +40,24 @@ def test_invalid_vision_steps_are_rejected(client: TestClient, cfg, needle) -> N
 
 def test_unknown_step_types_are_still_rejected(client: TestClient) -> None:
     assert client.post("/workflows", json={"name": "v", "graph": _graph("video")}).status_code == 422
+
+
+def test_document_step_is_saved(client: TestClient) -> None:
+    resp = client.post("/workflows", json={"name": "d", "graph": _graph(
+        "document", mode="combined", fields=["invoice_number", {"name": "total", "type": "number"}],
+        minOcrConfidence=70, visionModel="qwen2.5vl:3b")})
+    assert resp.status_code == 201, resp.text
+
+
+@pytest.mark.parametrize("cfg,needle", [
+    ({"mode": "magic"}, "mode must be one of"),
+    ({"mode": "vision"}, "configure at least one"),
+    ({"fields": ["a b"]}, "each field needs a name"),
+    ({"fields": ["a", {"name": "a"}]}, "unique"),
+    ({"fields": [{"name": "a", "type": "money"}]}, "field type must be"),
+    ({"minOcrConfidence": 140}, "minOcrConfidence"),
+    ({"visionModel": "rm -rf"}, "visionModel must be a model name"),
+])
+def test_invalid_document_steps_are_rejected(client: TestClient, cfg, needle) -> None:
+    resp = client.post("/workflows", json={"name": "d", "graph": _graph("document", **cfg)})
+    assert resp.status_code == 400 and needle in resp.json()["detail"], resp.text

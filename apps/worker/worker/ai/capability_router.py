@@ -107,7 +107,13 @@ def select(required: list[str], *, pinned: str | None = None, prefer_role: str |
         if not eligible:
             raise fail("No available model has the required capabilities.")
         role_hits = [e for e in eligible if prefer_role and prefer_role in e.roles]
-        chosen = (role_hits or eligible)[0]
-        why = f"configured {prefer_role} model" if role_hits else "first eligible model"
+        if role_hits:
+            chosen, why = role_hits[0], f"configured {prefer_role} model"
+        else:
+            # No configured model for the role: the one with the fewest input
+            # modalities, so a text step does not load a larger vision model.
+            chosen = min(eligible, key=lambda e: (len(e.input_modalities), e.model))
+            why = f"no configured {prefer_role} model; smallest eligible modality set" if prefer_role \
+                else "smallest eligible modality set"
     return Selection(model=chosen.model, provider=chosen.provider, entry=chosen, required=list(required),
                      eligible=[e.model for e in eligible], excluded=excluded, reason=why)

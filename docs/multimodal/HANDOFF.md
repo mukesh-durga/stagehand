@@ -115,7 +115,7 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 | 39 | Capability registry, content parts, artifact store | done | 8bb3ed8 |
 | 40 | Secure ingestion API, retention | done (API 360, worker 471+1 skip) | b3f029c |
 | 41 | Vision (qwen2.5vl:3b) | done (API 370, worker 480+2 skip; live test passed) | see git log |
-| 42 | Documents (pdfium, Tesseract, vision) | | |
+| 42 | Documents (pdfium, Tesseract, vision) | done (API 378, worker 487+3 skip; live test passed) | see git log |
 | 43 | Audio (whisper.cpp) | | |
 | 44 | Embeddings and retrieval (nomic-embed-text) | | |
 | 45a | Provider credentials (BYOK), encryption, connectivity tests | | |
@@ -149,10 +149,28 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 - Pre-existing ruff F401 in `apps/worker/benchmarks/routing_benchmark.py`
   is not from this work.
 
+## Phase 42 notes
+
+- `document` node (`engine/nodes/document_node.py`): modes auto, native, ocr,
+  vision and combined. PDF text and page renders run in child processes. OCR
+  and text are cached in `artifact_derived` (content-addressed per owner).
+- Fields: each one is nullable and required in the JSON Schema, so "absent"
+  is an explicit answer. `locate_evidence` (new tool, also used internally)
+  gives the page and a snippet for each value; a value absent from the page
+  text is flagged `not_found`. Combined mode reconciles the text and vision
+  answers, prefers the grounded value and records the conflict.
+- `needs_review` and `review_reasons` cover: pages without text, low OCR
+  confidence, truncation, missing fields, values not found, conflicts.
+- Capability router: with no configured role model, it picks the eligible
+  model with the fewest input modalities (no vision model for text steps).
+- Live evidence (2026-12-03): scanned invoice, combined mode,
+  qwen2.5:3b plus qwen2.5vl:3b plus Tesseract gave invoice INV-7731 and total
+  2480.0 with page-1 evidence; po_number null (absent, not invented); about 10 s
+  end to end, cold.
+
 ## Exact next task
 
-Phase 42: `document` node. Native text via `extract_pages_isolated`, OCR
-(Tesseract) for pages without text, vision for pages that need it, policy
-`auto|native|ocr|vision|combined`, cached in `artifact_derived`, page
-evidence for every extracted field, `locate_evidence` tool, and missing
-values reported as null (never invented).
+Phase 43: `transcribe` node with whisper.cpp (`worker/media/audio.py`):
+segments with timestamps, detected language, cached in `artifact_derived`,
+`whisper` slot, cancellation. Output says transcription only: no claim of
+audio understanding (tone, speaker identity, non-speech sounds).

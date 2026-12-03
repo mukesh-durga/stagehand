@@ -141,7 +141,10 @@ def _check_agents(nodes: list) -> None:
                 raise GraphValidationError(f"Agent '{n.id}': {key} must be an integer in [{lo}, {hi}].")
 
 
-MEDIA_NODE_TYPES = frozenset({NodeType.vision})
+MEDIA_NODE_TYPES = frozenset({NodeType.vision, NodeType.document})
+_DOCUMENT_MODES = ("auto", "native", "ocr", "vision", "combined")
+_FIELD_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,63}")
+_FIELD_TYPES = ("string", "number", "integer", "date", "boolean")
 _ARTIFACT_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _MEDIA_BOUNDS = {"maxPages": (1, 8), "maxTokens": (1, 8192), "maxRetries": (0, 5),
                  "timeoutMs": (1000, 600_000)}
@@ -157,10 +160,12 @@ def _check_media_nodes(nodes: list) -> None:
             continue
         cfg = n.config or {}
         label = f"{n.type.value.capitalize()} '{n.id}'"
-        for key in ("model", "fallbackModel"):
+        for key in ("model", "fallbackModel", "visionModel", "visionFallbackModel"):
             value = cfg.get(key)
             if value not in (None, "") and (not isinstance(value, str) or not _MODEL_NAME.fullmatch(value)):
                 raise GraphValidationError(f"{label}: {key} must be a model name such as 'qwen2.5vl:3b'.")
+        if n.type == NodeType.document:
+            _check_document(label, cfg)
         refs = cfg.get("artifacts")
         if refs not in (None, ""):
             items = refs if isinstance(refs, list) else [refs]
@@ -181,6 +186,34 @@ def _check_media_nodes(nodes: list) -> None:
         prompt = cfg.get("prompt")
         if prompt is not None and (not isinstance(prompt, str) or len(prompt) > 8000):
             raise GraphValidationError(f"{label}: prompt must be text of at most 8000 characters.")
+
+
+def _check_document(label: str, cfg: dict) -> None:
+    mode = cfg.get("mode", "auto")
+    if mode not in _DOCUMENT_MODES:
+        raise GraphValidationError(f"{label}: mode must be one of {', '.join(_DOCUMENT_MODES)}.")
+    fields = cfg.get("fields") or []
+    if not isinstance(fields, list) or len(fields) > 30:
+        raise GraphValidationError(f"{label}: fields must be a list of at most 30.")
+    names = []
+    for f in fields:
+        spec = {"name": f} if isinstance(f, str) else f
+        if not isinstance(spec, dict) or not isinstance(spec.get("name"), str) \
+                or not _FIELD_NAME.fullmatch(spec["name"]):
+            raise GraphValidationError(f"{label}: each field needs a name (letters, digits, _).")
+        if spec.get("type", "string") not in _FIELD_TYPES:
+            raise GraphValidationError(f"{label}: field type must be one of {', '.join(_FIELD_TYPES)}.")
+        desc = spec.get("description")
+        if desc is not None and (not isinstance(desc, str) or len(desc) > 500):
+            raise GraphValidationError(f"{label}: field descriptions are text of at most 500 characters.")
+        names.append(spec["name"])
+    if len(names) != len(set(names)):
+        raise GraphValidationError(f"{label}: field names must be unique.")
+    if mode in ("vision", "combined") and not names:
+        raise GraphValidationError(f"{label}: mode {mode} extracts fields; configure at least one.")
+    conf = cfg.get("minOcrConfidence")
+    if conf is not None and (isinstance(conf, bool) or not isinstance(conf, (int, float)) or not 0 <= conf <= 100):
+        raise GraphValidationError(f"{label}: minOcrConfidence must be a number in [0, 100].")
 
 
 _ROUTING_TYPES = ("ucb1", "discounted_ucb", "sliding_window_ucb", "rule", "always_cheap", "always_strong")

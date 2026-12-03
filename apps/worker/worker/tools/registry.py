@@ -2,6 +2,7 @@
 
 from worker.tools.base import Tool
 from worker.tools.calculator import CalculatorTool
+from worker.tools.evidence import LocateEvidenceTool
 from worker.tools.grounding import FieldGroundingTool
 from worker.tools.local_data import KbSearchTool, OrderLookupTool
 from worker.tools.mock_search import MockSearchTool
@@ -18,6 +19,7 @@ _TOOLS: dict[str, Tool] = {
         CalculatorTool(),
         MockSearchTool(),
         FieldGroundingTool(),
+        LocateEvidenceTool(),
         KbSearchTool(),
         OrderLookupTool(),
         MockCreateTicketTool(),

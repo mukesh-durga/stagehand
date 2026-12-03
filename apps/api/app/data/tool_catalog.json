@@ -145,6 +145,92 @@
       "timeout_ms": 2000
     },
     {
+      "description": "Find the page and snippet where each extracted value appears in a document's page texts.",
+      "idempotency": "natural",
+      "input_schema": {
+        "$defs": {
+          "PageText": {
+            "properties": {
+              "page": {
+                "maximum": 10000,
+                "minimum": 1,
+                "title": "Page",
+                "type": "integer"
+              },
+              "text": {
+                "default": "",
+                "maxLength": 60000,
+                "title": "Text",
+                "type": "string"
+              }
+            },
+            "required": [
+              "page"
+            ],
+            "title": "PageText",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "fields": {
+            "additionalProperties": true,
+            "maxProperties": 50,
+            "title": "Fields",
+            "type": "object"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/$defs/PageText"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Pages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "pages"
+        ],
+        "title": "EvidenceInput",
+        "type": "object"
+      },
+      "max_retries": 1,
+      "name": "locate_evidence",
+      "output_schema": {
+        "properties": {
+          "evidence": {
+            "additionalProperties": true,
+            "title": "Evidence",
+            "type": "object"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "not_found": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Not Found",
+            "type": "array"
+          }
+        },
+        "required": [
+          "evidence",
+          "missing",
+          "not_found"
+        ],
+        "title": "EvidenceOutput",
+        "type": "object"
+      },
+      "reconciliation": "not_needed",
+      "side_effect": false,
+      "timeout_ms": 2000
+    },
+    {
       "description": "Search the internal knowledge base (policies, procedures). Returns the best-matching articles.",
       "idempotency": "natural",
       "input_schema": {
