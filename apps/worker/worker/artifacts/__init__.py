@@ -10,6 +10,7 @@ or a checkpoint is a reference, never a capability.
 from __future__ import annotations
 
 import hashlib
+import threading
 import json
 import re
 import time
@@ -144,6 +145,27 @@ def cached(ref: ArtifactRef, processor: str, version: str, params: dict[str, Any
     or a replay reuses it; a new processor version recomputes."""
     key = params_hash(params)
     owner = uuid.UUID(ref.owner_id)
+    # Parallel branches reading the same artifact in this process wait for one
+    # computation instead of repeating it (OCR, transcription). Across workers,
+    # the unique key keeps one result; a duplicate computation is discarded.
+    with _key_lock((ref.owner_id, ref.sha256, processor, version, key)):
+        return _cached_locked(ref, owner, processor, version, key, compute)
+
+
+_locks_guard = threading.Lock()
+_locks: dict[tuple[str, ...], threading.Lock] = {}
+
+
+def _key_lock(key: tuple[str, ...]) -> threading.Lock:
+    with _locks_guard:
+        if len(_locks) > 4096:  # bounded: drop idle locks
+            for k in [k for k, v in _locks.items() if not v.locked()][:2048]:
+                _locks.pop(k, None)
+        return _locks.setdefault(key, threading.Lock())
+
+
+def _cached_locked(ref: ArtifactRef, owner: uuid.UUID, processor: str, version: str, key: str,
+                   compute: Callable[[], dict[str, Any]]) -> Cached:
     with session_factory() as db:
         row = db.scalar(select(ArtifactDerived).where(
             ArtifactDerived.owner_id == owner, ArtifactDerived.sha256 == ref.sha256,

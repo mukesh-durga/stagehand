@@ -14,13 +14,32 @@ from worker import artifacts
 from worker.models import Artifact, Workflow
 
 
-def use_session(monkeypatch: Any, db: Session) -> None:
-    """Route artifact reads and cache writes through the test transaction."""
+def use_session(monkeypatch: Any, db: Session, *, share_with_run_store: bool = False) -> None:
+    """Route artifact reads and cache writes through the test transaction.
+
+    With ``share_with_run_store``, the run store and this factory hold one
+    re-entrant lock, so parallel node threads and the orchestrator never use
+    the single test session at the same time (production opens a session
+    per call instead)."""
+    import threading
+
+    lock = threading.RLock()
+
     @contextmanager
     def factory():  # type: ignore[no-untyped-def]
-        yield db
-        db.flush()
+        with lock:
+            yield db
+            db.flush()
     monkeypatch.setattr(artifacts, "session_factory", factory)
+    if share_with_run_store:
+        from worker.engine import run_store
+
+        original = run_store.RunStore.__init__
+
+        def init(self, *a, **k):  # type: ignore[no-untyped-def]
+            original(self, *a, **k)
+            self.lock = lock
+        monkeypatch.setattr(run_store.RunStore, "__init__", init)
 
 
 def make_owner(db: Session) -> uuid.UUID:

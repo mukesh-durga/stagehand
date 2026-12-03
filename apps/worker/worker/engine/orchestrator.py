@@ -671,7 +671,8 @@ def _run_owned(
         # rolled back by the store; fail the run cleanly (audit A-DX-1).
         store._rollback()
         if not _fail(store, lease, run, ledger, context, checkpoints,
-                     f"Database error: {type(exc.orig or exc).__name__}: {exc.orig or exc}"[:1000],
+                     f"Database error: {type(getattr(exc, 'orig', None) or exc).__name__}: "
+                     f"{getattr(exc, 'orig', None) or exc}"[:1000],
                      "error", started_at, emitter):
             return RunOutcome(run, "lease_lost")
         logger.warning("run %s failed on a database error: %s", run.id, type(exc).__name__)

@@ -200,3 +200,28 @@ def test_safe_filename():
     assert svc.safe_filename("") == "upload"
     assert svc.safe_filename("x" * 300 + ".pdf").endswith(".pdf")
     assert len(svc.safe_filename("x" * 300 + ".pdf")) <= 120
+
+
+def test_runs_refuse_artifacts_a_step_cannot_read(client, fake_redis):
+    """Phase 46: an audio file named on a vision step is refused at run creation."""
+    from tests.media_samples import png, wav
+
+    audio = client.post("/artifacts", files={"file": ("call.wav", wav(), "audio/wav")}).json()
+    image = client.post("/artifacts", files={"file": ("shot.png", png(), "image/png")}).json()
+    graph = {"nodes": [
+        {"id": "in", "type": "input", "position": {"x": 0, "y": 0}, "config": {}},
+        {"id": "see", "type": "vision", "position": {"x": 1, "y": 0}, "config": {"artifacts": "shot"}},
+        {"id": "hear", "type": "transcribe", "position": {"x": 1, "y": 1}, "config": {"artifacts": ["call"]}},
+        {"id": "out", "type": "output", "position": {"x": 2, "y": 0}, "config": {}}],
+        "edges": [{"id": "1", "source": "in", "target": "see"}, {"id": "2", "source": "in", "target": "hear"},
+                  {"id": "3", "source": "see", "target": "out"}, {"id": "4", "source": "hear", "target": "out"}]}
+    wf = client.post("/workflows", json={"name": "mm", "graph": graph}).json()
+    ok = client.post(f"/workflows/{wf['id']}/run",
+                     json={"input": {"artifacts": {"shot": image["id"], "call": audio["id"]}}})
+    assert ok.status_code < 300, ok.text
+    swapped = client.post(f"/workflows/{wf['id']}/run",
+                          json={"input": {"artifacts": {"shot": audio["id"], "call": image["id"]}}})
+    assert swapped.status_code == 400
+    assert "cannot read input.artifacts.shot (audio); use a transcribe step" in swapped.json()["detail"]
+    missing = client.post(f"/workflows/{wf['id']}/run", json={"input": {"artifacts": {"shot": image["id"]}}})
+    assert missing.status_code == 400 and "does not provide" in missing.json()["detail"]

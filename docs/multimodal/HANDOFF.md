@@ -121,7 +121,7 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 | 45a | Provider credentials (BYOK), encryption, connectivity tests | done (API 399, worker 504+5 skip; live BYOK via Ollama /v1) | see git log |
 | 45b | Quotas: per-user and global reservations | done (API 408, worker 512+5 skip) | see git log |
 | 45c | Capability- and resource-aware routing | done (API 409, worker 520+5 skip) | see git log |
-| 46 | Cross-modal DAG execution | | |
+| 46 | Cross-modal DAG execution | done (API 410, worker 523+5 skip) | see git log |
 | 47 | Multimodal evaluation | | |
 | 48 | Reference workflows A–D | | |
 | 49 | API and frontend (artifacts, nodes, providers, quotas, usage) | | |
@@ -258,10 +258,31 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 - Trace dict keys must not contain "credential" (redaction); `byok:<label>`
   is used instead.
 
+## Phase 46 notes
+
+- The API checks at run creation, replay and webhook that each multimodal
+  step can read the artifacts it will get (`check_artifact_modalities`,
+  `STEP_ACCEPTS`), with a pointer to the right step type.
+- `artifacts.cached` holds a per-key lock: parallel branches over one
+  artifact compute OCR or a transcript once (tested: one Tesseract call for
+  two branches).
+- E2E through `execute_run`: document and transcribe run concurrently, then
+  an agent joins them with `{{doc.text}}` / `{{hear.text}}`.
+- Fixed a pre-existing orchestrator bug: the DB-error path used `exc.orig`,
+  which not every SQLAlchemyError has.
+- Test helper `use_session(..., share_with_run_store=True)` for parallel
+  runs over the single test session.
+
 ## Exact next task
 
-Phase 46: cross-modal DAG execution. Save-time compatibility checks for
-multimodal edges (e.g. `{{transcribe.text}}` feeds an agent; a document
-node's fields feed a tool). Parallel branches over the same artifact share
-the derived cache (already content-addressed). Reference a graph that
-mixes all node kinds and run it end to end with real models.
+Phase 47: multimodal evaluation (`evals/multimodal/`). A committed synthetic
+dataset (generated once and committed with its references), a runner
+against the real local models, and raw per-item results plus a summary:
+- OCR CER;
+- invoice field accuracy and fabrication rate for native, ocr, vision and
+  combined;
+- vision QA exact match on alert codes;
+- ASR WER;
+- retrieval precision and recall at k.
+
+Plus latency and resources. Report only what was measured.

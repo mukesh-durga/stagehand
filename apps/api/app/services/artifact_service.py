@@ -297,6 +297,65 @@ def validate_run_artifacts(db: Session, owner_id: uuid.UUID | None, run_input: d
             raise ArtifactReferenceError(f"input.artifacts.{name}: artifact content is no longer stored")
 
 
+# What each multimodal step can read (Phase 46). Checked when a run is created,
+# so an audio file sent to a vision step fails at once with a clear message
+# instead of halfway through the run. The worker checks again at execution.
+STEP_ACCEPTS: dict[str, set[str]] = {
+    "vision": {"image", "pdf"},
+    "document": {"pdf", "image", "text"},
+    "transcribe": {"audio"},
+    "retrieve": {"pdf", "image", "text", "audio"},
+}
+_SUGGEST = {"audio": "a transcribe step", "image": "a vision or document step", "pdf": "a document or vision step",
+            "text": "a document or agent step"}
+
+
+def _kind(art: Artifact) -> str:
+    return "pdf" if art.kind == "document" and art.media_type == "application/pdf" else art.kind
+
+
+def check_artifact_modalities(db: Session, owner_id: uuid.UUID | None, run_input: dict[str, Any] | None,
+                              graph: dict[str, Any] | None) -> None:
+    """Every multimodal step can read the artifacts it will receive."""
+    refs = run_artifact_ids(run_input)
+    kinds: dict[str, str] = {}
+    for name, raw in refs.items():
+        art = db.get(Artifact, uuid.UUID(raw))
+        if art is not None and art.owner_id == owner_id:
+            kinds[name] = _kind(art)
+    for node in (graph or {}).get("nodes") or []:
+        accepts = STEP_ACCEPTS.get(node.get("type"))
+        if accepts is None:
+            continue
+        cfg = node.get("config") or {}
+        named = cfg.get("artifacts")
+        names = [named] if isinstance(named, str) else list(named or [])
+        names = [n for n in names if isinstance(n, str) and not _looks_like_id(n)]
+        if not names:
+            if node.get("type") == "retrieve" and cfg.get("scope") == "library":
+                continue
+            names = list(kinds)  # the step reads every artifact of the run
+            if not names and node.get("type") != "retrieve":
+                raise ArtifactReferenceError(f"step '{node['id']}' ({node['type']}) needs an input artifact")
+        for n in names:
+            if n not in kinds:
+                raise ArtifactReferenceError(f"step '{node['id']}' reads input.artifacts.{n}, which this run "
+                                             "does not provide")
+            if kinds[n] not in accepts:
+                hint = _SUGGEST.get(kinds[n], "another step")
+                raise ArtifactReferenceError(
+                    f"step '{node['id']}' ({node['type']}) cannot read input.artifacts.{n} ({kinds[n]}); "
+                    f"use {hint}, or name the artifacts this step should read")
+
+
+def _looks_like_id(value: str) -> bool:
+    try:
+        uuid.UUID(value)
+        return True
+    except ValueError:
+        return False
+
+
 def to_dict(art: Artifact) -> dict[str, Any]:
     return {
         "id": str(art.id), "kind": art.kind, "media_type": art.media_type, "filename": art.filename,

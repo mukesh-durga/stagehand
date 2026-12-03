@@ -8,6 +8,7 @@ import json
 import logging
 import uuid
 from datetime import datetime, timezone
+from typing import Any
 
 import redis
 from fastapi import BackgroundTasks
@@ -15,7 +16,7 @@ from sqlalchemy import func, literal, select, text
 from sqlalchemy.orm import Session
 
 from app.services import quota_service
-from app.services.artifact_service import validate_run_artifacts
+from app.services.artifact_service import check_artifact_modalities, validate_run_artifacts
 from app.config import get_settings
 from app.db.models.run import WorkflowRun
 from app.db.models.workflow import Workflow
@@ -187,6 +188,13 @@ _ADMISSION_LOCK_KEY = 7_412_031_001
 _ACTIVE = ("queued", "running")
 
 
+def _graph_of(db: Session, version_id: uuid.UUID | None) -> dict[str, Any] | None:
+    from app.db.models.workflow import WorkflowVersion
+
+    version = db.get(WorkflowVersion, version_id) if version_id else None
+    return version.graph_json if version is not None else None
+
+
 def _admit(db: Session, workflow_id: uuid.UUID, owner_id: uuid.UUID | None = None) -> None:
     """Atomic admission control.
 
@@ -250,6 +258,7 @@ def create_run(
 
     # Artifacts named in the input must be the owner's, ready and still stored.
     validate_run_artifacts(db, workflow.owner_id, data.input)
+    check_artifact_modalities(db, workflow.owner_id, data.input, _graph_of(db, workflow.current_version_id))
     _admit(db, workflow.id, workflow.owner_id)
     quota_service.charge_new_run(db, workflow.owner_id)  # daily run quota (429 when reached)
     run = WorkflowRun(
@@ -291,6 +300,7 @@ def replay_run(
     # A replay reads the same artifacts; one that was deleted or purged since
     # makes the replay impossible, said plainly rather than run without it.
     validate_run_artifacts(db, owner, original.input_json)
+    check_artifact_modalities(db, owner, original.input_json, _graph_of(db, original.workflow_version_id))
     _admit(db, original.workflow_id, owner)
     quota_service.charge_new_run(db, owner)  # a replay is a new run
     replay = WorkflowRun(
