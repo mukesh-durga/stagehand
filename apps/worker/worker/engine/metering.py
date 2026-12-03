@@ -32,6 +32,22 @@ from worker.engine.call_scope import CallAbortedError
 from worker.security.redaction import scrub_text
 
 
+def _scrub_content(content: Any) -> Any:
+    """Scrub text; for typed parts scrub only the text and structured parts
+    (artifact references are ids, never free text)."""
+    if isinstance(content, list):
+        out = []
+        for part in content:
+            if isinstance(part, dict) and part.get("type") == "text":
+                out.append({**part, "text": scrub_text(str(part.get("text", "")))[0]})
+            elif isinstance(part, dict) and part.get("type") == "structured":
+                out.append({**part, "data": json.loads(scrub_text(json.dumps(part.get("data"), default=str))[0])})
+            else:
+                out.append(part)
+        return out
+    return scrub_text(str(content))[0]
+
+
 @dataclass
 class MeteredResult:
     response: ModelResponse
@@ -52,16 +68,20 @@ def metered_generate(
     label: str,
     on_start: Callable[[], None] | None = None,
     slot_timeout_s: float = 30.0,
+    slot_kind: str | None = None,
+    extra_input_tokens: int = 0,
     **extra: Any,
 ) -> MeteredResult:
+    """``slot_kind`` overrides the concurrency slot (e.g. ``ollama-vision``);
+    ``extra_input_tokens`` covers non-text input (image patches) that the
+    character-based estimate cannot see."""
     # Secret-shaped strings never leave the worker for a model provider.
     clean: list[Message] = []
     for m in messages:
-        content, _ = scrub_text(str(m.get("content", "")))
-        clean.append({**m, "content": content})
+        clean.append({**m, "content": _scrub_content(m.get("content", ""))})
     messages = clean
     price = price_for(getattr(provider, "kind", "unknown"), model)
-    est_input = estimate_input_tokens(messages)
+    est_input = estimate_input_tokens(messages) + max(0, int(extra_input_tokens))
     if extra.get("tools"):
         # Tool schemas are part of the prompt: reserve for them too.
         est_input += len(json.dumps(extra["tools"], default=str)) // 3 + 8
@@ -73,7 +93,7 @@ def metered_generate(
     )
     kind = getattr(provider, "kind", "unknown")
     try:
-        with provider_slot(kind, slot_timeout_s):
+        with provider_slot(slot_kind or kind, slot_timeout_s):
             if on_start is not None:
                 on_start()  # e.g. emit model_called only once the call is admitted
             response = provider.generate(

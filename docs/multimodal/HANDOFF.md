@@ -112,9 +112,9 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 
 | Phase | Scope | Status | Commit |
 |---|---|---|---|
-| 39 | Capability registry, content parts, artifact store | in progress | |
-| 40 | Secure ingestion API, retention | in progress | |
-| 41 | Vision (qwen2.5vl:3b) | | |
+| 39 | Capability registry, content parts, artifact store | done | 8bb3ed8 |
+| 40 | Secure ingestion API, retention | done (API 360, worker 471+1 skip) | b3f029c |
+| 41 | Vision (qwen2.5vl:3b) | done (API 370, worker 480+2 skip; live test passed) | see git log |
 | 42 | Documents (pdfium, Tesseract, vision) | | |
 | 43 | Audio (whisper.cpp) | | |
 | 44 | Embeddings and retrieval (nomic-embed-text) | | |
@@ -129,7 +129,30 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 | 51 | Final verification | | |
 | 52 | Deployment preparation and cost analysis (no deploy) | | |
 
+## Phase 41 notes
+
+- `vision` node (`engine/nodes/vision_node.py`), shared plumbing in
+  `engine/nodes/media_common.py`, capability-first selection in
+  `ai/capability_router.py` (filter by verified capability, then policy; a
+  `CapabilityError` lists every model considered and why it was excluded).
+- Model: qwen2.5vl:3b, Q4_K_M, 3.8B parameters, about 2.6 GiB resident in
+  Ollama, `keep_alive` 2m (`VISION_KEEP_ALIVE`), one call at a time
+  (`ollama-vision` slot). Images are downscaled to 1280 px on the long side.
+- Live evidence (2026-12-03, M3 Pro): synthetic incident screenshot ->
+  `{"error_code": "4417", "region": "us-east-2"}`, 1,087 input tokens,
+  512 ms warm (`STAGEHAND_LIVE_VISION=1 pytest tests/test_vision_node.py -k qwen25vl`).
+- PDF pages render in a child process (`worker.media.pdf` `render`), slot `pdf`.
+- Budgets reserve image patches (28 px) as input tokens; metering scrubs only
+  text and structured parts of typed content.
+- Trace keys added to `infra/trace_fields.json` and the API copy. Keys with
+  a singular "token" are redacted, so the key is named `image_tokens_estimate`.
+- Pre-existing ruff F401 in `apps/worker/benchmarks/routing_benchmark.py`
+  is not from this work.
+
 ## Exact next task
 
-Phase 39: migration `0020_artifacts`, API + worker models, artifact store,
-capability registry and content parts.
+Phase 42: `document` node. Native text via `extract_pages_isolated`, OCR
+(Tesseract) for pages without text, vision for pages that need it, policy
+`auto|native|ocr|vision|combined`, cached in `artifact_derived`, page
+evidence for every extracted field, `locate_evidence` tool, and missing
+values reported as null (never invented).

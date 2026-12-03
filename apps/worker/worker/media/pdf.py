@@ -52,3 +52,64 @@ def render_page_png(data: bytes, page: int, *, dpi: int = 200, max_side: int | N
     out = io.BytesIO()
     img.save(out, "PNG")
     return out.getvalue()
+
+
+# --- isolated execution --------------------------------------------------------
+# PDFs are untrusted input. The API already parsed each one in a child process
+# at upload; the worker renders and extracts in a child process too, so a PDFium
+# crash or hang kills a disposable process (cancellable, with a deadline), not
+# the worker.
+
+def render_page_isolated(path: Any, page: int, *, dpi: int = 200, max_side: int | None = None,
+                         cancel: Any = None, timeout_s: float | None = None) -> bytes:
+    import sys
+
+    from worker.config import get_settings
+    from worker.media.proc import run_cancellable
+
+    s = get_settings()
+    done = run_cancellable([sys.executable, "-m", "worker.media.pdf", "render", str(path), str(int(page)),
+                            str(int(dpi)), str(int(max_side or 0))],
+                           slot="pdf", timeout_s=timeout_s or s.processor_timeout_s, cancel=cancel)
+    if not done.stdout.startswith(b"\x89PNG"):
+        from worker.media.proc import ProcessorError
+
+        raise ProcessorError("pdf render produced no image")
+    return done.stdout
+
+
+def extract_pages_isolated(path: Any, max_pages: int, *, cancel: Any = None,
+                           timeout_s: float | None = None) -> dict[str, Any]:
+    import json
+    import sys
+
+    from worker.config import get_settings
+    from worker.media.proc import run_cancellable
+
+    s = get_settings()
+    done = run_cancellable([sys.executable, "-m", "worker.media.pdf", "text", str(path), str(int(max_pages))],
+                           slot="pdf", timeout_s=timeout_s or s.processor_timeout_s, cancel=cancel)
+    return json.loads(done.stdout)
+
+
+def _main(argv: list[str]) -> int:
+    import json
+    import sys
+    from pathlib import Path
+
+    cmd, path = argv[0], Path(argv[1])
+    data = path.read_bytes()
+    if cmd == "render":
+        page, dpi, max_side = int(argv[2]), int(argv[3]), int(argv[4]) or None
+        sys.stdout.buffer.write(render_page_png(data, page, dpi=dpi, max_side=max_side))
+    elif cmd == "text":
+        sys.stdout.write(json.dumps(extract_pages(data, int(argv[2]))))
+    else:
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+
+    raise SystemExit(_main(sys.argv[1:]))

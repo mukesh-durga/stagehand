@@ -1,0 +1,220 @@
+"""Shared plumbing for multimodal nodes: authorised artifact loading, image
+preparation and a metered, retried, capability-checked vision call."""
+
+from __future__ import annotations
+
+import threading
+from dataclasses import dataclass, field
+from typing import Any
+
+from worker import artifacts
+from worker.ai import capability_router
+from worker.ai.content import ImagePart, UnsupportedContentError, encode_image, image_token_estimate
+from worker.ai.model_router import get_provider
+from worker.ai.providers.mock_provider import MockModelProvider
+from worker.ai.providers.ollama_provider import ModelNotAvailableError
+from worker.config import get_settings
+from worker.engine.context import ExecutionContext
+from worker.engine.errors import BudgetExceededError, RunCancelledError
+from worker.engine.metering import MeteredResult, metered_generate
+from worker.engine.retry_manager import RetryManager, RetryPolicy
+from worker.engine.run_store import LeaseLostError
+
+# Failures that retrying (or a fallback model) cannot fix.
+PERMANENT = (
+    BudgetExceededError, LeaseLostError, RunCancelledError, ModelNotAvailableError,
+    UnsupportedContentError, capability_router.CapabilityError, artifacts.ArtifactAccessError,
+)
+
+
+def load_artifacts(node_id: str, config_value: Any, context: ExecutionContext, *,
+                   default_all: bool = True) -> list[artifacts.ArtifactRef]:
+    """Artifacts a node reads: the configured refs, or every artifact in the
+    run input. Each load re-checks ownership; a trace event records what was
+    read (metadata only)."""
+    refs = artifacts.resolve_refs(config_value, context)
+    if not refs and default_all:
+        named = (context.input or {}).get("artifacts") or {}
+        refs = [str(v) for v in named.values()] if isinstance(named, dict) else []
+    loaded = []
+    for ref_id in dict.fromkeys(refs):  # keep order, drop duplicates
+        ref = artifacts.load(ref_id, context.owner_id)
+        loaded.append(ref)
+        if context.emitter is not None:
+            context.emitter.emit("artifact_loaded", "success", node_id=node_id, metadata=ref.summary())
+    return loaded
+
+
+@dataclass
+class ImageInputs:
+    """Image parts for a model call and a loader that turns them into PNG bytes."""
+
+    parts: list[dict[str, Any]] = field(default_factory=list)
+    token_estimate: int = 0
+    sources: list[dict[str, Any]] = field(default_factory=list)
+    _refs: dict[str, artifacts.ArtifactRef] = field(default_factory=dict)
+    _cache: dict[tuple[str, int | None], bytes] = field(default_factory=dict)
+    _lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def loader(self, context: ExecutionContext, max_side: int):  # type: ignore[no-untyped-def]
+        def load(part: ImagePart) -> bytes:
+            key = (part.artifact_id, part.page)
+            with self._lock:
+                if key in self._cache:
+                    return self._cache[key]
+            ref = self._refs.get(part.artifact_id)
+            if ref is None:  # only artifacts loaded (and authorised) for this node
+                raise UnsupportedContentError(f"image {part.artifact_id} was not loaded for this step")
+            if part.page is not None:
+                from worker.media.pdf import render_page_isolated
+
+                data = render_page_isolated(ref.path, part.page, dpi=get_settings().ocr_dpi,
+                                            max_side=max_side, cancel=context.cancel_event)
+            else:
+                data = encode_image(ref.read_bytes(), max_side)
+            with self._lock:
+                self._cache[key] = data
+            return data
+        return load
+
+
+def image_inputs(refs: list[artifacts.ArtifactRef], *, pages: list[int] | None, max_pages: int,
+                 max_side: int) -> ImageInputs:
+    """Images and PDF pages as image parts. Audio and text artifacts are
+    refused with a pointer to the right node, never skipped."""
+    out = ImageInputs()
+    for ref in refs:
+        out._refs[ref.id] = ref
+        if ref.kind == "image":
+            w, h = int(ref.metadata.get("width") or max_side), int(ref.metadata.get("height") or max_side)
+            out.parts.append({"type": "image", "artifact_id": ref.id})
+            out.token_estimate += image_token_estimate(w, h, max_side)
+            out.sources.append({"artifact_id": ref.id, "filename": ref.filename, "page": None})
+        elif ref.kind == "document" and ref.media_type == "application/pdf":
+            count = int(ref.metadata.get("page_count") or 1)
+            wanted = [p for p in (pages or range(1, count + 1)) if 1 <= p <= count]
+            if pages and len(wanted) != len(set(pages)):
+                bad = sorted(set(pages) - set(wanted))
+                raise UnsupportedContentError(f"{ref.filename}: pages {bad} are outside 1-{count}")
+            if len(wanted) > max_pages:
+                raise UnsupportedContentError(
+                    f"{ref.filename} has {len(wanted)} pages selected; this step sends at most {max_pages} "
+                    "page images to the model. Select pages with the 'pages' setting or use a document node.")
+            for p in wanted:
+                out.parts.append({"type": "image", "artifact_id": ref.id, "page": p})
+                out.token_estimate += image_token_estimate(max_side, max_side, max_side)
+                out.sources.append({"artifact_id": ref.id, "filename": ref.filename, "page": p})
+        else:
+            hint = {"audio": "use a transcribe node first", "text": "pass it to an agent node",
+                    "document": "use a document node"}.get(ref.kind, "")
+            raise UnsupportedContentError(
+                f"{ref.filename} is {ref.kind} ({ref.media_type}); this step takes images or PDF pages"
+                + (f": {hint}." if hint else "."))
+    if not out.parts:
+        raise UnsupportedContentError("this step needs at least one image or PDF page artifact")
+    return out
+
+
+@dataclass
+class VisionCall:
+    response: Any
+    metered: MeteredResult
+    model: str
+    selection: capability_router.Selection
+
+
+def vision_call(*, node_id: str, context: ExecutionContext, text: str, images: ImageInputs,
+                config: dict[str, Any], response_format: Any = None, label: str = "vision") -> VisionCall:
+    """Capability-filter, then call a vision model with retries and an optional
+    compatible fallback. Never calls a model without verified image input."""
+    settings = get_settings()
+    emitter = context.emitter
+    required = ["image_understanding"] + (["structured_output"] if response_format else [])
+    pinned = config.get("model") if isinstance(config.get("model"), str) and config.get("model").strip() else None
+    selection = capability_router.select(required, pinned=pinned.strip() if pinned else None, prefer_role="vision")
+    fallback_name = config.get("fallbackModel") or config.get("fallback_model")
+    fallback = None
+    if fallback_name:
+        # A fallback must also be able to see the images; otherwise refuse up front.
+        fallback = capability_router.select(required, pinned=str(fallback_name))
+    if emitter is not None:
+        meta = selection.report()
+        meta.update(input_modalities=["image", "text"], images=len(images.parts),
+                    fallback_model=fallback.model if fallback else None)
+        emitter.emit("capability_filtered", "success", node_id=node_id, model_name=selection.model, metadata=meta)
+
+    max_tokens = int(config.get("maxTokens") or config.get("max_tokens") or 512)
+    temperature = float(config.get("temperature", 0.1))
+    max_retries = min(int(config.get("maxRetries", 1)), 5)
+    timeout_ms = int(config.get("timeoutMs") or config.get("timeout_ms") or settings.vision_timeout_ms)
+    max_side = settings.vision_max_image_side
+    provider = get_provider(settings)
+    if isinstance(provider, MockModelProvider):
+        provider.fail_times = int(config.get("failTimes") or 0)
+        provider.force_failure = bool(config.get("forceFailure") or False)
+    loader = images.loader(context, max_side)
+    messages = [{"role": "user", "content": [{"type": "text", "text": text}, *images.parts]}]
+    attempt_n = {"n": 0}
+
+    def call(model: str, fallback_used: bool):  # type: ignore[no-untyped-def]
+        def attempt() -> MeteredResult:
+            if context.cancel_event.is_set():
+                raise RunCancelledError("run cancelled before vision call")
+            extra: dict[str, Any] = {"image_loader": loader}
+            if getattr(provider, "kind", "") == "ollama":
+                extra["keep_alive"] = settings.vision_keep_alive
+                if response_format:
+                    extra["format"] = response_format
+
+            def on_start() -> None:
+                if emitter is not None:
+                    emitter.emit_model_called(node_id, model, metadata={
+                        "attempt": attempt_n["n"], "fallback": fallback_used,
+                        "input_modalities": ["image", "text"], "images": len(images.parts),
+                        "image_sources": images.sources, "image_tokens_estimate": images.token_estimate,
+                        "max_image_side": max_side, "prompt_summary": text[:200]})
+            return metered_generate(
+                context.budget, provider, model=model, messages=messages, temperature=temperature,
+                max_tokens=max_tokens, node_id=node_id, label=label, on_start=on_start,
+                slot_timeout_s=timeout_ms / 1000, slot_kind="ollama-vision"
+                if getattr(provider, "kind", "") == "ollama" else None,
+                extra_input_tokens=images.token_estimate, **extra)
+        return attempt
+
+    def on_retry(attempt: int, exc: BaseException, delay_ms: int) -> None:
+        if emitter is not None:
+            emitter.emit_retry_scheduled(node_id, attempt=attempt, max_retries=max_retries, reason=str(exc),
+                                         next_delay_ms=delay_ms, model_name=selection.model)
+
+    rm = RetryManager(RetryPolicy(max_retries=max_retries, timeout_ms=timeout_ms),
+                      on_attempt=lambda a: attempt_n.__setitem__("n", a), on_retry=on_retry,
+                      non_retryable=PERMANENT, retry_budget=context.retry_budget,
+                      cancel_event=context.cancel_event)
+    try:
+        metered = rm.run(call(selection.model, False))
+        used = selection.model
+    except PERMANENT:
+        raise
+    except Exception as exc:
+        if fallback is None:
+            raise
+        if emitter is not None:
+            emitter.emit_fallback_used(node_id, fallback_model=fallback.model, reason=str(exc))
+        fb = RetryManager(RetryPolicy(max_retries=0, timeout_ms=timeout_ms),
+                          on_attempt=lambda a: attempt_n.__setitem__("n", a), non_retryable=PERMANENT,
+                          cancel_event=context.cancel_event)
+        metered = fb.run(call(fallback.model, True))
+        used = fallback.model
+    response = metered.response
+    context.record_usage(node_id, input_tokens=response.input_tokens, output_tokens=response.output_tokens,
+                         cost_usd=response.estimated_cost_usd)
+    if emitter is not None:
+        emitter.emit_model_completed(
+            node_id, response.model_name or used, input_tokens=response.input_tokens,
+            output_tokens=response.output_tokens, estimated_cost_usd=response.estimated_cost_usd,
+            latency_ms=response.latency_ms, metadata={
+                "output_summary": (response.text or "")[:200], "cost_source": response.cost_source,
+                "usage_source": metered.usage_source, "input_modalities": ["image", "text"],
+                "images": len(images.parts), "capability_state": selection.entry.state("image_understanding"),
+                "reserved_tokens": metered.reserved_tokens, "budget": context.budget.snapshot().as_dict()})
+    return VisionCall(response, metered, used, selection)

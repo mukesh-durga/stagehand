@@ -28,6 +28,7 @@ def _limit_for(kind: str) -> int:
         "ollama-vision": s.vision_max_concurrency,
         "whisper": s.whisper_max_concurrency,
         "ocr": s.ocr_max_concurrency,
+        "pdf": s.ocr_max_concurrency,  # PDFium child processes (render, text)
         "openai": s.openai_max_concurrency,
     }.get(kind, s.default_provider_max_concurrency)
 

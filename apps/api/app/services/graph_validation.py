@@ -53,6 +53,7 @@ def validate_graph(graph: WorkflowGraph, owner_id: uuid.UUID | None = None) -> N
     _check_acyclic(node_ids, edges)
     _check_tools(nodes, owner_id)
     _check_agents(nodes)
+    _check_media_nodes(nodes)
     _check_routers(nodes, edges)
 
 
@@ -138,6 +139,48 @@ def _check_agents(nodes: list) -> None:
                 continue
             if not isinstance(value, int) or isinstance(value, bool) or not lo <= value <= hi:
                 raise GraphValidationError(f"Agent '{n.id}': {key} must be an integer in [{lo}, {hi}].")
+
+
+MEDIA_NODE_TYPES = frozenset({NodeType.vision})
+_ARTIFACT_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
+_MEDIA_BOUNDS = {"maxPages": (1, 8), "maxTokens": (1, 8192), "maxRetries": (0, 5),
+                 "timeoutMs": (1000, 600_000)}
+
+
+def _check_media_nodes(nodes: list) -> None:
+    """Multimodal steps: model names, artifact references and bounded limits.
+
+    Whether a model can actually see images is checked when the run starts
+    (capability registry); this check gives shape errors at save time."""
+    for n in nodes:
+        if n.type not in MEDIA_NODE_TYPES:
+            continue
+        cfg = n.config or {}
+        label = f"{n.type.value.capitalize()} '{n.id}'"
+        for key in ("model", "fallbackModel"):
+            value = cfg.get(key)
+            if value not in (None, "") and (not isinstance(value, str) or not _MODEL_NAME.fullmatch(value)):
+                raise GraphValidationError(f"{label}: {key} must be a model name such as 'qwen2.5vl:3b'.")
+        refs = cfg.get("artifacts")
+        if refs not in (None, ""):
+            items = refs if isinstance(refs, list) else [refs]
+            if len(items) > 16 or not all(isinstance(r, str) and _ARTIFACT_NAME.fullmatch(r) for r in items):
+                raise GraphValidationError(
+                    f"{label}: artifacts must name inputs (letters, digits, _ or -), at most 16.")
+        pages = cfg.get("pages")
+        if pages not in (None, []):
+            if (not isinstance(pages, list) or len(pages) > 50
+                    or not all(isinstance(p, int) and not isinstance(p, bool) and 1 <= p <= 10_000 for p in pages)):
+                raise GraphValidationError(f"{label}: pages must be a list of page numbers (1-based).")
+        for key, (lo, hi) in _MEDIA_BOUNDS.items():
+            value = cfg.get(key)
+            if value is None:
+                continue
+            if not isinstance(value, int) or isinstance(value, bool) or not lo <= value <= hi:
+                raise GraphValidationError(f"{label}: {key} must be an integer in [{lo}, {hi}].")
+        prompt = cfg.get("prompt")
+        if prompt is not None and (not isinstance(prompt, str) or len(prompt) > 8000):
+            raise GraphValidationError(f"{label}: prompt must be text of at most 8000 characters.")
 
 
 _ROUTING_TYPES = ("ucb1", "discounted_ucb", "sliding_window_ucb", "rule", "always_cheap", "always_strong")

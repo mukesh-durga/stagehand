@@ -330,6 +330,10 @@ def _execute_graph(graph: dict, run: WorkflowRun, emitter: DemoTraceEmitter,
                 out = _execute_agent(node, node_in, emitter, settings)
             elif node["type"] == "tool":
                 out = _execute_tool(node, node_in, emitter)
+            elif node["type"] not in ("input", "router", "output"):
+                # Multimodal steps need the worker's local models; never pass through.
+                raise ValueError(f"{node['type']} steps need the Stagehand worker; "
+                                 "the in-process demo executor cannot run them.")
             else:  # input / router / output — pass-through in the demo
                 out = node_in if isinstance(node_in, dict) else {"value": node_in}
         except Exception as exc:

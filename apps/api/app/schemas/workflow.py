@@ -14,6 +14,8 @@ class NodeType(str, Enum):
     tool = "tool"
     router = "router"
     output = "output"
+    # Multimodal steps (Phases 41-44), executed by the worker.
+    vision = "vision"
 
 
 class Position(BaseModel):
