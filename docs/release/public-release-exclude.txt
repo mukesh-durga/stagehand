@@ -1,0 +1,18 @@
+# Paths to keep out of the public release branch. See asset-inventory.md.
+# Third-party design references and concept mockups
+docs/design-references/21.jpeg
+docs/design-references/22.jpeg
+docs/design-references/23.jpeg
+docs/design-references/24.jpeg
+docs/design-references/25.png
+docs/design-references/26.png
+docs/design-references/27.png
+# Speech synthesised with macOS system voices: redistribution rights not verified
+apps/worker/demos/media/call_routine.wav
+apps/worker/demos/media/call_urgent.wav
+apps/worker/evals/multimodal/data/asr_0.wav
+apps/worker/evals/multimodal/data/asr_1.wav
+apps/worker/evals/multimodal/data/asr_2.wav
+apps/worker/evals/multimodal/data/asr_3.wav
+apps/worker/evals/multimodal/data/asr_4.wav
+apps/worker/tests/data/support_call.wav

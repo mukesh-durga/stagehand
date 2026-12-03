@@ -36,10 +36,10 @@ commits, one per phase; no push, merge or deploy.
 | 72 | Files page: workspace layout, search, storage, retention, states | done | 8dfa723 |
 | 73 | Models and providers: sections, capability matrix, connection cards | done | 342c845 |
 | 74 | Usage and quota: who pays, reset, exhaustion actions | done | 5b9f28a |
-| 75 | Run debugger: media outputs, evidence, transcript, retrieval, routing decisions | pending | |
-| 76 | Landing page: multimodal positioning, hero inputs, capability section | pending | |
-| 77 | Demos page: multimodal demonstrations with recorded evidence | pending | |
-| 78 | Public asset inventory | pending | |
+| 75 | Run debugger: media outputs, evidence, transcript, retrieval, routing decisions | done | 032feca |
+| 76 | Landing page: multimodal positioning, hero inputs, capability section | done | eaf8248 |
+| 77 | Demos page: multimodal demonstrations with recorded evidence | done | 7cede2a |
+| 78 | Public asset inventory | done | (this commit) |
 | 79 | Final validation, screenshots, deliverables, handoff | pending | |
 
 ## Notes for resuming
@@ -49,7 +49,8 @@ commits, one per phase; no push, merge or deploy.
 - Unit tests: `npm --prefix apps/web test` (not `npx vitest run`, which also collects the Playwright specs).
 - `e2e/multimodal.spec.ts` was updated for the styled dialogs but has NOT been run yet: run it in Phase 79 (`npx playwright test multimodal.spec`, lock, workers=1).
 - Test anchors that must survive in the debugger (`e2e/real-multimodal.spec.ts`): node detail contains "image understanding: verified", "runbooks.pdf, page 2", "page 1", "whisper.cpp".
-- Still to do after Phase 77: update `docs/design-system.md`, `docs/design-review/motion.md`, README screenshots; after-captures into `docs/design-review/multimodal-refinement/after`; landing preview image `public/previews/multimodal.jpg`.
+- Demos page recorded figures: `python3 apps/web/scripts/gen-demo-evidence.py` regenerates `recorded.ts` and `recordedMultimodal.ts`.
+- Still to do in Phase 79: update `docs/design-system.md`, `docs/design-review/motion.md`, README screenshots; after-captures into `docs/design-review/multimodal-refinement/after`; landing preview image `public/previews/multimodal.jpg`.
 
 ## Environment notes
 
@@ -97,6 +98,8 @@ Vision runs (3.2 GB model) are deferred until memory allows.
 | ~10:00 | seed: 3 document + 2 audio runs (qwen2.5:3b, Tesseract, whisper.cpp); 32% free before, 33% after | 0 s | ~20 s |
 | ~10:00 | BYOK connection test against local Ollama `/v1` | 0 s | ~5 s |
 | ~10:01 | baseline screenshots, one headless browser | waited for onboard-dev (`make check-web`) | ~2 min |
+| phases 71–76 | per-page iteration captures (builder, files, providers, usage, debugger, landing), one headless browser each | several waits for onboard-dev `make` targets, none over a few minutes | 20–60 s each |
+| ~10:40 | demos page captures (3 short runs); 35% free before | 0 s | ~30 s each |
 
 ## Deferred checks
 

@@ -1,5 +1,8 @@
 # Third-party assets: recommendation before a public release (Phase 67)
 
+> The complete inventory of every tracked asset, with the list of paths to
+> exclude, is in [`asset-inventory.md`](asset-inventory.md) (Phase 78).
+
 The GitHub repository is **public**. The design references were added in
 commit `42a1268` ("Add the supplied design references"). It is on local
 branches only, not on `origin/main`, so **none of these files has been
