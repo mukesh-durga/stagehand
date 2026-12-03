@@ -10,6 +10,7 @@ import type { NodeStates } from "@/lib/runTrace";
 import type { WorkflowRun } from "@/types";
 
 import { CustomNode } from "../builder/CustomNode";
+import { edgeTypes } from "../builder/FlowEdge";
 import { fromWorkflowGraph, type BuilderEdge, type BuilderNode } from "../builder/graph";
 import { applyNodeStates, decorateEdges } from "../builder/liveRun";
 
@@ -21,8 +22,11 @@ const LEGEND: ExecState[] = ["running", "completed", "recovered", "retrying", "f
  * state: the branch a router took is highlighted, skipped branches are dashed,
  * edges into running nodes flow. Clicking a node inspects it.
  */
-export const RunGraph = memo(function RunGraph({ run, states, selected, onSelect }: {
+export const RunGraph = memo(function RunGraph({ run, states, selected, onSelect, height = 340, legend = true }: {
   run: WorkflowRun; states: NodeStates; selected: string | null; onSelect: (nodeId: string) => void;
+  /** Canvas height in px; the dashboard embeds a shorter one. */
+  height?: number;
+  legend?: boolean;
 }) {
   const [base, setBase] = useState<{ nodes: BuilderNode[]; edges: BuilderEdge[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +52,7 @@ export const RunGraph = memo(function RunGraph({ run, states, selected, onSelect
 
   return (
     <div className="flex flex-col gap-2" data-testid="run-graph">
-      <div className="relative h-[340px] overflow-hidden rounded-lg border border-border bg-surface-sunken">
+      <div className="canvas-surface relative overflow-hidden rounded-lg border border-border" style={{ height }}>
         {error ? (
           <p className="flex h-full items-center justify-center px-6 text-center text-sm text-subtle">{error}</p>
         ) : !base ? (
@@ -58,27 +62,28 @@ export const RunGraph = memo(function RunGraph({ run, states, selected, onSelect
             nodes={nodes}
             edges={edges}
             nodeTypes={nodeTypes}
+            edgeTypes={edgeTypes}
             onNodeClick={(_, n) => onSelect(n.id)}
             nodesConnectable={false}
             nodesDraggable={false}
             edgesFocusable={false}
             fitView
-            fitViewOptions={{ padding: 0.18, maxZoom: 1.1 }}
+            fitViewOptions={{ padding: 0.1, maxZoom: 1.1 }}
             minZoom={0.2}
             colorMode="dark"
             proOptions={{ hideAttribution: true }}
           >
-            <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="hsl(var(--border-strong))" />
+            <Background variant={BackgroundVariant.Dots} gap={22} size={1.3} color="hsl(var(--border-strong) / 0.85)" />
           </ReactFlow>
         )}
       </div>
-      <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-subtle" aria-label="Node state legend">
+      {legend && <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-subtle" aria-label="Node state legend">
         {LEGEND.map((s) => (
           <li key={s} className="flex items-center gap-1.5"><StatusDot state={s} className="size-1.5" />{STATE_TONES[s].label}</li>
         ))}
         <li className="flex items-center gap-1.5"><span className="h-px w-4 border-t-2 border-success" />branch taken</li>
         <li className="flex items-center gap-1.5"><span className="h-px w-4 border-t-2 border-dashed border-border-strong" />not taken</li>
-      </ul>
+      </ul>}
     </div>
   );
 });

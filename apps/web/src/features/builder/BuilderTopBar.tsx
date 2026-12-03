@@ -54,19 +54,19 @@ export function BuilderTopBar({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface p-2">
+      <div className="panel flex flex-wrap items-center gap-2 p-1.5">
         <Button size="icon" variant="ghost" onClick={onBack} aria-label="Back to workflows" title="Back to workflows">
           <ArrowLeft className="size-4" />
         </Button>
         <Input
-          className="h-9 w-56 font-medium"
+          className="h-9 w-56 border-transparent bg-transparent text-md font-semibold tracking-tight shadow-none hover:bg-surface-sunken"
           placeholder="Workflow name"
           aria-label="Workflow name"
           value={workflowName}
           onChange={(e) => setWorkflowName(e.target.value)}
         />
         <Input
-          className="h-9 min-w-[160px] flex-1"
+          className="h-9 min-w-[160px] flex-1 border-transparent bg-transparent text-muted-foreground shadow-none hover:bg-surface-sunken"
           placeholder="Description (optional)"
           aria-label="Description"
           value={workflowDescription}
@@ -91,7 +91,7 @@ export function BuilderTopBar({
         {/* Live validation as you edit. */}
         <div ref={issuesRef} className="relative">
           {issues.length === 0 ? (
-            <span className="inline-flex h-9 items-center gap-1.5 px-1.5 text-xs text-success" title="The graph passes client-side checks">
+            <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-success/10 px-2.5 text-xs font-medium text-success ring-1 ring-inset ring-success/25" title="The graph passes client-side checks">
               <CircleCheck className="size-3.5" /> Valid
             </span>
           ) : (
@@ -128,8 +128,8 @@ export function BuilderTopBar({
         </Button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-2 py-1.5">
-        <span className="eyebrow hidden pl-1.5 pr-1 sm:inline">Run</span>
+      <div className="panel flex flex-wrap items-center gap-2 px-2 py-1.5">
+        <span className="index-label hidden pl-1.5 pr-1 sm:inline-flex"><b>Run</b></span>
         <Input
           className="h-8 min-w-[180px] flex-1"
           aria-label="Run input"

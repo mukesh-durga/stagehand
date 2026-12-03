@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import { NAV } from "@/components/layout/nav";
 import { StatusDot } from "@/components/ui/status";
 import { Tooltip } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import { useAppStore } from "@/stores/appStore";
 import type { ServiceStatus } from "@/types";
 
@@ -28,7 +29,7 @@ export function Header({ onMenu }: { onMenu?: () => void }) {
   const { pathname } = useLocation();
   const trail = crumbs(pathname);
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background/80 px-4 backdrop-blur md:px-6">
+    <header className="relative z-10 flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-background/60 px-4 backdrop-blur-xl md:px-6">
       <div className="flex min-w-0 items-center gap-2">
         {onMenu && (
           <button onClick={onMenu} aria-label="Open navigation" className="rounded-md p-1.5 text-muted-foreground hover:bg-surface-raised md:hidden">
@@ -48,10 +49,10 @@ export function Header({ onMenu }: { onMenu?: () => void }) {
           ))}
         </nav>
       </div>
-      <div className="flex items-center gap-1.5 text-xs" aria-label="Service health">
-        {([["API", backendStatus], ["DB", dbStatus]] as const).map(([name, s]) => (
+      <div className="flex items-center rounded-full border border-border bg-surface/80 text-xs shadow-e1" aria-label="Service health">
+        {([["API", backendStatus], ["DB", dbStatus]] as const).map(([name, s], i) => (
           <Tooltip key={name} content={`${name === "API" ? "Backend API" : "Postgres"}: ${word[s]}`} side="bottom">
-            <span tabIndex={0} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-muted-foreground">
+            <span tabIndex={0} className={cn("inline-flex items-center gap-1.5 px-2.5 py-1 text-muted-foreground", i > 0 && "border-l border-border")}>
               <StatusDot state={toState(s)} />
               <span>{name}</span>
               <span className="sr-only">{word[s]}</span>

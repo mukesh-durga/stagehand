@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 type CardVariant = "default" | "raised" | "accent" | "ghost";
 
 const variants: Record<CardVariant, string> = {
-  default: "border border-border bg-surface shadow-e1",
+  default: "panel",
   raised: "border border-border bg-surface-raised shadow-e2",
   accent: "gradient-border shadow-e2",
   ghost: "border border-dashed border-border bg-transparent",

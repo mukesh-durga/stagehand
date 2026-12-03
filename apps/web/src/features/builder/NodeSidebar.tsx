@@ -22,8 +22,8 @@ export function NodeSidebar({ onAddNode }: NodeSidebarProps) {
   };
 
   return (
-    <aside aria-label="Node palette" className="flex shrink-0 gap-1 overflow-x-auto rounded-xl border border-border bg-surface p-2 lg:w-56 lg:flex-col lg:overflow-y-auto lg:overflow-x-visible">
-      <span className="eyebrow hidden px-2 pb-1 pt-1.5 lg:block">Nodes</span>
+    <aside aria-label="Node palette" className="panel flex shrink-0 gap-1 overflow-x-auto p-2 lg:w-56 lg:flex-col lg:overflow-y-auto lg:overflow-x-visible">
+      <span className="index-label hidden px-2 pb-1 pt-1.5 lg:inline-flex"><b>Nodes</b><span aria-hidden="true">/</span>{NODE_TYPES_ORDER.length}</span>
       {NODE_TYPES_ORDER.map((type, i) => {
         const meta = NODE_META[type];
         const Icon = meta.icon;
@@ -36,14 +36,15 @@ export function NodeSidebar({ onAddNode }: NodeSidebarProps) {
             onDragStart={(e) => onDragStart(e, type)}
             onClick={() => onAddNode(type)}
             className={cn(
+              meta.kind,
               "group flex shrink-0 items-center gap-2 rounded-lg border border-transparent px-2 py-1.5 text-left lg:items-start lg:gap-2.5 lg:py-2",
-              "transition-colors duration-fast hover:border-border hover:bg-surface-raised",
+              "transition-[background-color,border-color,transform] duration-fast hover:border-kind/30 hover:bg-kind/[0.06] active:scale-[0.98]",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet/60",
               "cursor-grab active:cursor-grabbing",
             )}
           >
-            <span className={cn("mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset", meta.chip)}>
-              <Icon className="size-3.5" aria-hidden="true" />
+            <span className={cn("mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset", meta.chip)}>
+              <Icon className="size-4" aria-hidden="true" />
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">

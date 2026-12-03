@@ -42,6 +42,7 @@ import { CustomNode } from "./CustomNode";
 import { fromWorkflowGraph, toWorkflowGraph, type BuilderEdge, type BuilderNode } from "./graph";
 import { LiveTracePanel } from "./LiveTracePanel";
 import { applyNodeStates, decorateEdges } from "./liveRun";
+import { edgeTypes } from "./FlowEdge";
 import { NODE_META, NODE_TYPES_ORDER } from "./nodeMeta";
 import { NodeConfigPanel } from "./NodeConfigPanel";
 import { NODE_DRAG_MIME, NodeSidebar } from "./NodeSidebar";
@@ -486,7 +487,7 @@ export function BuilderPage() {
       <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
         <NodeSidebar onAddNode={handleAddNode} />
 
-        <div className="relative h-[60vh] min-h-[22rem] min-w-0 flex-none overflow-hidden rounded-xl border border-border bg-surface-sunken lg:h-auto lg:min-h-0 lg:flex-1" onDragOver={onDragOver} onDrop={onDrop}>
+        <div className="canvas-surface relative h-[60vh] min-h-[22rem] min-w-0 flex-none overflow-hidden rounded-xl border border-border shadow-panel lg:h-auto lg:min-h-0 lg:flex-1" onDragOver={onDragOver} onDrop={onDrop}>
           {loading ? (
             <div className="flex h-full items-center justify-center text-muted-foreground">
               <Loader2 className="h-5 w-5 animate-spin" />
@@ -496,6 +497,7 @@ export function BuilderPage() {
               nodes={nodes}
               edges={edges}
               nodeTypes={nodeTypes}
+              edgeTypes={edgeTypes}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               onConnect={onConnect}
@@ -507,9 +509,10 @@ export function BuilderPage() {
               colorMode="dark"
               proOptions={{ hideAttribution: true }}
             >
-              <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="hsl(var(--border-strong))" />
-              <Controls showInteractive={false} />
-              <MiniMap className="max-md:!hidden" pannable zoomable nodeStrokeWidth={2} nodeColor="hsl(var(--surface-overlay))" style={{ width: 150, height: 100 }} />
+              <Background variant={BackgroundVariant.Dots} gap={22} size={1.3} color="hsl(var(--border-strong) / 0.85)" />
+              <Controls showInteractive={false} position="bottom-left" orientation="horizontal" />
+              <MiniMap className="max-md:!hidden" pannable zoomable nodeStrokeWidth={0} nodeBorderRadius={6}
+                       nodeColor={(n) => `hsl(var(--node-${n.type ?? "agent"}) / 0.75)`} style={{ width: 160, height: 104 }} />
             </ReactFlow>
           )}
           {!loading && nodes.length === 0 && (

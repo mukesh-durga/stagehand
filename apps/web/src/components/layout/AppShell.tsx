@@ -42,9 +42,10 @@ export function AppShell() {
           </div>
         </div>
       )}
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div aria-hidden="true" className="aurora" />
         <Header onMenu={() => setDrawer(true)} />
-        <main id="main" tabIndex={-1} className={cn("flex-1 overflow-auto", fullBleed ? "" : "p-4 md:p-6 lg:p-8")}>
+        <main id="main" tabIndex={-1} className={cn("relative flex-1 overflow-auto", fullBleed ? "" : "p-4 md:p-6 lg:p-8")}>
           <Outlet />
         </main>
       </div>

@@ -26,6 +26,10 @@ export interface NodeRunBadge {
   activeTool?: string;
   model?: string;
   latencyMs?: number;
+  /** The model the node fell back to, when its first choice failed. */
+  fallback?: string;
+  /** True when a routing policy (not a pinned model) chose `model`. */
+  routed?: boolean;
 }
 
 export type BuilderNode = Node<BuilderNodeData>;

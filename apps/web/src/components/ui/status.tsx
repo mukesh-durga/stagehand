@@ -1,3 +1,5 @@
+import { AlertTriangle, Ban, Check, CircleDashed, LifeBuoy, Minus, RotateCcw, X } from "lucide-react";
+
 import { cn } from "@/lib/utils";
 
 /**
@@ -71,4 +73,40 @@ export function StatusPill({ state, label, className }: { state: ExecState; labe
       {label ?? t.label}
     </span>
   );
+}
+
+/**
+ * A status mark with a shape per state, so state never rests on colour
+ * alone: a ring that fills as work progresses, a check, a cross, a dash.
+ */
+export function StatusGlyph({ state, className }: { state: ExecState; className?: string }) {
+  const t = STATE_TONES[state];
+  const box = cn("inline-flex size-4 shrink-0 items-center justify-center rounded-full", className);
+  const icon = "size-2.5";
+  switch (state) {
+    case "completed":
+      return <span aria-hidden="true" className={cn(box, "bg-success/20 text-success")}><Check className={icon} strokeWidth={3.5} /></span>;
+    case "recovered":
+      return <span aria-hidden="true" className={cn(box, "bg-cyan/20 text-cyan")}><LifeBuoy className={icon} strokeWidth={3} /></span>;
+    case "failed": case "dead_lettered":
+      return <span aria-hidden="true" className={cn(box, "bg-destructive/20 text-destructive")}><X className={icon} strokeWidth={3.5} /></span>;
+    case "retrying":
+      return <span aria-hidden="true" className={cn(box, "bg-warning/20 text-warning")}><RotateCcw className={cn(icon, "motion-safe:animate-spin-slow")} strokeWidth={3} /></span>;
+    case "reconciliation": case "budget_exceeded":
+      return <span aria-hidden="true" className={cn(box, "bg-warning/20 text-warning")}><AlertTriangle className={icon} strokeWidth={3} /></span>;
+    case "cancelled":
+      return <span aria-hidden="true" className={cn(box, "bg-surface-overlay text-muted-foreground")}><Ban className={icon} strokeWidth={3} /></span>;
+    case "skipped":
+      return <span aria-hidden="true" className={cn(box, "text-subtle")}><Minus className={icon} strokeWidth={3} /></span>;
+    case "running":
+      return (
+        <span aria-hidden="true" style={{ ["--pulse-color" as string]: t.hsl }} className={cn(box, "border-2 border-violet motion-safe:animate-pulse-ring")}>
+          <span className="size-1.5 rounded-full bg-violet" />
+        </span>
+      );
+    case "queued":
+      return <span aria-hidden="true" className={cn(box, "text-info")}><CircleDashed className="size-4" strokeWidth={2} /></span>;
+    default:
+      return <span aria-hidden="true" className={cn(box, "border-2 border-border-strong")} />;
+  }
 }

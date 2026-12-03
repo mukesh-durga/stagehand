@@ -1,4 +1,4 @@
-import { Trash2 } from "lucide-react";
+import { MousePointerClick, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { selectableModels, useModelCatalog } from "@/hooks/useModelCatalog";
+import { cn } from "@/lib/utils";
 import type { ModelCatalog, ModelPolicy, WorkflowNodeConfig } from "@/types";
 
 import type { BuilderNode } from "./graph";
@@ -34,8 +35,12 @@ export function NodeConfigPanel({ node, onChange, onDelete }: NodeConfigPanelPro
   const catalog = useModelCatalog();
   if (!node) {
     return (
-      <aside className="hidden w-72 shrink-0 flex-col rounded-lg border border-border bg-card p-4 lg:flex">
-        <span className="text-sm text-muted-foreground">
+      <aside className="panel hidden w-80 shrink-0 flex-col items-center justify-center gap-3 p-6 text-center lg:flex">
+        <span className="flex size-10 items-center justify-center rounded-xl border border-border bg-surface-raised text-subtle shadow-e1">
+          <MousePointerClick className="size-5" aria-hidden="true" />
+        </span>
+        <span className="text-sm font-medium text-foreground">Inspector</span>
+        <span className="max-w-[14rem] text-xs leading-relaxed text-muted-foreground">
           Select a node to edit its configuration.
         </span>
       </aside>
@@ -50,9 +55,15 @@ export function NodeConfigPanel({ node, onChange, onDelete }: NodeConfigPanelPro
     v === "" ? undefined : Number(v);
 
   return (
-    <aside aria-label="Node configuration" className="flex w-full shrink-0 flex-col gap-4 overflow-auto rounded-lg border border-border bg-card p-4 lg:w-72">
-      <div className="flex items-center justify-between">
-        <span className="text-sm font-medium">{meta.label} node</span>
+    <aside key={node.id} aria-label="Node configuration" className={cn("panel flex w-full shrink-0 animate-slide-in-right flex-col gap-4 overflow-auto p-4 lg:w-80", meta.kind)}>
+      <div className="-mx-4 -mt-4 flex items-center gap-2.5 rounded-t-xl border-b border-kind/20 bg-kind/[0.08] px-4 py-3">
+        <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset", meta.chip)}>
+          <meta.icon className="size-4" aria-hidden="true" />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="index-label"><b className="!text-kind">Inspector</b><span aria-hidden="true">/</span>{node.id}</span>
+          <span className="truncate text-sm font-medium">{meta.label} node</span>
+        </div>
         <Button size="icon" variant="ghost" onClick={() => onDelete(node.id)} title="Delete node">
           <Trash2 className="h-4 w-4 text-destructive" />
         </Button>

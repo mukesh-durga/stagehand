@@ -9,13 +9,15 @@ function badgeOf(s: NodeRunState): NodeRunBadge {
   const active = [...s.toolCalls].reverse().find((c) => c.status === "running");
   return {
     retries: s.retries, starts: s.starts, toolCalls: s.toolCalls.length, activeTool: active?.tool,
-    model: s.models[s.models.length - 1], latencyMs: s.latencyMs,
+    model: s.models[s.models.length - 1] ?? s.routing?.selected, latencyMs: s.latencyMs,
+    fallback: s.fallbackModel, routed: Boolean(s.routing),
   };
 }
 
 const sameBadge = (a: NodeRunBadge | undefined, b: NodeRunBadge) =>
   !!a && a.retries === b.retries && a.starts === b.starts && a.toolCalls === b.toolCalls &&
-  a.activeTool === b.activeTool && a.model === b.model && a.latencyMs === b.latencyMs;
+  a.activeTool === b.activeTool && a.model === b.model && a.latencyMs === b.latencyMs &&
+  a.fallback === b.fallback && a.routed === b.routed;
 
 /**
  * Apply per-node run state to the canvas. Only nodes whose state object

@@ -1,9 +1,8 @@
-import { Globe, LogOut } from "lucide-react";
+import { Globe, LogOut, Plus, Search } from "lucide-react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 
 import { Logo } from "@/components/brand/Logo";
 import { visibleNav } from "@/components/layout/nav";
-import { Kbd } from "@/components/ui/kbd";
 import { getCurrentUser, logout } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
@@ -12,29 +11,40 @@ export function Sidebar({ onNavigate, onOpenPalette }: { onNavigate?: () => void
   const navigate = useNavigate();
   const groups = visibleNav(user?.role === "admin");
   return (
-    <aside className="flex h-full w-60 flex-col border-r border-border bg-surface-sunken" aria-label="Primary">
+    <aside className="flex h-full w-60 flex-col border-r border-border bg-surface-sunken bg-[linear-gradient(180deg,hsl(var(--violet)/0.05),transparent_28%)]" aria-label="Primary">
       <Link
         to="/dashboard"
         title="Go to dashboard"
         aria-label="Go to dashboard"
         onClick={onNavigate}
-        className="flex h-14 items-center border-b border-border px-4 transition-colors hover:bg-surface"
+        className="flex h-14 items-center px-4 transition-opacity hover:opacity-90"
       >
         <Logo />
       </Link>
-      {onOpenPalette && (
-        <button
-          onClick={onOpenPalette}
-          className="mx-3 mt-3 flex h-8 items-center gap-2 rounded-md border border-border bg-surface px-2.5 text-xs text-subtle transition-colors hover:border-border-strong hover:text-muted-foreground"
+      <div className="flex items-center gap-1.5 px-3 pb-1">
+        <Link
+          to="/workflows/new"
+          onClick={onNavigate}
+          className="flex h-8 flex-1 items-center gap-2 rounded-lg border border-border bg-surface-raised px-2.5 text-sm font-medium text-foreground shadow-e1 transition-colors duration-fast hover:border-border-strong hover:bg-surface-overlay"
         >
-          <span className="flex-1 text-left">Jump to…</span>
-          <Kbd>⌘</Kbd><Kbd>K</Kbd>
-        </button>
-      )}
+          <Plus className="size-4 text-accent-foreground" aria-hidden="true" />
+          New workflow
+        </Link>
+        {onOpenPalette && (
+          <button
+            onClick={onOpenPalette}
+            aria-label="Jump to a page"
+            title="Jump to… (⌘K)"
+            className="flex size-8 items-center justify-center rounded-lg border border-border bg-surface-raised text-muted-foreground shadow-e1 transition-colors duration-fast hover:border-border-strong hover:text-foreground"
+          >
+            <Search className="size-4" aria-hidden="true" />
+          </button>
+        )}
+      </div>
       <nav className="flex flex-1 flex-col gap-5 overflow-y-auto p-3">
         {groups.map((g) => (
-          <div key={g.label} className="flex flex-col gap-0.5">
-            <span className="eyebrow px-2.5 pb-1.5">{g.label}</span>
+          <div key={g.label} className="flex flex-col gap-px">
+            <span className="px-2.5 pb-1.5 text-xs font-medium text-subtle">{g.label}</span>
             {g.items.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
@@ -42,18 +52,18 @@ export function Sidebar({ onNavigate, onOpenPalette }: { onNavigate?: () => void
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   cn(
-                    "group relative flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm transition-colors duration-fast",
+                    "group relative flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-sm transition-colors duration-fast",
                     isActive
-                      ? "bg-surface-raised text-foreground shadow-e1"
-                      : "text-muted-foreground hover:bg-surface hover:text-foreground",
+                      ? "bg-white/[0.07] font-medium text-foreground shadow-e1"
+                      : "text-muted-foreground hover:bg-white/[0.04] hover:text-foreground",
                   )
                 }
               >
                 {({ isActive }) => (
                   <>
-                    {isActive && <span aria-hidden="true" className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-violet" />}
-                    <Icon className={cn("size-4", isActive ? "text-accent-foreground" : "text-subtle group-hover:text-muted-foreground")} />
+                    <Icon className={cn("size-4 transition-colors duration-fast", isActive ? "text-accent-foreground" : "text-subtle group-hover:text-muted-foreground")} />
                     {label}
+                    {isActive && <span aria-hidden="true" className="ml-auto size-1.5 rounded-full bg-violet shadow-[0_0_8px_hsl(var(--violet))]" />}
                   </>
                 )}
               </NavLink>
@@ -65,14 +75,14 @@ export function Sidebar({ onNavigate, onOpenPalette }: { onNavigate?: () => void
         <Link
           to="/"
           title="Public site"
-          className="flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-surface hover:text-foreground"
+          className="flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-sm text-muted-foreground transition-colors hover:bg-white/[0.04] hover:text-foreground"
         >
           <Globe className="size-4 text-subtle" />
           Public site
         </Link>
         {user && (
-          <div className="mt-1 flex items-center gap-2.5 rounded-md px-2.5 py-1.5">
-            <span aria-hidden="true" className="flex size-6 items-center justify-center rounded-full bg-gradient-to-br from-violet to-cyan text-2xs font-semibold text-white">
+          <div className="mt-1 flex items-center gap-2.5 rounded-lg border border-border bg-surface/70 px-2.5 py-2">
+            <span aria-hidden="true" className="flex size-7 items-center justify-center rounded-full bg-gradient-to-br from-violet via-indigo to-blue text-2xs font-semibold text-white shadow-e1">
               {user.name.slice(0, 1).toUpperCase()}
             </span>
             <div className="flex min-w-0 flex-1 flex-col">

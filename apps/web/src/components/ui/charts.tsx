@@ -188,13 +188,13 @@ export function BarList({ items, unit, caption, color = SERIES[0], className, ma
   const max = maxIn ?? Math.max(1e-9, ...items.map((i) => i.value));
   return (
     <figure className={cn("flex flex-col gap-2.5", className)} aria-label={caption}>
-      {items.map((it) => (
-        <div key={it.label} className="group flex flex-col gap-1" title={`${it.label}: ${it.value}${unit ? ` ${unit}` : ""}`}>
+      {items.map((it, i) => (
+        <div key={`${it.label}-${i}`} className="group flex flex-col gap-1" title={`${it.label}: ${it.value}${unit ? ` ${unit}` : ""}`}>
           <div className="flex items-baseline justify-between gap-3 text-xs">
             <span className="truncate text-muted-foreground group-hover:text-foreground">{it.label}</span>
             <span className="font-mono tabular-nums text-foreground">{fmt(it.value)}{unit ? ` ${unit}` : ""}</span>
           </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-raised">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-overlay">
             <div
               className="h-full origin-left rounded-full transition-[width] duration-slower ease-out"
               style={{ width: `${Math.max(0, Math.min(100, (it.value / max) * 100))}%`, background: color }}
@@ -259,6 +259,54 @@ export function ColumnChart({ labels, values, caption, color = SERIES[0], height
         <span>{labels[0]}</span><span>{labels[labels.length - 1]}</span>
       </div>
       <ChartTable caption={caption} labels={labels} series={[{ name: caption, values }]} unit={unit} />
+    </figure>
+  );
+}
+
+/**
+ * Parts of a whole around one headline number (for example the success rate
+ * with the outcome mix around it). 2px surface gaps between segments; the
+ * legend carries names and counts, so identity is never colour alone.
+ */
+export function Ring({ parts, caption, value, label, size = 132, className }: {
+  parts: { name: string; value: number; color: string }[]; caption: string; value: string; label: string; size?: number; className?: string;
+}) {
+  const total = parts.reduce((a, p) => a + p.value, 0);
+  const r = 46, c = 2 * Math.PI * r, gap = total > 0 && parts.filter((p) => p.value > 0).length > 1 ? 3 : 0;
+  let offset = 0;
+  return (
+    <figure className={cn("flex items-center gap-5", className)}>
+      <div className="relative shrink-0" style={{ width: size, height: size }}>
+        <svg viewBox="0 0 110 110" className="size-full -rotate-90" role="img" aria-label={caption}>
+          <circle cx="55" cy="55" r={r} fill="none" stroke="hsl(var(--surface-overlay))" strokeWidth="9" />
+          {total > 0 && parts.filter((p) => p.value > 0).map((p) => {
+            const len = (p.value / total) * c;
+            const el = (
+              <circle key={p.name} cx="55" cy="55" r={r} fill="none" stroke={p.color} strokeWidth="9" strokeLinecap="butt"
+                      strokeDasharray={`${Math.max(0, len - gap)} ${c - Math.max(0, len - gap)}`} strokeDashoffset={-offset}
+                      className="transition-[stroke-dasharray,stroke-dashoffset] duration-slower ease-out">
+                <title>{`${p.name}: ${p.value}`}</title>
+              </circle>
+            );
+            offset += len;
+            return el;
+          })}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="font-mono text-xl font-medium tabular-nums tracking-tight text-foreground">{value}</span>
+          <span className="text-2xs text-subtle">{label}</span>
+        </div>
+      </div>
+      <ul className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs">
+        {parts.map((p) => (
+          <li key={p.name} className="flex items-center gap-2">
+            <span aria-hidden="true" className="size-2 shrink-0 rounded-sm" style={{ background: p.color }} />
+            <span className="min-w-0 flex-1 truncate text-muted-foreground">{p.name}</span>
+            <span className="font-mono tabular-nums text-foreground">{p.value.toLocaleString()}</span>
+          </li>
+        ))}
+      </ul>
+      <ChartTable caption={caption} labels={parts.map((p) => p.name)} series={[{ name: "count", values: parts.map((p) => p.value) }]} />
     </figure>
   );
 }

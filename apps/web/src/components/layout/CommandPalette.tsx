@@ -36,8 +36,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const go = (to: string) => { onClose(); navigate(to); };
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-[14vh]">
-      <div className="absolute inset-0 animate-fade-in bg-background/70 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
-      <div role="dialog" aria-modal="true" aria-label="Jump to a page" className="relative w-full max-w-xl animate-scale-in overflow-hidden rounded-2xl border border-border bg-surface-overlay shadow-e3">
+      <div className="absolute inset-0 animate-fade-in bg-background/60 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
+      <div role="dialog" aria-modal="true" aria-label="Jump to a page" className="panel-glass relative w-full max-w-xl animate-scale-in overflow-hidden !rounded-2xl">
         <div className="flex items-center gap-2.5 border-b border-border px-4">
           <Search className="size-4 text-subtle" aria-hidden="true" />
           <input
@@ -72,7 +72,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                 aria-selected={i === active}
                 onMouseEnter={() => setActive(i)}
                 onClick={() => go(it.to)}
-                className={cn("flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2", i === active && "bg-surface-raised")}
+                className={cn("flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 transition-colors duration-fast", i === active && "bg-white/[0.07]")}
               >
                 {Icon && <Icon className="size-4 text-subtle" aria-hidden="true" />}
                 <span className="flex flex-1 flex-col">
