@@ -122,7 +122,7 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 | 45b | Quotas: per-user and global reservations | done (API 408, worker 512+5 skip) | see git log |
 | 45c | Capability- and resource-aware routing | done (API 409, worker 520+5 skip) | see git log |
 | 46 | Cross-modal DAG execution | done (API 410, worker 523+5 skip) | see git log |
-| 47 | Multimodal evaluation | | |
+| 47 | Multimodal evaluation | done (worker 527+5 skip; results in evals/multimodal/README.md) | see git log |
 | 48 | Reference workflows A–D | | |
 | 49 | API and frontend (artifacts, nodes, providers, quotas, usage) | | |
 | 50 | Security and reliability validation | | |
@@ -275,14 +275,22 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 
 ## Exact next task
 
-Phase 47: multimodal evaluation (`evals/multimodal/`). A committed synthetic
-dataset (generated once and committed with its references), a runner
-against the real local models, and raw per-item results plus a summary:
-- OCR CER;
-- invoice field accuracy and fabrication rate for native, ocr, vision and
-  combined;
-- vision QA exact match on alert codes;
-- ASR WER;
-- retrieval precision and recall at k.
+Phase 48: run `apps/worker/demos/run_multimodal_workflows.py` (scenarios A to
+E). The templates, the demo media and the runner already exist (uncommitted
+at the time of writing). Then write `docs/workflows/multimodal.md` from the
+recorded results and commit.
 
-Plus latency and resources. Report only what was measured.
+Phase 49 is in progress in the working tree:
+- web types, API client and nodeMeta for the 4 media node types;
+- usage events classified by who charges (`charge_class` in metadata_json);
+- `by_charge_class` added to `/usage/summary`.
+
+Phase 47 results (2026-12-03, M3 Pro 18 GB, synthetic data):
+
+| Task | Result |
+|---|---|
+| OCR | CER 0.0028 |
+| ASR | WER 0.02 |
+| Retrieval | hit@1, recall@3 and MRR all 1.0 |
+| Vision QA | 5/6 (the miss: "Rectangle" for a square) |
+| Invoices, modes auto/vision/combined | 24/24 fields, 0 fabricated, 20/20 evidence; 8.0 / 12.2 / 27.2 s |

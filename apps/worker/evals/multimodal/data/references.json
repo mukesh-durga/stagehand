@@ -1,0 +1,288 @@
+{
+  "generator": "python -m evals.multimodal.dataset",
+  "note": "Synthetic data measures whether the pipeline and models work on clean,\ncontrolled inputs. It does not measure accuracy on real-world scans,\nphotos or recordings, which are messier.",
+  "ocr": [
+    {
+      "id": "ocr_0",
+      "file": "ocr_0.png",
+      "reference": "Shipping manifest 7781\nPallets: 12 Weight: 940 kg",
+      "variant": {}
+    },
+    {
+      "id": "ocr_1",
+      "file": "ocr_1.png",
+      "reference": "Purchase order PO-5521\nDeliver to: Dock 4, Rotterdam",
+      "variant": {
+        "noise": 0.002,
+        "rotate": 0.8
+      }
+    },
+    {
+      "id": "ocr_2",
+      "file": "ocr_2.png",
+      "reference": "Maintenance ticket MT-0093\nPump pressure low at station B",
+      "variant": {
+        "noise": 0.004,
+        "rotate": -1.2
+      }
+    },
+    {
+      "id": "ocr_3",
+      "file": "ocr_3.png",
+      "reference": "Customer account 88-412-7\nBalance due 1,284.90 EUR",
+      "variant": {
+        "size": 22
+      }
+    },
+    {
+      "id": "ocr_4",
+      "file": "ocr_4.png",
+      "reference": "Batch QX-17 failed inspection\nDefect: hairline crack on rim",
+      "variant": {
+        "noise": 0.006,
+        "rotate": 1.5
+      }
+    },
+    {
+      "id": "ocr_5",
+      "file": "ocr_5.png",
+      "reference": "Meeting moved to Thursday 14:30\nRoom: Atlas 3, second floor",
+      "variant": {
+        "bg": "#f3efe2"
+      }
+    }
+  ],
+  "invoices": [
+    {
+      "id": "inv_native_full",
+      "file": "inv_native_full.pdf",
+      "pages": 1,
+      "scanned": false,
+      "fields": {
+        "invoice_number": "INV-2048",
+        "total": 1315.5,
+        "date": "2026-03-14",
+        "po_number": "PO-7710"
+      }
+    },
+    {
+      "id": "inv_native_no_po",
+      "file": "inv_native_no_po.pdf",
+      "pages": 1,
+      "scanned": false,
+      "fields": {
+        "invoice_number": "INV-7731",
+        "total": 2480.0,
+        "date": "2026-02-09",
+        "po_number": null
+      }
+    },
+    {
+      "id": "inv_native_two_page",
+      "file": "inv_native_two_page.pdf",
+      "pages": 2,
+      "scanned": false,
+      "fields": {
+        "invoice_number": "INV-9002",
+        "total": 742.25,
+        "date": "2026-01-22",
+        "po_number": null
+      }
+    },
+    {
+      "id": "inv_scan_full",
+      "file": "inv_scan_full.pdf",
+      "pages": 1,
+      "scanned": true,
+      "fields": {
+        "invoice_number": "INV-3317",
+        "total": 96.4,
+        "date": "2026-04-02",
+        "po_number": "PO-0448"
+      }
+    },
+    {
+      "id": "inv_scan_no_po",
+      "file": "inv_scan_no_po.pdf",
+      "pages": 1,
+      "scanned": true,
+      "fields": {
+        "invoice_number": "INV-5150",
+        "total": 12040.0,
+        "date": "2026-05-19",
+        "po_number": null
+      }
+    },
+    {
+      "id": "inv_scan_no_date",
+      "file": "inv_scan_no_date.pdf",
+      "pages": 1,
+      "scanned": true,
+      "fields": {
+        "invoice_number": "INV-6604",
+        "total": 3005.75,
+        "date": null,
+        "po_number": "PO-9123"
+      }
+    }
+  ],
+  "vision_qa": [
+    {
+      "id": "vq_alert",
+      "file": "vq_alert.png",
+      "question": "What is the error code in this screenshot? Reply with the number only.",
+      "answer": "4417"
+    },
+    {
+      "id": "vq_region",
+      "file": "vq_region.png",
+      "question": "Which region is named in this alert? Reply with the region only.",
+      "answer": "eu-west-1"
+    },
+    {
+      "id": "vq_chart_max",
+      "file": "vq_chart_max.png",
+      "question": "Which bar is the tallest? Reply with its label only.",
+      "answer": "Search"
+    },
+    {
+      "id": "vq_chart_min",
+      "file": "vq_chart_min.png",
+      "question": "Which bar is the shortest? Reply with its label only.",
+      "answer": "Tue"
+    },
+    {
+      "id": "vq_shape",
+      "file": "vq_shape.png",
+      "question": "Name the colour of the shape in one word.",
+      "answer": "blue"
+    },
+    {
+      "id": "vq_shape2",
+      "file": "vq_shape2.png",
+      "question": "What shape is shown? Reply with one word.",
+      "answer": "square"
+    }
+  ],
+  "asr": [
+    {
+      "id": "asr_0",
+      "file": "asr_0.wav",
+      "voice": "Samantha",
+      "rate": 175,
+      "reference": "Please reset the password for my billing account before Friday."
+    },
+    {
+      "id": "asr_1",
+      "file": "asr_1.wav",
+      "voice": "Daniel",
+      "rate": 170,
+      "reference": "Our invoice export has failed twice since Monday with error code five zero two one."
+    },
+    {
+      "id": "asr_2",
+      "file": "asr_2.wav",
+      "voice": "Karen",
+      "rate": 180,
+      "reference": "The delivery to the Rotterdam warehouse arrived two pallets short."
+    },
+    {
+      "id": "asr_3",
+      "file": "asr_3.wav",
+      "voice": "Moira",
+      "rate": 165,
+      "reference": "I would like to cancel the annual plan and get a refund for the unused months."
+    },
+    {
+      "id": "asr_4",
+      "file": "asr_4.wav",
+      "voice": "Rishi",
+      "rate": 175,
+      "reference": "The dashboard shows checkout latency above three seconds in the European region."
+    }
+  ],
+  "retrieval": {
+    "documents": [
+      {
+        "name": "travel",
+        "file": "policy_travel.pdf",
+        "pages": 3
+      },
+      {
+        "name": "security",
+        "file": "policy_security.pdf",
+        "pages": 3
+      },
+      {
+        "name": "leave",
+        "file": "policy_leave.pdf",
+        "pages": 3
+      }
+    ],
+    "queries": [
+      {
+        "query": "How long do I have to hand in my travel receipts?",
+        "relevant": {
+          "document": "travel",
+          "page": 3
+        }
+      },
+      {
+        "query": "Can I book business class for a two hour flight?",
+        "relevant": {
+          "document": "travel",
+          "page": 1
+        }
+      },
+      {
+        "query": "What is the nightly limit for a hotel?",
+        "relevant": {
+          "document": "travel",
+          "page": 2
+        }
+      },
+      {
+        "query": "How often must I change my password?",
+        "relevant": {
+          "document": "security",
+          "page": 2
+        }
+      },
+      {
+        "query": "I lost my laptop, who do I tell and how fast?",
+        "relevant": {
+          "document": "security",
+          "page": 3
+        }
+      },
+      {
+        "query": "Does my laptop need encryption?",
+        "relevant": {
+          "document": "security",
+          "page": 1
+        }
+      },
+      {
+        "query": "How many vacation days do I get per year?",
+        "relevant": {
+          "document": "leave",
+          "page": 1
+        }
+      },
+      {
+        "query": "When do I need a doctor's note for being sick?",
+        "relevant": {
+          "document": "leave",
+          "page": 2
+        }
+      },
+      {
+        "query": "How long is parental leave?",
+        "relevant": {
+          "document": "leave",
+          "page": 3
+        }
+      }
+    ]
+  }
+}

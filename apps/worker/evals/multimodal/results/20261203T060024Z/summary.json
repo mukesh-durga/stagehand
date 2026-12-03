@@ -1,0 +1,75 @@
+{
+  "meta": {
+    "started_at": "2026-12-03T06:00:24+00:00",
+    "host": {
+      "machine": "arm64",
+      "system": "Darwin",
+      "ram_gb": 18.0,
+      "ollama_version": "0.40.18",
+      "models": {
+        "qwen2.5:3b": "357c53fb659c",
+        "qwen2.5vl:3b": "fb90415cde1e",
+        "nomic-embed-text": "0a109f422b47"
+      },
+      "whisper_model": "ggml-base.bin"
+    },
+    "tasks": [
+      "invoices",
+      "vision"
+    ],
+    "invoice_modes": [
+      "auto",
+      "vision",
+      "combined"
+    ],
+    "finished_at": "2026-12-03T06:06:43+00:00"
+  },
+  "summary": {
+    "invoices": {
+      "auto": {
+        "items": 6,
+        "errors": 0,
+        "field_accuracy": 1.0,
+        "field_accuracy_native": 1.0,
+        "field_accuracy_scanned": 1.0,
+        "fabricated_fields": 0,
+        "absent_fields": 4,
+        "evidence_located": "20/20",
+        "flagged_for_review": 4,
+        "mean_latency_ms": 8009.3333
+      },
+      "combined": {
+        "items": 6,
+        "errors": 0,
+        "field_accuracy": 1.0,
+        "field_accuracy_native": 1.0,
+        "field_accuracy_scanned": 1.0,
+        "fabricated_fields": 0,
+        "absent_fields": 4,
+        "evidence_located": "20/20",
+        "flagged_for_review": 4,
+        "mean_latency_ms": 27215.8333
+      },
+      "vision": {
+        "items": 6,
+        "errors": 0,
+        "field_accuracy": 1.0,
+        "field_accuracy_native": 1.0,
+        "field_accuracy_scanned": 1.0,
+        "fabricated_fields": 0,
+        "absent_fields": 4,
+        "evidence_located": "20/20",
+        "flagged_for_review": 4,
+        "mean_latency_ms": 12182.0
+      }
+    },
+    "vision_qa": {
+      "items": 6,
+      "exact_match": 0.8333,
+      "answer_contained": 0.8333,
+      "errors": 0,
+      "mean_latency_ms": 15685.6667,
+      "mean_input_tokens": 1081.1667
+    }
+  }
+}
