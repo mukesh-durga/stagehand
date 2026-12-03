@@ -1,0 +1,71 @@
+# Overnight hardening (Phases 53–68): tracker and handoff
+
+**Resume point after compaction: read this file first.**
+
+- Branch: `enhancement-iii`. The starting HEAD was `e05629c`.
+- All commits stay local: no push, merge or deploy.
+- Phases 53–68 are authorized consecutively, in the owner's overnight brief of 2026-12-03.
+
+## Shared-machine protocol (Stagehand, Onboard.dev and Veylattice have equal priority)
+
+- Lock directory: `/tmp/ai-dev-resource-locks/` (`PROTOCOL.md`, `lockctl.py`).
+  - Stagehand created it at 03:40 local; no protocol existed before.
+  - The protocol was self-tested: first-in-first-out ordering, owner-only release, takeover after the owner's process dies.
+  - Onboard.dev confirmed it uses protocol v1 unchanged. Its plan is a few short Docker test targets, with no inference or browser suites.
+  - Veylattice was informed.
+- Heavy work always runs as `/usr/bin/python3 /tmp/ai-dev-resource-locks/lockctl.py run heavy stagehand "<op>" -- <cmd>`.
+  - Heavy work covers Docker builds, Playwright suites, real inference, and the large API/worker pytest runs.
+  - Limits: one bounded batch per acquisition, Playwright workers = 1, inference concurrency 1.
+- Never touch: Onboard.dev (`~/Desktop/Onboard.dev`, node :3200/:3300, `onboard-*` images), Veylattice (`veylattice-*` containers, ports 3001/5433/5434/8443/8890, preview stacks :8179/:8200/:8300), Colima, Docker, or the shared Ollama configuration.
+
+## Initial machine state (2026-12-03 03:39 local, 08:39 UTC)
+
+| Item | Value |
+|---|---|
+| Host | M3 Pro, 18 GB. The memory_pressure tool reported "free 32%". Swap: **18.6 of 19.5 GB used** (heavy, pre-existing). Load 4.1 / 4.6 / 3.7 |
+| Disk | 88 GiB free on the data volume (79% used) |
+| Colima VM | 2.9 GB, no swap. Inside the VM: 1.98 GB used, 0.92 GB available |
+| Containers | stagehand-{postgres, redis} up 43 h; stagehand-clickhouse up 3 h (16 restarts); 13 veylattice-* containers healthy |
+| Ollama | 0.40.18 shared, **no model loaded** |
+| Stagehand dev stack | API :8010, workers ×2, web :5173: all health checks ok |
+| Other sessions | onboard-dev-36 (busy), veylattice-e8 (idle) |
+
+## ClickHouse incident evidence, recorded early (Phase 59)
+
+- `docker inspect stagehand-clickhouse`: `OOMKilled=true`, `RestartCount=16`, last finished 05:29:36Z.
+  - The A-P38-11 record said `OOMKilled=false` at 00:17Z.
+- VM kernel log (`colima ssh -- sudo dmesg -T`, read-only): four **global** OOM kills, all inside the shared 2.9 GB VM, which has no swap:
+  - `stagehand-clickhouse`, twice;
+  - two backends of `stagehand-postgres`.
+  - Timestamps are 00:27 VM-local; the VM clock drifts about 2 min.
+- Postgres logged "not properly shut down; automatic recovery" at 05:29:39Z, and recovered on its own.
+- ClickHouse "unclean restart" starts: 00:17, 02:31, 02:52, 05:00, 05:29 (twice) UTC. A crash loop of 11 starts at 20:48–20:50 UTC on 2026-12-02.
+- Earlier OOM kills are no longer in the kernel ring buffer. The workload that drove VM memory up is not identified.
+
+## Phase status
+
+| Phase | Status | Commit |
+|---|---|---|
+| 53 audit | in progress | |
+| 54 reliability | pending | |
+| 55 artifacts | pending | |
+| 56 BYOK | pending | |
+| 57 quotas | pending | |
+| 58 scheduling | pending | |
+| 59 ClickHouse | evidence gathered | |
+| 60 deploy profile | pending | |
+| 61 public security | pending | |
+| 62 UI integration | pending | |
+| 63 dependencies | pending | |
+| 64 perf/test isolation | pending | |
+| 65 product journey | pending | |
+| 66 validation | pending | |
+| 67 runbook | pending | |
+| 68 presentation and freeze | pending | |
+
+## Lock activity log
+
+| Time (local) | Operation | Waited | Held |
+|---|---|---|---|
+
+## Notes per phase

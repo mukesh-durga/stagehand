@@ -49,7 +49,7 @@ from worker.engine.run_state import DEAD_LETTERED, NEEDS_RECONCILIATION, TERMINA
 from worker.engine.run_store import Lease, LeaseLostError, RunStore, finished_under_lease, renew_lease
 from worker import metrics
 from worker.engine.trace_emitter import TraceEmitter
-from worker.engine.trace_sinks import BatchingWriter, ClickHouseSink, LivePublisher, PostgresSink
+from worker.engine.trace_sinks import BatchingWriter, ClickHouseSink, LivePublisher, PostgresSink, SpillDrainer
 from worker.models import WorkflowRun
 from worker.lanes import LaneQueue
 from worker.queue import QueueMessage, RunQueue
@@ -67,13 +67,22 @@ def _build_clickhouse() -> Any | None:
     if not get_settings().clickhouse_enabled:
         logger.info("ClickHouse disabled (CLICKHOUSE_ENABLED=false); skipping")
         return None
-    try:
+    def connect() -> Any:
         client = get_clickhouse()
         ensure_trace_table(client)
         return client
-    except Exception:  # noqa: BLE001 - trace storage is optional
-        logger.warning("ClickHouse unavailable; trace storage disabled", exc_info=True)
-        return None
+
+    try:
+        return connect()
+    except Exception:  # noqa: BLE001
+        # Phase 59: before, the worker disabled ClickHouse for its lifetime and
+        # wrote history to trace_events_pg, which the API does not read in
+        # ClickHouse mode. Now it connects lazily; until then batches spill to
+        # trace_event_spill, which the API merges into run histories.
+        logger.warning("ClickHouse unavailable at start; will connect on first trace write", exc_info=True)
+        from worker.engine.trace_sinks import LazyClickHouseClient
+
+        return LazyClickHouseClient(connect)
 
 
 WORKER_REGISTRY_PREFIX = "stagehand:workers:"
@@ -81,8 +90,15 @@ WORKER_REGISTRY_PREFIX = "stagehand:workers:"
 
 def _build_writer(settings: Settings, clickhouse: Any | None) -> BatchingWriter:
     sinks: list[Any] = []
+    spill = drainer = None
     if clickhouse is not None:
-        sinks.append(ClickHouseSink(clickhouse))
+        ch = ClickHouseSink(clickhouse)
+        sinks.append(ch)
+        if settings.trace_spill_enabled:
+            from worker.db import engine
+
+            spill = PostgresSink(engine, table="trace_event_spill")
+            drainer = SpillDrainer(engine, ch)
     if settings.trace_storage == "postgres" or (clickhouse is None and settings.trace_pg_fallback):
         from worker.db import engine
 
@@ -91,6 +107,10 @@ def _build_writer(settings: Settings, clickhouse: Any | None) -> BatchingWriter:
         sinks,
         max_batch=settings.trace_batch_size,
         flush_interval_s=settings.trace_flush_interval_ms / 1000,
+        spill=spill,
+        max_retry_events=settings.trace_retry_buffer_events,
+        drainer=drainer,
+        drain_interval_s=settings.trace_spill_drain_interval_s,
     )
 
 

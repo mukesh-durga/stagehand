@@ -47,6 +47,7 @@ DESTRUCTIVE_DOWNGRADES: dict[str, list[tuple[str, str | None]]] = {
     "0021_chunk_locators": [("artifact_chunks", "source"), ("artifact_chunks", "locator")],
     "0022_provider_credentials": [("provider_credentials", None)],
     "0023_quotas": [("quota_reservations", None), ("quota_usage", None)],
+    "0024_trace_event_spill": [("trace_event_spill", None)],
 }
 
 

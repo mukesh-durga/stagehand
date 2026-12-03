@@ -48,6 +48,11 @@ Both passed.
 | 0017 | `routing_decisions` | none |
 | 0018 | `users.role`, `auth_sessions`, `refresh_tokens` | **every user must sign in again** |
 | 0019 | `webhook_endpoints`, `webhook_deliveries` | none |
+| 0020 | `artifacts`, `artifact_derived`, `artifact_chunks` (multimodal) | none |
+| 0021 | `artifact_chunks.source`, `artifact_chunks.locator` | none |
+| 0022 | `provider_credentials` (sealed personal provider keys) | none |
+| 0023 | `quota_usage`, `quota_reservations` | none |
+| 0024 | `trace_event_spill` (trace events held while ClickHouse is unavailable) | none |
 
 ## Steps
 
@@ -143,6 +148,11 @@ The source of truth is `DESTRUCTIVE_DOWNGRADES` in
 
 | Downgrading below | Deletes |
 |---|---|
+| 0024_trace_event_spill | `trace_event_spill` (trace events not yet drained back to ClickHouse) |
+| 0023_quotas | `quota_usage`, `quota_reservations` |
+| 0022_provider_credentials | `provider_credentials` (users must add their keys again) |
+| 0021_chunk_locators | `artifact_chunks.source`, `artifact_chunks.locator` |
+| 0020_artifacts | `artifacts`, `artifact_derived`, `artifact_chunks` (uploaded-file records; the files stay on disk) |
 | 0019_webhooks | `webhook_endpoints`, `webhook_deliveries` |
 | 0018_auth_sessions | `auth_sessions`, `refresh_tokens`, `users.role` (admins become users) |
 | 0017_routing_decisions | `routing_decisions` (the adaptive router's history) |

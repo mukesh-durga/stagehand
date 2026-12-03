@@ -153,6 +153,11 @@ class Settings(BaseSettings):
     # Without ClickHouse, persist traces to Postgres (trace_events_pg) so the API,
     # diff, evals and routing feedback still see them.
     trace_pg_fallback: bool = True
+    # Phase 59: when a ClickHouse insert fails, write the batch to Postgres
+    # trace_event_spill (drained back later) instead of dropping it.
+    trace_spill_enabled: bool = True
+    trace_retry_buffer_events: int = 20_000
+    trace_spill_drain_interval_s: float = 30.0
     # Connectors (Phase 25): JSON file of configured connections, plugin
     # modules to import, and the clock-skew margin added to an attempt's
     # deadline before a lookup is trusted (docs/integrations.md).

@@ -39,6 +39,11 @@ CALLS_ABORTED = Counter("stagehand_calls_aborted_total",
                         "In-flight model/tool attempts interrupted", ["reason"])
 CALLS_ABANDONED = Counter("stagehand_calls_abandoned_total",
                           "Interrupted attempts that did not stop within the grace period")
+TRACE_SINK_FAILURES = Counter("stagehand_trace_sink_failures_total", "Trace batches a history sink refused", ["sink"])
+TRACE_SPILLED = Counter("stagehand_trace_events_spilled_total",
+                        "Trace events written to trace_event_spill because the sink refused them", ["sink"])
+TRACE_DROPPED = Counter("stagehand_trace_events_dropped_total",
+                        "Trace events dropped because the retry buffer was full", ["sink"])
 
 _NODE_TYPES: dict[str, str] = {}
 

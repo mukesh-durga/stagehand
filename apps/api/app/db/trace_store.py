@@ -27,7 +27,7 @@ from app.db.clickhouse import (
     ensure_trace_table,
     query_run_trace_events,
 )
-from app.db.models.trace import TraceEventPg
+from app.db.models.trace import TraceEventPg, TraceEventSpill
 
 TRACE_TABLE = "trace_events"
 
@@ -81,8 +81,18 @@ class TraceStore(ABC):
 
 
 class ClickHouseTraceStore(TraceStore):
-    def __init__(self, client: Any) -> None:
+    """ClickHouse history, merged with events held in ``trace_event_spill``.
+
+    The worker writes a batch to the spill table when ClickHouse refuses it
+    (Phase 59) and drains it back later. Until then those events live only in
+    Postgres, so a run read merges both and de-duplicates by ``event_id`` (an
+    event drained to ClickHouse but not yet deleted from the spill table, or a
+    retried ClickHouse insert, appears once).
+    """
+
+    def __init__(self, client: Any, db: Session | None = None) -> None:
         self._client = client
+        self._db = db
 
     def ensure_ready(self) -> None:
         ensure_trace_table(self._client)
@@ -119,7 +129,12 @@ class ClickHouseTraceStore(TraceStore):
         )
 
     def get_events_by_run_id(self, run_id: uuid.UUID | str) -> list[tuple[Any, ...]]:
-        return query_run_trace_events(self._client, str(run_id))
+        rows = list(query_run_trace_events(self._client, str(run_id)))
+        if self._db is not None:
+            rid = run_id if isinstance(run_id, uuid.UUID) else uuid.UUID(str(run_id))
+            spilled = self._db.scalars(select(TraceEventSpill).where(TraceEventSpill.run_id == rid)).all()
+            rows.extend(_pg_row(r) for r in spilled)
+        return dedupe_rows(rows)
 
 
 class PostgresTraceStore(TraceStore):
@@ -167,29 +182,44 @@ class PostgresTraceStore(TraceStore):
             .where(TraceEventPg.run_id == rid)
             .order_by(TraceEventPg.timestamp.asc())
         ).all()
-        # Emit metadata_json as a JSON string to match the ClickHouse read contract.
-        return [
-            (
-                r.event_id,
-                str(r.run_id),
-                str(r.workflow_id),
-                str(r.workflow_version_id),
-                r.node_id,
-                r.event_type,
-                r.status,
-                r.timestamp,
-                int(r.latency_ms),
-                r.model_name,
-                int(r.input_tokens),
-                int(r.output_tokens),
-                float(r.estimated_cost_usd),
-                r.tool_name,
-                int(r.retry_count),
-                r.error_message,
-                json.dumps(r.metadata_json or {}),
-            )
-            for r in rows
-        ]
+        return [_pg_row(r) for r in rows]
+
+
+def _pg_row(r: TraceEventPg | TraceEventSpill) -> tuple[Any, ...]:
+    """A Postgres trace row in the ClickHouse read contract (metadata as a JSON string)."""
+    return (
+        r.event_id,
+        str(r.run_id),
+        str(r.workflow_id),
+        str(r.workflow_version_id),
+        r.node_id,
+        r.event_type,
+        r.status,
+        r.timestamp,
+        int(r.latency_ms),
+        r.model_name,
+        int(r.input_tokens),
+        int(r.output_tokens),
+        float(r.estimated_cost_usd),
+        r.tool_name,
+        int(r.retry_count),
+        r.error_message,
+        json.dumps(r.metadata_json or {}),
+    )
+
+
+def dedupe_rows(rows: list[tuple[Any, ...]]) -> list[tuple[Any, ...]]:
+    """Rows unique by event_id (first wins), ordered by timestamp (stable)."""
+    seen: set[str] = set()
+    out: list[tuple[Any, ...]] = []
+    for row in rows:
+        key = str(row[0])
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(row)
+    out.sort(key=lambda r: _utc_aware(r[7]) if isinstance(r[7], datetime) else r[7])
+    return out
 
 
 def make_trace_store(db: Session, clickhouse_client: Any | None = None) -> TraceStore:
@@ -207,4 +237,4 @@ def make_trace_store(db: Session, clickhouse_client: Any | None = None) -> Trace
         from app.db.clickhouse import get_clickhouse
 
         clickhouse_client = get_clickhouse()
-    return ClickHouseTraceStore(clickhouse_client)
+    return ClickHouseTraceStore(clickhouse_client, db)

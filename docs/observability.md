@@ -79,9 +79,27 @@ sent as a subprotocol.
 
 - Run state and checkpoints in Postgres are the source of truth; they are
   written with fencing.
-- Traces are a best-effort record.
-- A run can complete while its last history batch is lost in a crash. The
-  live list and the run row still show the outcome.
+- Traces are an eventually consistent record.
+- **ClickHouse outage (Phase 59).** A batch ClickHouse refuses is written to
+  the Postgres table `trace_event_spill`, so it is not lost. The API merges
+  spilled rows into a run's history, de-duplicated by `event_id`. Each worker
+  drains them back into ClickHouse every 30 s once ClickHouse accepts writes.
+  - A circuit breaker makes writes fail fast during the outage, so a run's
+    terminal flush is not held up by connect timeouts.
+  - A worker that starts while ClickHouse is down connects later on its own.
+    Before Phase 59 it disabled trace history for its whole lifetime.
+  - If Postgres is down too, events wait in a bounded in-memory buffer
+    (`TRACE_RETRY_BUFFER_EVENTS`, default 20,000). When it is full, the oldest
+    are dropped, counted in `stagehand_trace_events_dropped_total` and logged
+    at ERROR.
+  - Other metrics: `stagehand_trace_sink_failures_total` and
+    `stagehand_trace_events_spilled_total`.
+  - Limitation: ClickHouse analytics (cost and latency dashboards) do not
+    include spilled events until they are drained. A crash between the drain's
+    insert and its delete can store an event twice in ClickHouse: run reads
+    de-duplicate it, but aggregates can count it twice.
+- A run can complete while its last history batch is lost in a hard crash of
+  the worker process. The live list and the run row still show the outcome.
 - A recovered run's trace contains events from both attempts: the dead
   attempt's partial events, then `run_recovered` and `checkpoint_reused`.
 
