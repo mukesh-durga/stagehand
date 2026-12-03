@@ -10,6 +10,7 @@
 import { Check, ShieldCheck, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { DATA_KIND, type DataKind } from "@/features/media/modality";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useOnScreen } from "@/hooks/useReveal";
 import { cn } from "@/lib/utils";
@@ -304,5 +305,258 @@ export function WebhookSnippet() {
       <span className="text-subtle"># connectors are versioned and declare their safety class{"\n"}</span>
       {"{"} <span className="text-cyan">"connector"</span>: <span className="text-foreground">"helpdesk@1"</span>, <span className="text-cyan">"idempotency"</span>: <span className="text-foreground">"key"</span> {"}"}
     </pre>
+  );
+}
+
+/* ---------------------------------------------------------------- */
+/* Multimodal: files become evidence an agent can reason over         */
+/* ---------------------------------------------------------------- */
+const FLOW_ROWS: { y: number; input: DataKind; label: string; step?: { name: string; engine: string }; carries: DataKind; note: string }[] = [
+  { y: 28, input: "text", label: "message", carries: "text", note: "text" },
+  { y: 82, input: "image", label: "screenshot", step: { name: "Vision", engine: "qwen2.5vl:3b" }, carries: "json", note: "JSON answer" },
+  { y: 136, input: "pdf", label: "PDF or scan", step: { name: "Document", engine: "pdfium · Tesseract" }, carries: "fields", note: "fields + page" },
+  { y: 190, input: "audio", label: "call recording", step: { name: "Transcribe", engine: "whisper.cpp" }, carries: "transcript", note: "transcript + time" },
+];
+
+/** Four inputs, three media steps, one agent: what each file becomes on the way. */
+export function ModalityFlow({ seen }: { seen: boolean }) {
+  const reduced = useReducedMotion();
+  const { ref, visible } = useOnScreen<HTMLDivElement>(0.3);
+  const flowing = seen && visible && !reduced;
+  const AGENT = { x: 476, y: 109, w: 104, h: 58 };
+  const BEND = 404; // labels sit on the straight run before the lines bend toward the agent
+  return (
+    <figure ref={ref} data-offscreen={!visible} className="flex flex-col gap-2">
+      <div className="overflow-x-auto" tabIndex={0} role="group" aria-label="Modality diagram (scrolls sideways on small screens)">
+        <svg viewBox="0 0 660 222" className="w-full min-w-[560px]" role="img"
+             aria-label="Illustration: a message, a screenshot, a PDF and a call recording enter a workflow. A vision step turns the screenshot into a JSON answer, a document step turns the PDF into fields with page evidence, and a transcribe step turns the recording into a timestamped transcript. All four reach one agent, which writes an answer that cites them.">
+          {FLOW_ROWS.map((r, k) => {
+            const stepX = 176, stepW = 132;
+            const from = r.step ? stepX + stepW : 114;
+            const ty = AGENT.y - 14 + k * 12;
+            const d = `M${from},${r.y} H${BEND} C${BEND + 40},${r.y} ${AGENT.x - 40},${ty} ${AGENT.x},${ty}`;
+            const Glyph = DATA_KIND[r.input].icon;
+            const Out = DATA_KIND[r.carries].icon;
+            return (
+              <g key={r.label}>
+                {/* the file or message */}
+                <g className="kind-input">
+                  <rect x="0" y={r.y - 15} width="114" height="30" rx="8" className="fill-surface-raised stroke-kind/35" />
+                  <Glyph x={9} y={r.y - 6.5} width={13} height={13} className="text-kind" aria-hidden="true" />
+                  <text x="28" y={r.y + 3.5} className="fill-foreground font-mono text-[9.5px]">{r.label}</text>
+                </g>
+                {/* the media step that reads it */}
+                {r.step && (
+                  <g className="kind-media">
+                    <path d={`M114,${r.y} H${stepX}`} className="stroke-kind/45" strokeWidth="1.3" />
+                    <rect x={stepX} y={r.y - 17} width={stepW} height="34" rx="9" className="fill-surface-raised stroke-kind/55" />
+                    <text x={stepX + 10} y={r.y - 2} className="fill-foreground text-[10.5px] font-medium">{r.step.name}</text>
+                    <text x={stepX + 10} y={r.y + 10} className="fill-subtle font-mono text-[8px]">{r.step.engine}</text>
+                  </g>
+                )}
+                {/* what reaches the agent */}
+                <g className={r.step ? "kind-media" : "kind-input"}>
+                  <path d={d} fill="none" strokeWidth="1.3" className={cn("stroke-kind/45", seen && "animate-draw-line")} pathLength={1}
+                        style={{ strokeDasharray: 1, ["--len" as string]: 1, animationDelay: `${k * 120}ms` }} />
+                  {flowing && (
+                    <circle r="2.6" className="edge-packet" opacity="0">
+                      <animateMotion dur="2.2s" begin={`${-k * 0.55}s`} repeatCount="indefinite" path={d} />
+                      <animate attributeName="opacity" dur="2.2s" begin={`${-k * 0.55}s`} repeatCount="indefinite" values="0;1;1;0" keyTimes="0;0.15;0.8;1" />
+                    </circle>
+                  )}
+                  <g transform={`translate(318 ${r.y - 15})`}>
+                    <Out x={0} y={0} width={10} height={10} className="text-kind" aria-hidden="true" />
+                    <text x="14" y="8.5" className="fill-kind font-mono text-[8.5px]">{r.note}</text>
+                  </g>
+                </g>
+              </g>
+            );
+          })}
+          <g className="kind-agent">
+            <rect x={AGENT.x} y={AGENT.y - AGENT.h / 2 + 4} width={AGENT.w} height={AGENT.h} rx="12" className="fill-surface-raised stroke-kind/70" />
+            <text x={AGENT.x + 12} y={AGENT.y + 2} className="fill-foreground text-[11.5px] font-medium">Agent</text>
+            <text x={AGENT.x + 12} y={AGENT.y + 16} className="fill-subtle font-mono text-[8.5px]">cites each source</text>
+            <path d={`M${AGENT.x + AGENT.w},${AGENT.y + 4} H${AGENT.x + AGENT.w + 30}`} className="stroke-kind/55" strokeWidth="1.3" />
+          </g>
+          <g className="kind-output" transform={`translate(${AGENT.x + AGENT.w + 30} ${AGENT.y - 10})`}>
+            <rect width="48" height="28" rx="8" className="fill-surface-raised stroke-kind/55" />
+            <text x="24" y="18" textAnchor="middle" className="fill-foreground font-mono text-[9px]">answer</text>
+          </g>
+        </svg>
+      </div>
+      <figcaption className="text-2xs leading-relaxed text-subtle">
+        Illustration of the cross-modal template. A file is passed by id and checksum; what it contains reaches models as data, fenced
+        as untrusted, and never as instructions.
+      </figcaption>
+    </figure>
+  );
+}
+
+/* ---------------------------------------------------------------- */
+/* Capability-aware routing: probes decide, not model names           */
+/* ---------------------------------------------------------------- */
+// The hosted registry as probed on the development machine on 2026-12-03
+// (docs/multimodal/README.md, "Capability matrix").
+const CAP_COLS = ["text", "JSON", "tools", "images", "speech", "OCR"] as const;
+const CAP_ROWS: { name: string; has: (typeof CAP_COLS)[number][] }[] = [
+  { name: "qwen2.5:3b", has: ["text", "JSON", "tools"] },
+  { name: "qwen2.5vl:3b", has: ["text", "JSON", "images"] },
+  { name: "whisper.cpp base", has: ["speech"] },
+  { name: "Tesseract 5", has: ["OCR"] },
+];
+const CAP_NEEDS: { step: string; needs: (typeof CAP_COLS)[number][] }[] = [
+  { step: "vision step", needs: ["images"] },
+  { step: "agent with tools", needs: ["text", "tools"] },
+  { step: "transcribe step", needs: ["speech"] },
+  { step: "scanned page", needs: ["OCR"] },
+];
+
+export function CapabilityRouting() {
+  const { ref, i } = useCycle(CAP_NEEDS.length, 2400);
+  const need = CAP_NEEDS[i];
+  return (
+    <div ref={ref} className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2 font-mono text-2xs">
+        <span className="text-subtle">step needs</span>
+        <span className="kind-media inline-flex items-center gap-1.5 rounded-md border border-kind/35 bg-kind/[0.08] px-2 py-0.5 text-kind">
+          {need.step}: {need.needs.join(" + ")}
+        </span>
+      </div>
+      <table className="w-full border-separate border-spacing-0 text-left font-mono text-[10px]" aria-label="Illustration: which probed model or processor is eligible for the step">
+        <thead>
+          <tr className="text-subtle">
+            <th className="pb-1.5 font-normal" scope="col"><span className="sr-only">Model</span></th>
+            {CAP_COLS.map((c) => (
+              <th key={c} scope="col" className={cn("pb-1.5 text-center font-normal transition-colors duration-slow", need.needs.includes(c) && "text-foreground")}>{c}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {CAP_ROWS.map((r) => {
+            const eligible = need.needs.every((n) => r.has.includes(n));
+            return (
+              <tr key={r.name} className={cn("transition-opacity duration-slow", !eligible && "opacity-40")}>
+                <th scope="row" className={cn("rounded-l-md border-y border-l py-1.5 pl-2 pr-1 text-left font-normal transition-colors duration-slow",
+                  eligible ? "border-success/40 bg-success/[0.07] text-foreground" : "border-transparent text-muted-foreground")}>
+                  {r.name}{eligible && <span className="sr-only"> (eligible)</span>}
+                </th>
+                {CAP_COLS.map((c, k) => (
+                  <td key={c} className={cn("border-y py-1.5 text-center transition-colors duration-slow", k === CAP_COLS.length - 1 && "rounded-r-md border-r",
+                    eligible ? "border-success/40 bg-success/[0.07]" : "border-transparent")}>
+                    {r.has.includes(c)
+                      ? <Check className={cn("mx-auto size-3", need.needs.includes(c) && eligible ? "text-success" : "text-muted-foreground")} aria-label="verified" />
+                      : <span className="text-border-strong" aria-label="not offered">–</span>}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="flex items-start gap-2 text-2xs leading-relaxed text-subtle">
+        <ShieldCheck className="mt-px size-3.5 shrink-0 text-accent-foreground" aria-hidden="true" />
+        Illustration over the recorded probes of the local registry. With no verified model a step stops with the reason; it never falls back to a text model.
+      </p>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- */
+/* Bring your own key: who pays, and when a step may switch           */
+/* ---------------------------------------------------------------- */
+export function OwnKeyLanes() {
+  const lanes = [
+    { cls: "kind-ok", tag: "FREE", name: "Stagehand-hosted", note: "local models · daily quota" },
+    { cls: "kind-agent", tag: "YOURS", name: "your provider key", note: "sealed · billed by your provider" },
+  ];
+  return (
+    <div className="flex flex-col gap-2.5">
+      {lanes.map((l) => (
+        <div key={l.name} className={cn("flex items-center gap-2.5 rounded-lg border border-kind/30 bg-kind/[0.05] px-2.5 py-2", l.cls)}>
+          <span className="w-12 shrink-0 rounded bg-kind/15 py-px text-center font-mono text-[9px] font-medium tracking-wider text-kind">{l.tag}</span>
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate font-mono text-xs text-foreground">{l.name}</span>
+            <span className="truncate font-mono text-2xs text-subtle">{l.note}</span>
+          </span>
+        </div>
+      ))}
+      <div className="kind-warn flex items-center gap-2.5 rounded-lg border border-dashed border-kind/35 px-2.5 py-2">
+        <span className="w-12 shrink-0 rounded bg-kind/15 py-px text-center font-mono text-[9px] font-medium tracking-wider text-kind">SWITCH</span>
+        <span className="min-w-0 font-mono text-2xs leading-relaxed text-muted-foreground">resource_switched · free → your key, only in auto mode on a key you allowed</span>
+      </div>
+      <p className="flex items-start gap-2 text-2xs leading-relaxed text-subtle">
+        <X className="mt-px size-3.5 shrink-0 text-destructive" aria-hidden="true" />
+        Never: a silent move to a paid provider, a fallback to platform credentials, or a key in a page, log or trace.
+      </p>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- */
+/* Free-tier governance: reserve before the call, settle after        */
+/* ---------------------------------------------------------------- */
+const LEDGER = [
+  { label: "tokens", used: 0.46, reserved: 0.16 },
+  { label: "vision requests", used: 0.3, reserved: 0.1 },
+  { label: "audio seconds", used: 0.62, reserved: 0 },
+];
+
+export function QuotaLedger({ seen }: { seen: boolean }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between font-mono text-2xs text-subtle">
+        <span>daily quota · per user</span>
+        <span>resets 00:00 UTC</span>
+      </div>
+      <ul className="flex flex-col gap-2.5" aria-label="Illustration: used and reserved quota">
+        {LEDGER.map((m, k) => (
+          <li key={m.label} className="flex flex-col gap-1">
+            <span className="flex justify-between gap-2 font-mono text-2xs text-muted-foreground"><span>{m.label}</span>{m.reserved > 0 && <span className="text-subtle">+ reserved</span>}</span>
+            <span className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-secondary">
+              <span className={cn("h-full origin-left rounded-full bg-violet", seen ? "animate-bar-grow" : "opacity-0")} style={{ width: `${m.used * 100}%`, animationDelay: `${k * 90}ms` }} />
+              {m.reserved > 0 && <span className={cn("h-full origin-left rounded-full bg-violet/40", seen ? "animate-bar-grow" : "opacity-0")} style={{ width: `${m.reserved * 100}%`, animationDelay: `${200 + k * 90}ms` }} />}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-2xs leading-relaxed text-subtle">
+        Illustration. The lighter bar is a call in flight: its worst case is reserved in one conditional write before the call and settled
+        to the real count after, so concurrent runs cannot overshoot a limit.
+      </p>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- */
+/* Measured multimodal results (synthetic data with exact answers)    */
+/* ---------------------------------------------------------------- */
+// Source: docs/multimodal/README.md §6–7 and apps/worker/evals/multimodal/README.md (2026-12-03, one M3 Pro laptop).
+const MEDIA_RESULTS = [
+  { kind: "pdf" as DataKind, value: "0.28%", label: "character error rate, OCR on scanned pages", engine: "Tesseract 5" },
+  { kind: "audio" as DataKind, value: "2%", label: "word error rate, speech to text", engine: "whisper.cpp base" },
+  { kind: "passages" as DataKind, value: "9 / 9", label: "queries with the right passage ranked first", engine: "nomic-embed-text" },
+  { kind: "image" as DataKind, value: "5 / 6", label: "visual questions answered exactly", engine: "qwen2.5vl:3b" },
+];
+
+export function MediaResults() {
+  return (
+    <div className="flex flex-col gap-3">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+        {MEDIA_RESULTS.map((r) => {
+          const Glyph = DATA_KIND[r.kind].icon;
+          return (
+            <div key={r.label} className="kind-media flex flex-col gap-0.5 border-t border-border pt-2.5">
+              <dd className="flex items-center gap-1.5 font-mono text-lg font-medium tracking-tight text-foreground"><Glyph className="size-3.5 text-kind" aria-hidden="true" />{r.value}</dd>
+              <dt className="text-2xs leading-snug text-muted-foreground">{r.label}</dt>
+              <dd className="font-mono text-[10px] text-subtle">{r.engine}</dd>
+            </div>
+          );
+        })}
+      </dl>
+      <p className="text-2xs leading-relaxed text-subtle">
+        Measured on small synthetic sets with exact references, on one laptop. They show the pipeline works; they do not predict accuracy on
+        real scans or recordings. Source: apps/worker/evals/multimodal.
+      </p>
+    </div>
   );
 }

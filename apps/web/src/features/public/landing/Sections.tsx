@@ -8,7 +8,10 @@ import {
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
-import { BudgetMeters, LeaseTimeline, LocalModels, RoutingResult, StreamLanes, ToolLoop, WebhookSnippet } from "@/features/public/landing/visuals";
+import {
+  BudgetMeters, CapabilityRouting, LeaseTimeline, LocalModels, MediaResults, ModalityFlow, OwnKeyLanes, QuotaLedger, RoutingResult,
+  StreamLanes, ToolLoop, WebhookSnippet,
+} from "@/features/public/landing/visuals";
 import { useOnScreen, useReveal } from "@/hooks/useReveal";
 import { REPO_URL } from "@/lib/config";
 import { cn } from "@/lib/utils";
@@ -25,15 +28,16 @@ const PROOF = [
 
 const ARCH = [
   { icon: Workflow, name: "Web app", detail: "React Flow canvas, live WebSocket traces", kind: "kind-input" },
-  { icon: ShieldCheck, name: "API", detail: "sessions, admission control, outbox", kind: "kind-output" },
-  { icon: Database, name: "Postgres", detail: "runs, checkpoints, receipts, leases", kind: "kind-run" },
+  { icon: ShieldCheck, name: "API", detail: "sessions, uploads, admission control, outbox", kind: "kind-output" },
+  { icon: Database, name: "Postgres", detail: "runs, checkpoints, receipts, leases, quotas", kind: "kind-run" },
   { icon: GitBranch, name: "Redis streams", detail: "two lanes, consumer group, dead letters", kind: "kind-router" },
-  { icon: Cpu, name: "Workers", detail: "orchestrator, DAG scheduler, executors", kind: "kind-agent" },
+  { icon: Cpu, name: "Workers", detail: "orchestrator, DAG scheduler, media processors", kind: "kind-agent" },
   { icon: Activity, name: "ClickHouse", detail: "trace events and analytics", kind: "kind-tool" },
 ];
 
 const PREVIEWS = [
   { id: "debugger", label: "Run debugger", src: "/previews/debugger.jpg", alt: "Screenshot of the Stagehand run debugger: the execution timeline of a real local run, with model and tool spans." },
+  { id: "evidence", label: "Document evidence", src: "/previews/evidence.jpg", alt: "Screenshot of the Stagehand run debugger on a document workflow: the fields extracted from an invoice, each beside the page and text it was read from." },
   { id: "builder", label: "Workflow builder", src: "/previews/builder.jpg", alt: "Screenshot of the Stagehand workflow builder: a workflow graph on the canvas with the node inspector open." },
   { id: "dashboard", label: "Command center", src: "/previews/dashboard.jpg", alt: "Screenshot of the Stagehand dashboard: run outcomes, latency, models and runtime health for the demo account." },
 ] as const;
@@ -130,7 +134,7 @@ function Proof() {
         ))}
       </dl>
       <p className="mt-5 max-w-3xl text-xs leading-relaxed text-subtle">
-        Measured on one Apple M3 Pro laptop, mostly with mock inference. These figures describe correctness under faults and relative costs, not production capacity.
+        Measured on one Apple M3 Pro laptop, mostly with mock inference. These figures describe correctness under faults and relative costs, not production capacity or adoption.
       </p>
     </div>
   );
@@ -198,17 +202,46 @@ export default function LandingSections() {
             {() => <StreamLanes />}
           </Feature>
           <Feature className="lg:col-span-4" index="05" name="Local model inference" delay={160} title="No API keys. No bill."
-                   body="Runs entirely on Ollama, Postgres, Redis and ClickHouse. Commercial providers are optional, behind the same interface.">
+                   body="Runs entirely on Ollama, Postgres, Redis and ClickHouse. Commercial providers are optional: your own key, behind the same interface.">
             {(seen) => <LocalModels seen={seen} />}
+          </Feature>
+        </div>
+
+        {/* Multimodal: files as first-class workflow inputs */}
+        <div id="multimodal" className="mt-24 scroll-mt-24">
+          <SectionHeading index="06" eyebrow="Multimodal" title="Images, documents and speech in the same graph as your agents."
+                          body="A vision step reads a screenshot. A document step extracts fields and keeps the page each one came from. A transcribe step turns a call into timestamped text, and retrieval finds the passage that answers the question. Each hands plain, traceable data to the agents downstream." />
+        </div>
+        <div className="mt-14 grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <Feature className="lg:col-span-7" index="06" name="Cross-modal orchestration" title="Every modality becomes evidence an agent can cite."
+                   body="Branches read different files in parallel and join at one agent. Document fields carry page evidence; a field that is not on the page comes back empty and goes to review, never invented."
+                   stat={{ value: "24 / 24", label: "invoice fields extracted in each reading mode, 0 invented (6 synthetic invoices)" }}>
+            {(seen) => <ModalityFlow seen={seen} />}
+          </Feature>
+          <Feature className="lg:col-span-5" index="07" name="Capability-aware routing" delay={80} title="A step runs only on a model proven to do it."
+                   body="Capabilities come from recorded probes of real calls, not from model names. The router filters to verified models, traces what it excluded and why, and stops rather than guess.">
+            {() => <CapabilityRouting />}
+          </Feature>
+          <Feature className="lg:col-span-4" index="08" name="Documents, speech, retrieval" title="Local processors, measured against exact answers."
+                   body="PDF text and OCR, speech to text and text-embedding search run on open tools on the same machine. Speech is transcription only; search covers images and audio through their extracted text.">
+            {() => <MediaResults />}
+          </Feature>
+          <Feature className="lg:col-span-4" index="09" name="Bring your own key" delay={80} title="Your key, sealed. Used only when a step asks."
+                   body="Connect OpenAI, Anthropic, Gemini or any OpenAI-compatible endpoint. Keys are sealed on receipt and only workers can open them. The hosted providers' adapters are tested against emulators.">
+            {() => <OwnKeyLanes />}
+          </Feature>
+          <Feature className="lg:col-span-4" index="10" name="Free-tier governance" delay={160} title="Shared hardware, shared fairly."
+                   body="Daily quotas on runs, tokens, vision requests, pages, audio and uploads. When one runs out the run stops before any provider is called and says when it resets.">
+            {(seen) => <QuotaLedger seen={seen} />}
           </Feature>
         </div>
 
         {/* Observability: the product itself */}
         <div className="mt-24 grid items-end gap-8 lg:grid-cols-[1fr_1.1fr]">
-          <SectionHeading index="06" eyebrow="Observability" title="Every step is an event you can watch, replay and compare."
-                          body="Model calls, tool calls, routing decisions, retries, checkpoints and recoveries stream live over WebSocket. Open any run as a timeline, replay it, or diff two runs node by node." />
+          <SectionHeading index="11" eyebrow="Observability" title="Every step is an event you can watch, replay and compare."
+                          body="Model calls, tool calls, file reads, routing decisions, retries, checkpoints and recoveries stream live over WebSocket and are stored in ClickHouse. Open any run as a timeline, replay it, or diff two runs node by node." />
           <ul className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm text-muted-foreground sm:grid-cols-3">
-            {["Live trace stream", "Span timeline", "Replay", "Run comparison", "Evaluations", "Recovery history"].map((t) => (
+            {["Live trace stream", "Span timeline", "Page and transcript evidence", "Replay and comparison", "Evaluations", "Recovery history"].map((t) => (
               <li key={t} className="flex items-center gap-2 border-t border-border pt-3"><span className="size-1 rounded-full bg-violet" />{t}</li>
             ))}
           </ul>
@@ -216,12 +249,12 @@ export default function LandingSections() {
         <div className="mt-10"><ProductPreview /></div>
 
         <div className="mt-24 grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <Feature className="lg:col-span-5" index="07" name="Runtime governance" title="Budgets are reserved before the call, not counted after."
+          <Feature className="lg:col-span-5" index="12" name="Runtime governance" title="Budgets are reserved before the call, not counted after."
                    body="Per-run limits on tokens, cost, agent steps and time are enforced atomically. Cancellation reaches an in-flight model call, not just the next step."
                    stat={{ value: "24 ms", label: "median for an in-flight model call to return after cancel (6 runs, local Ollama)" }}>
             {(seen) => <BudgetMeters seen={seen} />}
           </Feature>
-          <Feature className="lg:col-span-7" index="08" name="Developer integrations" delay={80} title="Versioned contracts at every boundary."
+          <Feature className="lg:col-span-7" index="13" name="Developer integrations" delay={80} title="Versioned contracts at every boundary."
                    body="Connectors declare their safety class, provider plugins sit behind one interface, and inbound webhooks are HMAC-signed with replay protection. Egress is allowlisted. The bundled connectors talk to local mock systems that ship with the repo.">
             {() => <WebhookSnippet />}
           </Feature>

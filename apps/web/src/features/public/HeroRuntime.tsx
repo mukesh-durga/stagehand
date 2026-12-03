@@ -1,6 +1,7 @@
-import { Bot, Check, GitBranch, Layers, LogIn, LogOut, Pause, Play, SkipForward, Wrench, type LucideIcon } from "lucide-react";
+import { Bot, Check, GitBranch, Layers, LogIn, LogOut, Pause, Play, ScanText, SkipForward, Wrench, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { DATA_KIND, type DataKind } from "@/features/media/modality";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useOnScreen } from "@/hooks/useReveal";
 import { cn } from "@/lib/utils";
@@ -10,7 +11,9 @@ import { cn } from "@/lib/utils";
  *
  * It explains the mechanism, and it is an ILLUSTRATION: the event names and
  * order match what the engine emits for this kind of run, but nothing here
- * is measured and nothing is executed. Packets travel along the edges that
+ * is measured and nothing is executed. The request carries a message and
+ * three attached files (image, PDF, audio), and one of the two parallel
+ * branches is a document step. Packets travel along the edges that
  * carry data in the current step (SVG animateMotion, no JavaScript per
  * frame). Controls: play/pause, step, and jump to a step. It pauses when
  * off-screen or the tab is hidden, and under prefers-reduced-motion it does
@@ -18,7 +21,7 @@ import { cn } from "@/lib/utils";
  */
 
 type NodeId = "req" | "queue" | "router" | "a" | "b" | "tool" | "out";
-type Kind = "input" | "run" | "router" | "agent" | "tool" | "output";
+type Kind = "input" | "run" | "router" | "agent" | "tool" | "output" | "media";
 
 const W = 108;
 const H = 52;
@@ -30,11 +33,22 @@ const NODES: Record<NodeId, { kind: Kind; icon: LucideIcon; title: string; sub: 
   queue: { kind: "run", icon: Layers, title: "Queue", sub: "stream" },
   router: { kind: "router", icon: GitBranch, title: "Router", sub: "UCB policy" },
   a: { kind: "agent", icon: Bot, title: "Agent", sub: "triage" },
-  b: { kind: "agent", icon: Bot, title: "Agent", sub: "research" },
+  b: { kind: "media", icon: ScanText, title: "Document", sub: "read PDF" },
   tool: { kind: "tool", icon: Wrench, title: "Tool", sub: "search" },
   out: { kind: "output", icon: LogOut, title: "Output", sub: "join" },
 };
 const EDGES: [NodeId, NodeId][] = [["req", "queue"], ["queue", "router"], ["router", "a"], ["router", "b"], ["a", "tool"], ["a", "out"], ["b", "out"]];
+
+/** What a request can carry: a message and attached files, each named by id. */
+const INPUTS: { kind: DataKind; y: number }[] = [
+  { kind: "text", y: 150 }, { kind: "image", y: 198 }, { kind: "pdf", y: 246 }, { kind: "audio", y: 294 },
+];
+const IN_X = -62, IN_W = 50, IN_H = 26;
+const inputPath = (y: number) => {
+  const x1 = IN_X + IN_W, x2 = P.req[0] - W / 2, y2 = P.req[1];
+  const mx = (x1 + x2) / 2;
+  return `M${x1},${y} C${mx},${y} ${mx},${y2} ${x2},${y2}`;
+};
 
 /** A horizontal cubic from the right edge of `s` to the left edge of `t`. */
 function edgePath(s: NodeId, t: NodeId): string {
@@ -44,7 +58,7 @@ function edgePath(s: NodeId, t: NodeId): string {
   return `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
 }
 
-type EventKind = "run" | "route" | "node" | "tool" | "ckpt" | "lease" | "recover";
+type EventKind = "run" | "route" | "node" | "tool" | "ckpt" | "lease" | "recover" | "file";
 const EVENT_STYLE: Record<EventKind, { tag: string; cls: string }> = {
   run: { tag: "RUN", cls: "kind-run" },
   route: { tag: "ROUTE", cls: "kind-router" },
@@ -53,6 +67,7 @@ const EVENT_STYLE: Record<EventKind, { tag: string; cls: string }> = {
   ckpt: { tag: "CKPT", cls: "kind-ok" },
   lease: { tag: "LEASE", cls: "kind-bad" },
   recover: { tag: "RECOVER", cls: "kind-recover" },
+  file: { tag: "FILE", cls: "kind-media" },
 };
 
 interface Stage {
@@ -69,15 +84,15 @@ interface Stage {
 }
 
 const STAGES: Stage[] = [
-  { caption: "A request arrives", detail: "POST /workflows/{id}/run commits the run (transactional outbox) and returns 202 at once.",
+  { caption: "A request arrives with its files", detail: "POST /workflows/{id}/run names the uploaded files by id, commits the run (transactional outbox) and returns 202 at once.",
     active: ["req"], done: [], packets: [["req", "queue"]], worker: "a", checkpoints: 0, events: [["run", "run_created · queued"]] },
   { caption: "Durable queue", detail: "The run waits on a Redis stream lane. A worker claims it with a lease (fencing token 1).",
     active: ["queue"], done: ["req"], packets: [["queue", "router"]], worker: "a", checkpoints: 0, events: [["run", "run_started · worker-a · token 1"]] },
   { caption: "The router picks a model", detail: "UCB scores each model from evaluated history and picks the strong one for this step.",
     active: ["router"], done: ["req", "queue"], packets: [], worker: "a", model: "strong", checkpoints: 0, events: [["route", "routing_decision · strong model"]] },
-  { caption: "Agents run in parallel", detail: "Independent branches execute concurrently, each with its own budget reservation.",
+  { caption: "Branches run in parallel", detail: "An agent triages the message while a document step reads the attached PDF, each with its own budget and quota reservation.",
     active: ["a", "b"], done: ["req", "queue", "router"], packets: [["router", "a"], ["router", "b"]], worker: "a", model: "strong", checkpoints: 0,
-    events: [["node", "node_started · triage"], ["node", "node_started · research"]] },
+    events: [["node", "node_started · triage"], ["node", "node_started · read-pdf"], ["file", "artifact_loaded · runbook.pdf"]] },
   { caption: "A dynamic tool call", detail: "The triage agent chooses an allowlisted tool at run time. The call is traced and receipted.",
     active: ["tool", "b"], done: ["req", "queue", "router"], packets: [["a", "tool"]], worker: "a", model: "strong", checkpoints: 1,
     events: [["tool", "tool_called · search"], ["tool", "tool_completed · 1 receipt"], ["ckpt", "checkpoint · triage"]] },
@@ -86,10 +101,10 @@ const STAGES: Stage[] = [
     events: [["lease", "lease expired · worker-a"]] },
   { caption: "Another worker recovers", detail: "worker-b acquires the run with fencing token 2. The checkpointed branch is reused, not re-executed; stale writes from token 1 are rejected.",
     active: ["b"], done: ["req", "queue", "router", "a", "tool"], packets: [], worker: "b", model: "strong", reused: ["a", "tool"], checkpoints: 1,
-    events: [["recover", "run_recovered · worker-b · token 2"], ["ckpt", "checkpoint reused · triage"], ["node", "node_started · research"]] },
+    events: [["recover", "run_recovered · worker-b · token 2"], ["ckpt", "checkpoint reused · triage"], ["node", "node_started · read-pdf"]] },
   { caption: "Completed, exactly once per effect", detail: "Both branches join at the output. The tool's receipt prevents a duplicate side effect.",
     active: ["out"], done: ["req", "queue", "router", "a", "b", "tool"], packets: [["a", "out"], ["b", "out"]], worker: "b", model: "strong",
-    reused: ["a", "tool"], checkpoints: 2, events: [["node", "node_completed · output"], ["run", "run_completed · 2 attempts"]] },
+    reused: ["a", "tool"], checkpoints: 2, events: [["file", "document_processed · 3 pages"], ["node", "node_completed · output"], ["run", "run_completed · 2 attempts"]] },
 ];
 
 const PACKET_DUR = 1.5;
@@ -141,8 +156,8 @@ export function HeroRuntime({ className }: { className?: string }) {
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-dots opacity-50 [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_78%)]" />
           {/* On a phone the diagram keeps a readable size and scrolls sideways inside its frame. */}
           <div className="overflow-x-auto" tabIndex={0} role="group" aria-label="Runtime diagram (scrolls sideways on small screens)">
-          <svg viewBox="0 0 760 400" className="relative w-full min-w-[620px]" role="img"
-               aria-label={`Runtime illustration, step ${step + 1} of ${STAGES.length}: ${st.caption}`}>
+          <svg viewBox="-70 0 830 400" className="relative w-full min-w-[660px]" role="img"
+               aria-label={`Runtime illustration, step ${step + 1} of ${STAGES.length}: ${st.caption}. Inputs: a text message, an image, a PDF and an audio recording.`}>
             <defs>
               <linearGradient id="hero-edge" x1="0" x2="1">
                 <stop offset="0" stopColor="#8b5cf6" /><stop offset="0.5" stopColor="#3b82f6" /><stop offset="1" stopColor="#22d3ee" />
@@ -165,6 +180,31 @@ export function HeroRuntime({ className }: { className?: string }) {
                     <text x="131" y="19" textAnchor="end" className={cn("font-mono text-[9px]", dead || owner ? "fill-kind" : "fill-subtle")}>
                       {dead ? "lease expired" : owner ? `token ${w === "a" ? 1 : 2}` : "standby"}
                     </text>
+                  </g>
+                );
+              })}
+            </g>
+
+            {/* inputs: a message and attached files enter with the request */}
+            <g className="kind-input">
+              <text x={IN_X} y={132} className="fill-subtle font-mono text-[8.5px] uppercase tracking-[0.16em]">inputs</text>
+              {INPUTS.map(({ kind, y }, k) => {
+                const Glyph = DATA_KIND[kind].icon;
+                const d = inputPath(y);
+                const entering = step === 0;
+                return (
+                  <g key={kind}>
+                    <path d={d} fill="none" strokeWidth="1.3" className={cn("transition-all duration-slow", entering ? "stroke-kind/60" : "stroke-kind/25")} />
+                    {entering && flowing && (
+                      <circle r="2.4" className="edge-packet" opacity="0">
+                        <animateMotion dur={`${PACKET_DUR}s`} begin={`${-(k * PACKET_DUR) / 4}s`} repeatCount="indefinite" path={d} />
+                        <animate attributeName="opacity" dur={`${PACKET_DUR}s`} begin={`${-(k * PACKET_DUR) / 4}s`} repeatCount="indefinite" values="0;1;1;0" keyTimes="0;0.15;0.8;1" />
+                      </circle>
+                    )}
+                    <rect x={IN_X} y={y - IN_H / 2} width={IN_W} height={IN_H} rx="8"
+                          className={cn("fill-surface-raised transition-all duration-slow", entering ? "stroke-kind/70" : "stroke-border-strong/70")} />
+                    <Glyph x={IN_X + 6} y={y - 6} width={12} height={12} className="text-kind" aria-hidden="true" />
+                    <text x={IN_X + 22} y={y + 3} className="fill-muted-foreground font-mono text-[8px]">{DATA_KIND[kind].label}</text>
                   </g>
                 );
               })}

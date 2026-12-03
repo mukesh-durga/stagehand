@@ -12,6 +12,7 @@ const LandingSections = lazy(() => import("@/features/public/landing/Sections"))
 
 const nav = [
   { label: "Platform", href: "#platform" },
+  { label: "Multimodal", href: "#multimodal" },
   { label: "Benchmarks", href: "#benchmarks" },
   { label: "Architecture", href: "#architecture" },
   { label: "Get started", href: "#start" },
@@ -50,7 +51,7 @@ export function LandingPage() {
             <Crosshair className="right-0 top-10 hidden translate-x-1/2 lg:block" />
             <div className="flex max-w-4xl animate-fade-up flex-col items-center gap-7 text-center">
               <a href="#benchmarks" className="group inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1 text-xs text-muted-foreground backdrop-blur transition-colors hover:border-white/20 hover:text-foreground">
-                <span className="size-1.5 rounded-full bg-success" /> Open source · runs on free local tooling
+                <span className="size-1.5 rounded-full bg-success" /> Open source · text, vision, documents and speech on free local models
                 <ArrowRight className="size-3 transition-transform duration-base group-hover:translate-x-0.5" />
               </a>
               <h1 className="text-balance text-[2.6rem] font-semibold leading-[1.02] tracking-[-0.045em] sm:text-6xl md:text-[5rem]">
@@ -58,7 +59,8 @@ export function LandingPage() {
                 <span className="text-gradient">reliable AI agents.</span>
               </h1>
               <p className="max-w-2xl text-balance text-md leading-relaxed text-muted-foreground md:text-lg">
-                Build, execute, observe and recover intelligent workflows with a durable orchestration engine.
+                A distributed, multimodal agent runtime. Build workflows that read text, images, documents and speech, then run,
+                observe and recover them on a durable orchestration engine.
               </p>
               <div className="flex flex-col gap-3 sm:flex-row">
                 <Link to="/signup" className={cn(pill, "bg-foreground text-background shadow-[0_0_0_1px_hsl(0_0%_100%/0.2),0_12px_40px_-12px_hsl(var(--violet)/0.7)] hover:bg-white")}>
@@ -71,7 +73,7 @@ export function LandingPage() {
             </div>
             <HeroRuntime className="w-full max-w-5xl animate-fade-up [animation-delay:140ms]" />
             <p className="max-w-3xl text-center text-xs text-subtle">
-              Animated illustration of the event sequence the engine emits for a run with a worker crash. The numbers on this page below are measurements; this animation is not.
+              Animated illustration of the event sequence the engine emits for a run with attached files and a worker crash. The numbers on this page below are measurements; this animation is not.
             </p>
           </div>
         </section>

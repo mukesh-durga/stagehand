@@ -9,6 +9,11 @@
  *   node scripts/capture-previews.mjs --email <account> --password <pw>
  *        [--web http://localhost:5173] [--api http://localhost:8010]
  *        [--workflow <id>] [--run <id>] [--select <node id>]
+ *        [--only evidence] [--evidence-run <id>] [--evidence-node <node id>]
+ *
+ * --evidence-run / --evidence-node add previews/evidence.jpg: a media step of a
+ * real run (for example a document step) open beside the graph. --only evidence
+ * leaves the other three untouched.
  */
 import { mkdirSync } from "node:fs";
 import path from "node:path";
@@ -49,6 +54,22 @@ await page.getByLabel("Password").fill(args.password);
 await page.getByRole("button", { name: /sign in/i }).click();
 await page.waitForURL(/\/dashboard$/);
 const shot = (name) => page.screenshot({ path: path.join(OUT, `${name}.jpg`), type: "jpeg", quality: 84 });
+
+// 0. Media evidence: a document, speech or vision step of a real run, open beside the graph.
+if (args["evidence-run"]) {
+  await page.goto(`${WEB}/runs/${args["evidence-run"]}`, { waitUntil: "networkidle" });
+  await page.getByTestId("node-lanes").waitFor();
+  await page.getByRole("button", { name: new RegExp(`^${args["evidence-node"] ?? "doc"}: `) }).first().click();
+  await page.getByTestId("media-output").waitFor();
+  await page.evaluate(() => document.getElementById("run-graph")?.scrollIntoView({ block: "start" }));
+  await page.waitForTimeout(1500);
+  await shot("evidence");
+}
+if (args.only === "evidence") {
+  await browser.close();
+  console.log(`previews/evidence.jpg written to ${OUT}`);
+  process.exit(0);
+}
 
 // 1. Run debugger: the execution graph and the span waterfall of a real run.
 await page.goto(`${WEB}/runs/${run.id}`, { waitUntil: "networkidle" });
