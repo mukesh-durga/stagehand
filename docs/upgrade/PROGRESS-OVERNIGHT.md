@@ -56,8 +56,8 @@
 | 60 deploy profile | done: docker-compose.cloud.yml, Caddy, .env.cloud.example, scripts/cloud/*, docs/deployment/cloud.md. Not deployed; no builds run | 741a93f |
 | 61 public security | done: SIGNUP_MODE/invite/MAX_USERS, COOKIE_PATH, session purge, wsBase, VITE_UPLOAD_BASE_URL, security.md section | 741a93f |
 | 62 UI integration | done: confirmations, a11y fixes, uploaded-content provenance; refinement list in docs/design-review/phase62-ui-integration.md. Browser suite not yet run (Phase 64) | 83407cd |
-| 63 dependencies | done: pip-audit clean (API, worker), npm prod 0; dev 8→0 (vite 7.3.8, vitest 4.1.12, playwright 1.65.2); CSP fixes (relative /api base, blob: media); container rebuild deferred with commands | see git log |
-| 64 perf/test isolation | pending | |
+| 63 dependencies | done: pip-audit clean (API, worker), npm prod 0; dev 8→0 (vite 7.3.8, vitest 4.1.12, playwright 1.65.2); CSP fixes (relative /api base, blob: media); container rebuild deferred with commands | 77c2b8f |
+| 64 perf/test isolation | done: E2E_REAL_MODEL conflict fixed (analysis.spec judge-aware); isolation re-checked (stagehand_e2e, Redis DB 13 on stagehand-redis, ports 8012/5174); lazy thumbnails; bundle re-measured. Browser: 7 passed, 1 skipped (real-multimodal, opt-in); analysis with E2E_REAL_MODEL 1 passed | see git log |
 | 65 product journey | pending | |
 | 66 validation | pending | |
 | 67 runbook | pending | |
@@ -69,6 +69,8 @@
 |---|---|---|---|
 | 04:27 | `vite build` after the Vite 7 upgrade (Phase 63); memory 36% free before | 0 s (lock free) | ~3 s |
 | 04:28 | `vite build` with the same-origin settings, to a scratch outDir (Phase 63) | 0 s | ~3 s |
+| 04:30 | Playwright multimodal + analysis + security, workers=1 (Phase 64); 39% memory free | 0 s | ~40 s |
+| 04:31 | Playwright analysis with E2E_REAL_MODEL (mock workers, no inference) | 0 s | ~20 s |
 
 ## Notes per phase
 

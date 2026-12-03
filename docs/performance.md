@@ -305,6 +305,13 @@ chunks):
 | `/runs/:id` debugger | 44 ms | 112 ms | 87 kB (React Flow chunk) | 0 |
 | builder, 100 nodes (the API's limit) | 44 ms | 72 ms | 84 kB | 0 |
 
+**Re-measured after the Vite 7 upgrade (Phase 64, 2026-12-03).** Entry JS
+285.2 kB (92.5 kB gzip), CSS 18.2 kB gzip, React Flow and trace model
+187.7 kB (61.3 kB gzip). The React Flow chunk is still only in the entry's
+lazy-load map, not a static import. The Files page now fetches thumbnails as
+they come within 300 px of the viewport (IntersectionObserver), not all at
+mount. Load timings were not re-measured.
+
 **Animation and interaction** (`requestAnimationFrame` intervals):
 
 | | Frames | p50 | p95 | Max | Frames over 33 ms |

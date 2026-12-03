@@ -25,9 +25,9 @@ shortcuts, the new right-click menu, saving, versions), a live run with a
 dropped WebSocket, the debugger, routing, demos, recovery, reconciliation,
 budgets, cancellation, access control and session refresh.
 
-Do not run the whole suite with `E2E_REAL_MODEL` set: that flag enables the
-local judge, and `analysis.spec.ts` asserts the message shown when no judge
-is configured. Run the two commands above separately.
+~~Do not run the whole suite with `E2E_REAL_MODEL` set.~~ Resolved in Phase 64:
+`analysis.spec.ts` now checks the "no judge" message only when no judge is
+configured ([e2e.md](../e2e.md)).
 
 ## Accessibility
 

@@ -1,5 +1,5 @@
 import { AudioLines, FileText, ImageOff, Play } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { fetchArtifactBlob } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -14,9 +14,11 @@ export function ArtifactThumb({ artifact, className }: { artifact: Artifact; cla
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const previewable = artifact.kind === "image" || artifact.media_type === "application/pdf";
+  const boxRef = useRef<HTMLDivElement>(null);
+  const near = useNearViewport(boxRef, previewable);
 
   useEffect(() => {
-    if (!previewable) return;
+    if (!previewable || !near) return;
     let live = true;
     let made: string | null = null;
     fetchArtifactBlob(artifact.id, "preview")
@@ -30,22 +32,48 @@ export function ArtifactThumb({ artifact, className }: { artifact: Artifact; cla
       live = false;
       if (made) URL.revokeObjectURL(made);
     };
-  }, [artifact.id, previewable]);
+  }, [artifact.id, previewable, near]);
 
   const box = cn("flex items-center justify-center overflow-hidden rounded-md border border-border bg-surface-raised", className);
   if (previewable && url) {
     return (
-      <div className={box}>
+      <div ref={boxRef} className={box}>
         <img src={url} alt={`Preview of ${artifact.filename}`} className="size-full object-contain" />
       </div>
     );
   }
   const Icon = artifact.kind === "audio" ? AudioLines : failed ? ImageOff : FileText;
   return (
-    <div className={cn(box, "kind-media text-kind")}>
+    <div ref={boxRef} className={cn(box, "kind-media text-kind")}>
       <Icon className="size-6 opacity-80" aria-hidden="true" />
     </div>
   );
+}
+
+/**
+ * True once the element comes within 300 px of the viewport (Phase 64): a long
+ * Files list fetches previews as they scroll into view, not all at once.
+ * Without IntersectionObserver (old browsers, tests) it is true immediately.
+ */
+function useNearViewport(ref: React.RefObject<HTMLElement | null>, enabled: boolean): boolean {
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    if (!enabled || near) return;
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setNear(true);
+      return;
+    }
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        setNear(true);
+        io.disconnect();
+      }
+    }, { rootMargin: "300px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref, enabled, near]);
+  return near;
 }
 
 /** Audio is loaded only when asked for (one click), then played from an object URL. */

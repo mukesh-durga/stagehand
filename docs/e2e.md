@@ -38,9 +38,14 @@ With `E2E_REAL_MODEL` set, the suite's API also reports Ollama in
 installed models. Workers stay on the mock provider unless a spec starts an
 Ollama worker.
 
-Run the whole suite without `E2E_REAL_MODEL`, and the real-model specs with
-it, as two commands. With the flag set the local judge is enabled, and
-`analysis.spec.ts` asserts the message shown when no judge is configured.
+Since Phase 64 the whole suite can also run with `E2E_REAL_MODEL` set.
+`analysis.spec.ts` used to assert the "set JUDGE_MODEL" message, which the
+flag's local judge replaces. It now checks that message only when no judge
+is configured, and never starts a real judge call itself; `journey.spec.ts`
+covers the real judge. Verified: `analysis.spec.ts` passes with
+`E2E_REAL_MODEL=qwen2.5:0.5b` and no model was loaded afterwards. Running
+the whole suite with the flag runs the real-model specs too, which is real
+inference: hold the shared `heavy` lock.
 
 ### Added with the design refinement (2026-12-02)
 

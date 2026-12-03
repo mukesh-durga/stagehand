@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 
 import { agent, apiCreateRun, apiCreateWorkflow, apiSignup, edge, expectRunStatus, node, signInUI } from "./support";
 
+const JUDGE_CONFIGURED = Boolean(process.env.E2E_REAL_MODEL);
+
 test("evaluation, adaptive routing statistics, replay, and run comparison", async ({ page }) => {
   const account = await apiSignup("analysis");
   const wf = await apiCreateWorkflow(account, "E2E adaptive", {
@@ -15,11 +17,17 @@ test("evaluation, adaptive routing statistics, replay, and run comparison", asyn
   await expect(page.getByTestId("run-explanation")).toContainText("answer: mock-cheap chosen by the");
 
   // Evaluation results. The LLM judge is opt-in; without JUDGE_MODEL the
-  // server's reason is shown instead of a generic failure.
+  // server's reason is shown instead of a generic failure. The e2e stack sets
+  // JUDGE_MODEL exactly when E2E_REAL_MODEL is set (stack.ts realModelApiEnv);
+  // a real judge run is covered by journey.spec.ts, so with a judge configured
+  // this mock-suite test does not start real inference (Phase 64).
   await expect(page.getByText("No evals yet.")).toBeVisible();
-  await page.getByLabel("LLM judge (needs JUDGE_MODEL)").check();
-  await page.getByRole("button", { name: "Run eval" }).click();
-  await expect(page.getByText(/Eval not run: set JUDGE_MODEL/)).toBeVisible();
+  if (!JUDGE_CONFIGURED) {
+    await page.getByLabel("LLM judge (needs JUDGE_MODEL)").check();
+    await page.getByRole("button", { name: "Run eval" }).click();
+    await expect(page.getByText(/Eval not run: set JUDGE_MODEL/)).toBeVisible();
+  }
+  await expect(page.getByLabel("LLM judge (needs JUDGE_MODEL)")).toBeVisible();
   await page.getByLabel("LLM judge (needs JUDGE_MODEL)").uncheck();
   await page.getByRole("button", { name: "Run eval" }).click();
   await expect(page.getByText(/score \d\.\d\d/).first()).toBeVisible();
