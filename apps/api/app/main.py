@@ -26,7 +26,7 @@ from app.api.routes import (
     ws,
 )
 from app.config import get_settings
-from app.core import safe_logging
+from app.core import production_guard, safe_logging
 from app.core.metrics import MetricsMiddleware, register_state_collector
 from app.core.quota_ledger import QuotaExceededError
 from app.core.hardening import (
@@ -44,6 +44,8 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    # Production refuses development-only or unsafe settings before serving.
+    production_guard.enforce(get_settings())
     # Idempotently seed gallery templates on startup.
     try:
         with SessionLocal() as db:

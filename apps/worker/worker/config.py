@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     # Deployment mode — when DEPLOYMENT_MODE=hosted_demo, ClickHouse is disabled
     # and the worker is not expected to run (the API executes short demo runs).
     deployment_mode: str = "local"  # "local" | "hosted_demo"
+    # "production" turns on worker/production_guard.py at start-up.
+    app_env: str = "development"
     clickhouse_enabled: bool = True
     trace_storage: str = "clickhouse"  # "clickhouse" | "postgres"
 
@@ -156,6 +158,9 @@ class Settings(BaseSettings):
     # Model provider: "auto" (OpenAI if OPENAI_API_KEY is set, else mock),
     # "mock", "ollama" (local, free) or "openai".
     model_provider: str = "auto"
+    # Production refuses a provider that resolves to the deterministic mock
+    # unless this is set (a demo deployment); see worker/production_guard.py.
+    allow_mock_inference: bool = False
     ollama_base_url: str = "http://localhost:11434"
     ollama_timeout_s: float = 120.0
 

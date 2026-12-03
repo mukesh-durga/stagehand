@@ -435,6 +435,44 @@ browser ──> https://API_HOST/artifacts                 (optional VITE_UPLOAD
 - The API host is public (WebSockets and optional uploads need it). Every
   route there has the same authentication as through the rewrite.
 
+## Production start-up guard (Phase 82)
+
+With `APP_ENV=production`, the API (`app/core/production_guard.py`, run in
+the application lifespan) and the worker (`worker/production_guard.py`, run
+first in `worker.main`) refuse to start when a setting is meant for
+development only or is unsafe. The error lists every problem by setting name
+and never prints a value. Outside production nothing is checked, so local
+development and the browser suite keep their conveniences.
+
+| Refused in production | API | Worker |
+|---|---|---|
+| `BYOK_ALLOW_LOOPBACK_ENDPOINTS=true` (users could point a personal provider at the server's own services) | yes | yes |
+| `COOKIE_SECURE=false`; a non-https `FRONTEND_URL`; `*` or `http://` in `BACKEND_CORS_ORIGINS` | yes | |
+| The dev or browser-suite JWT secret, or a low-entropy one (`xxxx…` passes a length check) | yes | |
+| An empty or default Postgres password; an empty or default ClickHouse password while ClickHouse is on | yes | yes |
+| A credential key that is not 32 base64 bytes or does not look random | public key | private and previous keys |
+| A short or low-entropy `WEBHOOK_SIGNING_KEY` or `METRICS_TOKEN`; a live Stripe key | yes | |
+| `MODEL_PROVIDER` that resolves to the mock (`mock`, or `auto` without a platform key) unless `ALLOW_MOCK_INFERENCE=true` | | yes |
+
+Logged as warnings: Redis without a password (the free-tier profile keeps it
+on the private Docker network bound to 127.0.0.1), open sign-up, a platform
+OpenAI/Anthropic key on the API, and `OLLAMA_BASE_URL` over plain http to a
+public host.
+
+**Trust boundary.** Endpoints the operator configures (`OLLAMA_BASE_URL`,
+the database, Redis, ClickHouse) may be private addresses: they are the
+deployment's own services. Endpoints a user saves with a personal key are
+untrusted and keep every check in `provider_credentials.py` and the worker's
+connect-time check (no private, link-local, metadata or plain-http
+addresses). The only switch that loosened them is refused in production. A
+single-operator self-host reaches its own model server through
+`OLLAMA_BASE_URL`, not through a user credential.
+
+`scripts/cloud/check_env.sh` checks the same things in a `.env` file before
+`docker compose up`; the guard is the backstop if a value changes later.
+Tests: `apps/api/tests/test_production_guard.py`,
+`apps/worker/tests/test_production_guard.py`.
+
 ## Remaining risks before a public deployment
 
 - **XSS is still decisive, but harder.** The access token is in memory and
