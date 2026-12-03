@@ -420,7 +420,7 @@ export function RunDetailPage() {
       )}
 
       {/* Section navigation */}
-      <nav aria-label="Run sections" className="sticky top-0 z-20 -mx-1 overflow-x-auto border-b border-border bg-background/80 px-1 backdrop-blur-xl">
+      <nav aria-label="Run sections" className="sticky -top-4 z-20 -mx-1 overflow-x-auto border-b border-border bg-background/80 px-1 backdrop-blur-xl md:-top-6 lg:-top-8">
         <ul className="flex min-w-max gap-1 py-2">
           {SECTIONS.map(([id, label]) => (
             <li key={id}>

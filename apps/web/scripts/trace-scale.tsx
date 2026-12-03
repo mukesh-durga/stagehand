@@ -11,7 +11,7 @@
  *   applyNodeStates (pure JS cost, and the number of React state updates);
  * - run page rendering: the old "show all" timeline vs the new paged one, and
  *   the node lanes (react-dom/server renderToString: markup cost and size,
- *   not layout/paint).
+ *   not layout/paint), and pairing model and tool calls into spans.
  *
  * Browser layout, paint, and React Flow's own rendering are not measured here.
  */
@@ -24,6 +24,7 @@ import { renderToString } from "react-dom/server";
 import { applyNodeStates } from "@/features/builder/liveRun";
 import type { BuilderNode } from "@/features/builder/graph";
 import { NodeLanes } from "@/features/runs/NodeLanes";
+import { buildCallSpans } from "@/lib/spans";
 import { TraceTimeline } from "@/features/runs/TraceTimeline";
 import {
   TraceLog,
@@ -194,7 +195,10 @@ function scenario(target: number) {
   const pagedRenderMs = rep(() => time(() => renderToString(<TraceTimeline {...pagedProps} />))[0]);
   const runStart = timestampMicros(log.events[0].timestamp);
   const end = timestampMicros(log.events[log.events.length - 1].timestamp);
-  const lanesProps = { states, runStart, now: end, selected: null, onSelect: () => {} };
+  // The waterfall pairs model and tool calls into spans from the whole trace.
+  const spans = buildCallSpans(log.events);
+  const spansMs = rep(() => time(() => buildCallSpans(log.events))[0]);
+  const lanesProps = { states, events: log.events, runStart, now: end, selected: null, onSelect: () => {} };
   const [, lanesHtml] = time(() => renderToString(<NodeLanes {...lanesProps} />));
   const lanesRenderMs = rep(() => time(() => renderToString(<NodeLanes {...lanesProps} />))[0]);
   void legacyMs;
@@ -226,6 +230,7 @@ function scenario(target: number) {
     run_page_render: {
       before_show_all: { ms: legacyRenderMs, rows: rows(legacyHtml), html_kb: Math.round(legacyHtml.length / 1024) },
       after_paged: { ms: pagedRenderMs, rows: rows(pagedHtml), html_kb: Math.round(pagedHtml.length / 1024) },
+      call_spans: { ms: spansMs, spans: spans.total },
       node_lanes: { ms: lanesRenderMs, lanes: (lanesHtml.match(/<button/g) ?? []).length, html_kb: Math.round(lanesHtml.length / 1024) },
     },
   };

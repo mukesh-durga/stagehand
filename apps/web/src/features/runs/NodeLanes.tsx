@@ -13,6 +13,8 @@ const MAX_CALLS_PER_NODE = 12;
 /** Past this many events the per-call rows are off by default (they can be turned on). */
 const CALLS_DEFAULT_LIMIT = 4000;
 
+const NO_SPANS: ReturnType<typeof buildCallSpans> = { byNode: new Map(), nodeType: new Map(), total: 0 };
+
 type Kind = "input" | "agent" | "tool" | "router" | "output" | "run";
 const KIND_TAG: Record<Kind, string> = { input: "INPUT", agent: "AGENT", tool: "TOOL", router: "ROUTER", output: "OUTPUT", run: "STEP" };
 
@@ -89,9 +91,12 @@ export const NodeLanes = memo(function NodeLanes({
         .sort((a, b) => (a.startedAt ?? Infinity) - (b.startedAt ?? Infinity) || a.nodeId.localeCompare(b.nodeId)),
     [states],
   );
-  const spans = useMemo(() => buildCallSpans(events ?? []), [events]);
   const [showCalls, setShowCalls] = useState<boolean | null>(null);
   const calls = showCalls ?? ((events?.length ?? 0) <= CALLS_DEFAULT_LIMIT);
+  // Pairing calls walks the whole trace, so it only runs while call rows are shown
+  // (off by default for very large traces, which re-render on every frame while live).
+  const spans = useMemo(() => (calls ? buildCallSpans(events ?? []) : NO_SPANS), [calls, events]);
+  const hasCalls = calls ? spans.total > 0 : (events?.length ?? 0) > 0;
 
   if (lanes.length === 0 || runStart === null) return null;
   const end = lanes.reduce((m, l) => Math.max(m, l.endedAt ?? l.startedAt ?? runStart), now);
@@ -106,7 +111,7 @@ export const NodeLanes = memo(function NodeLanes({
     <Card data-testid="node-lanes" className="overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
         <h3 className="text-sm font-medium text-foreground">Node timeline ({lanes.length})</h3>
-        {spans.total > 0 && (
+        {hasCalls && (
           <div className="segmented" role="group" aria-label="Timeline detail">
             <button type="button" aria-pressed={!calls} onClick={() => setShowCalls(false)}>Nodes</button>
             <button type="button" aria-pressed={calls} onClick={() => setShowCalls(true)}>Nodes and calls</button>

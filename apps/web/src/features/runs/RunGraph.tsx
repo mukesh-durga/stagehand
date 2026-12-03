@@ -24,8 +24,8 @@ const LEGEND: ExecState[] = ["running", "completed", "recovered", "retrying", "f
  */
 export const RunGraph = memo(function RunGraph({ run, states, selected, onSelect, height = 340, legend = true }: {
   run: WorkflowRun; states: NodeStates; selected: string | null; onSelect: (nodeId: string) => void;
-  /** Canvas height in px; the dashboard embeds a shorter one. */
-  height?: number;
+  /** Canvas height (px, or any CSS length); the dashboard embeds a shorter one. */
+  height?: number | string;
   legend?: boolean;
 }) {
   const [base, setBase] = useState<{ nodes: BuilderNode[]; edges: BuilderEdge[] } | null>(null);

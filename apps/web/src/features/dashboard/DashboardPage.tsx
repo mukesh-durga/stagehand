@@ -90,8 +90,8 @@ function RunSpotlight({ run, name }: { run: WorkflowRun; name: string }) {
       </div>
       <div className="grid 2xl:grid-cols-[1fr_260px]">
         <div className="min-w-0 p-3">
-          <Suspense fallback={<Skeleton className="h-[316px] w-full rounded-lg" />}>
-            <RunGraph run={run} states={trace.states} selected={null} onSelect={() => undefined} height={316} legend={false} />
+          <Suspense fallback={<Skeleton className="h-[clamp(190px,48vw,316px)] w-full rounded-lg" />}>
+            <RunGraph run={run} states={trace.states} selected={null} onSelect={() => undefined} height="clamp(190px, 48vw, 316px)" legend={false} />
           </Suspense>
         </div>
         <div className="flex flex-col border-t border-border 2xl:border-l 2xl:border-t-0">
