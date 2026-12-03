@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { BarList, SERIES } from "@/components/ui/charts";
+import { BarList, ScatterChart, SERIES } from "@/components/ui/charts";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Tabs, tabPanelProps } from "@/components/ui/tabs";
 import { ApiError, getModelCatalog, getRoutingStats } from "@/lib/api";
@@ -136,6 +136,10 @@ function ExperimentsCard() {
   const [tab, setTab] = useState<"online" | "offline">("online");
   const onRows = [...ON.rows].sort((a, b) => b.reward - a.reward);
   const offRows = [...OFF.rows].sort((a, b) => b.reward - a.reward);
+  const shown = tab === "online" ? onRows : offRows;
+  const strong = shown.find((r) => r.key === "always_strong");
+  // Rows are sorted by reward, so the first learner is the best one.
+  const bestLearner = shown.find((r) => r.family !== "baseline" && r.family !== "rule");
   return (
     <Card>
       <CardHeader>
@@ -145,6 +149,36 @@ function ExperimentsCard() {
       <CardContent className="flex flex-col gap-4">
         <Tabs label="Experiment" idBase="routing-experiment" value={tab} onChange={(v) => setTab(v as "online" | "offline")}
               tabs={[{ id: "online", label: "Online · real inference" }, { id: "offline", label: "Offline · logged replay" }]} />
+        <div className="grid grid-cols-1 gap-6 rounded-xl border border-border bg-surface-sunken/50 p-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <ScatterChart
+            caption={`Quality against latency per routing policy (${tab === "online" ? "online" : "offline replay"})`}
+            xLabel="mean latency" xUnit="ms" yLabel="quality" better="top-left" height={250}
+            groups={[
+              { name: "Fixed or rule baseline", color: "hsl(var(--muted-foreground))", shape: "diamond" },
+              { name: "Learning policy", color: SERIES[0], shape: "circle" },
+            ]}
+            points={(tab === "online" ? onRows : offRows).map((r) => ({
+              label: r.label, x: r.latencyMs, y: r.quality,
+              group: r.family === "baseline" || r.family === "rule" ? "Fixed or rule baseline" : "Learning policy",
+              note: `reward ${r.reward.toFixed(3)}`,
+              pinned: r.key === "always_strong" || r.key === "always_cheap" || r.key === bestLearner?.key,
+            }))}
+          />
+          <div className="flex flex-col justify-center gap-3 text-sm">
+            <p className="index-label"><b>How to read this</b></p>
+            <p className="leading-relaxed text-muted-foreground">
+              Each point is one policy. Up is higher quality, left is faster. A learning policy earns its place only if it sits up and to the left of the line between the two fixed choices.
+            </p>
+            {bestLearner && strong && (
+              <p className="leading-relaxed text-muted-foreground">
+                The best learning policy {tab === "online" ? "online" : "in the replay"}, <span className="text-foreground">{bestLearner.label}</span>, was{" "}
+                {bestLearner.latencyMs < strong.latencyMs ? "faster" : "slower"} than always-strong ({msf(bestLearner.latencyMs)} against {msf(strong.latencyMs)}) and{" "}
+                {bestLearner.quality < strong.quality ? "lower" : "higher"} in quality ({bestLearner.quality.toFixed(3)} against {strong.quality.toFixed(3)}).
+                Its reward was <span className="text-foreground">{bestLearner.reward < strong.reward ? "lower" : "higher"}</span>: {bestLearner.reward.toFixed(3)} against {strong.reward.toFixed(3)}.
+              </p>
+            )}
+          </div>
+        </div>
         <div {...tabPanelProps("routing-experiment", tab)} className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
           <BarList
             caption={tab === "online" ? "Mean reward per policy (online)" : "Mean reward per policy (offline replay)"}
@@ -169,7 +203,7 @@ function ExperimentsCard() {
                         {r.runs > 1 && <span className="block text-2xs text-subtle">{r.rewardMin.toFixed(3)}–{r.rewardMax.toFixed(3)}</span>}
                       </TD>
                       <TD className="text-right font-mono text-xs tabular-nums">{r.quality.toFixed(3)}</TD>
-                      <TD className="text-right font-mono text-xs tabular-nums">{msf(r.latencyMs)}</TD>
+                      <TD className="whitespace-nowrap text-right font-mono text-xs tabular-nums">{msf(r.latencyMs)}</TD>
                       <TD className="text-right font-mono text-xs tabular-nums">{pct(r.strongEasy)} / {pct(r.strongHard)}</TD>
                       <TD className="text-right font-mono text-xs tabular-nums">{r.regret.toFixed(1)}</TD>
                       <TD className="text-right font-mono text-xs tabular-nums">{r.adaptSteps == null ? "—" : r.adaptSteps}</TD>
@@ -186,7 +220,7 @@ function ExperimentsCard() {
                       <TD className="text-xs">{r.label}</TD>
                       <TD className="text-right font-mono text-xs tabular-nums">{r.reward.toFixed(3)}{r.rewardSd ? <span className="text-subtle"> ±{r.rewardSd.toFixed(3)}</span> : null}</TD>
                       <TD className="text-right font-mono text-xs tabular-nums">{r.quality.toFixed(3)}</TD>
-                      <TD className="text-right font-mono text-xs tabular-nums">{msf(r.latencyMs)}</TD>
+                      <TD className="whitespace-nowrap text-right font-mono text-xs tabular-nums">{msf(r.latencyMs)}</TD>
                       <TD className="text-right font-mono text-xs tabular-nums">{pct(r.strongShare)}</TD>
                     </TR>
                   ))}
@@ -304,8 +338,8 @@ export function RoutingPage() {
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <span className="eyebrow flex items-center gap-1.5"><Cpu className="size-3" /> Model intelligence</span>
-        <h1 className="text-2xl font-semibold tracking-tight">Adaptive routing</h1>
+        <span className="index-label"><Cpu className="size-3 text-accent-foreground" /><b>Observe</b><span aria-hidden="true">/</span>Model intelligence</span>
+        <h1 className="text-[1.7rem] font-semibold leading-tight tracking-[-0.03em]">Adaptive routing</h1>
         <p className="max-w-3xl text-sm text-muted-foreground">
           Agent steps with an adaptive policy choose between a lightweight and a strong model with UCB, balancing exploration and exploitation.
           Rewards arrive when a run is evaluated. Below: what is available here, what was measured, and how a decision is made.

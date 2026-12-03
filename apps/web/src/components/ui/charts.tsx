@@ -310,3 +310,90 @@ export function Ring({ parts, caption, value, label, size = 132, className }: {
     </figure>
   );
 }
+
+export interface ScatterPoint { label: string; x: number; y: number; group: string; note?: string; pinned?: boolean }
+
+/**
+ * Two measures per item (for example latency against quality per policy).
+ * Groups differ by colour and by marker shape; pinned points are labelled
+ * in place, the rest on hover or focus. One x-axis, one y-axis.
+ */
+export function ScatterChart({ points, groups, xLabel, yLabel, xUnit, caption, height = 240, className, better }: {
+  points: ScatterPoint[];
+  /** Group name -> colour and marker, in legend order. */
+  groups: { name: string; color: string; shape: "circle" | "diamond" }[];
+  xLabel: string; yLabel: string; xUnit?: string; caption: string; height?: number; className?: string;
+  /** Which corner is better, drawn as a quiet hint. */
+  better?: "top-left" | "top-right";
+}) {
+  const [hover, setHover] = useState<number | null>(null);
+  const w = 640, h = height, padL = 44, padR = 16, padT = 14, padB = 34;
+  // A tighter ceiling than niceMax: 1, 1.25, 1.5, 2, 2.5, 4, 5, 7.5, 10 x a power of ten.
+  const rawX = Math.max(...points.map((p) => p.x), 1e-9);
+  const pow = 10 ** Math.floor(Math.log10(rawX));
+  const xMax = ([1, 1.25, 1.5, 2, 2.5, 4, 5, 7.5, 10].find((m) => m * pow >= rawX) ?? 10) * pow;
+  const ys = points.map((p) => p.y);
+  const yMin = Math.max(0, Math.floor((Math.min(...ys) - 0.05) * 10) / 10);
+  const yMax = Math.min(1, Math.ceil((Math.max(...ys) + 0.02) * 10) / 10) || 1;
+  const x = (v: number) => padL + (v / xMax) * (w - padL - padR);
+  const y = (v: number) => padT + (1 - (v - yMin) / (yMax - yMin || 1)) * (h - padT - padB);
+  const group = (name: string) => groups.find((g) => g.name === name) ?? groups[0];
+  const active = hover !== null ? points[hover] : null;
+  return (
+    <figure className={cn("flex flex-col gap-2", className)}>
+      <Legend series={groups.map((g) => ({ name: g.name, color: g.color }))} />
+      <div className="relative">
+        <svg viewBox={`0 0 ${w} ${h}`} className="w-full overflow-visible" role="img" aria-label={caption} onMouseLeave={() => setHover(null)}>
+          {[yMin, (yMin + yMax) / 2, yMax].map((t) => (
+            <g key={t}>
+              <line x1={padL} x2={w - padR} y1={y(t)} y2={y(t)} stroke="hsl(var(--border))" />
+              <text x={padL - 6} y={y(t) + 3} textAnchor="end" className="fill-subtle font-mono text-[10px]">{t.toFixed(2)}</text>
+            </g>
+          ))}
+          {[0, xMax / 2, xMax].map((t) => (
+            <text key={t} x={x(t)} y={h - padB + 14} textAnchor={t === 0 ? "start" : t === xMax ? "end" : "middle"} className="fill-subtle font-mono text-[10px]">
+              {fmt(t)}{xUnit ? ` ${xUnit}` : ""}
+            </text>
+          ))}
+          <text x={(padL + w - padR) / 2} y={h - 4} textAnchor="middle" className="fill-subtle text-[10px]">{xLabel}</text>
+          <text x={12} y={(padT + h - padB) / 2} textAnchor="middle" transform={`rotate(-90 12 ${(padT + h - padB) / 2})`} className="fill-subtle text-[10px]">{yLabel}</text>
+          {better && (
+            <text x={better === "top-left" ? padL + 8 : w - padR - 8} y={padT + 12} textAnchor={better === "top-left" ? "start" : "end"} className="fill-subtle text-[10px] italic">
+              {better === "top-left" ? "↖ better" : "better ↗"}
+            </text>
+          )}
+          {points.map((p, i) => {
+            const g = group(p.group);
+            const cx = x(p.x), cy = y(p.y);
+            const on = hover === i;
+            const r = on ? 7.5 : 6;
+            return (
+              <g key={p.label} tabIndex={0} role="img" aria-label={`${p.label}: ${yLabel} ${p.y.toFixed(3)}, ${xLabel} ${fmt(p.x)}${xUnit ? ` ${xUnit}` : ""}`}
+                 onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} className="cursor-default outline-none">
+                <circle cx={cx} cy={cy} r="16" fill="transparent" />
+                {g.shape === "diamond"
+                  ? <rect x={cx - r} y={cy - r} width={r * 2} height={r * 2} rx="2" transform={`rotate(45 ${cx} ${cy})`} fill={g.color} stroke="hsl(var(--surface))" strokeWidth="2" className="transition-all duration-fast" />
+                  : <circle cx={cx} cy={cy} r={r} fill={g.color} stroke="hsl(var(--surface))" strokeWidth="2" className="transition-all duration-fast" />}
+                {p.pinned && (() => {
+                  // Put the label on the side with no neighbouring point in its way.
+                  const crowdedRight = cx > w * 0.72 || points.some((q, j) => j !== i && x(q.x) > cx && x(q.x) - cx < 150 && Math.abs(y(q.y) - cy) < 16);
+                  return <text x={cx + (crowdedRight ? -12 : 12)} y={cy + 3.5} textAnchor={crowdedRight ? "end" : "start"} className="fill-foreground text-[11px]">{p.label}</text>;
+                })()}
+              </g>
+            );
+          })}
+        </svg>
+        {active && (
+          <div className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-md border border-border bg-surface-overlay px-2.5 py-1.5 text-xs shadow-e2"
+               style={{ left: `${(x(active.x) / w) * 100}%`, top: `${(y(active.y) / h) * 100}%`, marginTop: -12 }}>
+            <div className="whitespace-nowrap font-medium text-foreground">{active.label}</div>
+            <div className="whitespace-nowrap font-mono text-2xs text-muted-foreground">{yLabel} {active.y.toFixed(3)} · {fmt(active.x)}{xUnit ? ` ${xUnit}` : ""}</div>
+            {active.note && <div className="whitespace-nowrap text-2xs text-subtle">{active.note}</div>}
+          </div>
+        )}
+      </div>
+      <ChartTable caption={caption} labels={points.map((p) => p.label)}
+                  series={[{ name: yLabel, values: points.map((p) => p.y) }, { name: `${xLabel}${xUnit ? ` (${xUnit})` : ""}`, values: points.map((p) => p.x) }]} />
+    </figure>
+  );
+}
