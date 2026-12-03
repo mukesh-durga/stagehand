@@ -26,6 +26,7 @@ const FILTERS: { id: Filter; label: string; match: (r: WorkflowRun) => boolean }
 const REASONS: Record<string, string> = {
   budget_exceeded: "budget reached",
   max_runtime_exceeded: "runtime limit",
+  quota_exceeded: "daily quota reached",
   max_steps_exceeded: "step limit",
   agent_limit: "agent iteration limit",
   node_failed: "node failed",

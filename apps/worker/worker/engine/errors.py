@@ -92,6 +92,9 @@ TERMINATION_REASONS = {
 
 
 def termination_reason_for(exc: BaseException) -> str:
+    for e in (exc, exc.__cause__):
+        if type(e).__name__ == "QuotaExceededError":  # worker.quota_ledger (daily quotas)
+            return "quota_exceeded"
     if isinstance(exc, BudgetExceededError):
         return "budget_exceeded"
     if isinstance(exc, MaxStepsExceededError):

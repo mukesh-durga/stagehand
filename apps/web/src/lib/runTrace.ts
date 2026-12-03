@@ -470,6 +470,7 @@ const amount = (kind: string, v: unknown) => (kind === "cost" ? money(v) : typeo
 const REASON_TEXT: Record<string, string> = {
   max_steps_exceeded: "It reached the run's step limit (max steps).",
   max_runtime_exceeded: "It ran longer than the run's runtime limit.",
+  quota_exceeded: "A daily quota ran out (see Usage); it resets at 00:00 UTC.",
   validation_failed: "The workflow graph failed validation before any node ran.",
   agent_limit: "An agent hit one of its loop limits.",
   agent_policy_violation: "An agent broke its tool policy.",

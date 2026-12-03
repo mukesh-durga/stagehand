@@ -58,6 +58,8 @@ class ExecutionContext:
     retry_budget: Any = None
     # The workflow's owner (tenant). Artifacts are loaded only for this owner.
     owner_id: str | None = None
+    # Daily quotas for this run (worker.quotas.RunQuota); None when disabled.
+    quota: Any = None
 
     def db_call(self, fn: Callable[[Any], Any]) -> Any:
         """Run ``fn(session)`` safely from any node thread.

@@ -57,7 +57,7 @@ from worker.engine.run_store import CancelRequestedError, Lease, LeaseLostError,
 from worker.engine.trace_emitter import TraceEmitter
 from worker.engine.workflow_loader import load_workflow_version
 from worker.engine.workflow_validator import validate_graph
-from worker.models import Workflow, WorkflowRun
+from worker.models import User, Workflow, WorkflowRun
 from worker.usage import build_usage_events, record_run_usage
 
 logger = logging.getLogger(__name__)
@@ -572,6 +572,11 @@ def _run_owned(
         graph = version.graph_json
         validate_graph(graph)
         owner = store.use(lambda s: s.scalar(select(Workflow.owner_id).where(Workflow.id == run.workflow_id)))
+        role = store.use(lambda s: s.scalar(select(User.role).where(User.id == owner))) if owner else None
+        from worker.quotas import RunQuota
+
+        quota = RunQuota.for_owner(owner, role, run.id)
+        ledger.quota = quota  # metered_generate reserves model calls against it
 
         context = ExecutionContext(
             run_id=str(run.id),
@@ -595,6 +600,7 @@ def _run_owned(
             max_concurrency=limits.max_concurrency,
             retry_budget=RetryBudget(settings.max_retries_per_run),
             owner_id=str(owner) if owner else None,
+            quota=quota,
         )
         output = execute_graph(graph, context, emitter)
         faults.hit("before_complete")
@@ -689,6 +695,8 @@ def _run_owned(
         # configured timeout) is an expected outcome: name the node. Anything
         # else is a bug and keeps the stack trace.
         reason = "node_failed" if failed_node else "error"
+        if type(exc).__name__ == "QuotaExceededError":
+            reason = "quota_exceeded"  # a daily quota, with its reset time in the message
         message = f"Node '{failed_node}' failed: {exc}" if failed_node else f"Unexpected error: {exc}"
         if not _fail(store, lease, run, ledger, context, checkpoints, message, reason, started_at, emitter):
             return RunOutcome(run, "lease_lost")
@@ -721,6 +729,11 @@ def _usage_writer(
         from worker.usage import replace_run_usage
 
         replace_run_usage(db, build_usage_events(run, list(emitter.events), reused))
+        # Quota reservations this run left open (a call interrupted mid-flight)
+        # are charged in full, in the same transaction as the terminal state.
+        from worker.quota_ledger import settle_stale
+
+        settle_stale(db, run_id=run.id)
 
     return write
 

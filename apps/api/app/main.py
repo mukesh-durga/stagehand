@@ -3,9 +3,11 @@
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api.routes import (
     artifacts,
@@ -25,6 +27,7 @@ from app.api.routes import (
 from app.config import get_settings
 from app.core import safe_logging
 from app.core.metrics import MetricsMiddleware, register_state_collector
+from app.core.quota_ledger import QuotaExceededError
 from app.core.hardening import (
     BodySizeLimitMiddleware,
     ConcurrencyLimitMiddleware,
@@ -62,6 +65,15 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
+def quota_exceeded_handler(request: Any, exc: Exception) -> JSONResponse:
+    """A daily quota is exhausted: 429 with when it resets and what else to do."""
+    from app.services.quota_service import OPTIONS
+
+    assert isinstance(exc, QuotaExceededError)
+    return JSONResponse(status_code=429, headers={"Retry-After": str(exc.retry_after_s)},
+                        content={"detail": str(exc), "quota": exc.as_dict(), "options": OPTIONS})
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     safe_logging.install()
@@ -96,6 +108,7 @@ def create_app() -> FastAPI:
                        overrides={("POST", "/artifacts"): settings.max_upload_bytes + 65_536})
     app.add_middleware(SecurityHeadersMiddleware, hsts=settings.secure_cookies)
     app.add_exception_handler(Exception, unhandled_exception_handler)
+    app.add_exception_handler(QuotaExceededError, quota_exceeded_handler)
 
     app.include_router(health.router)
     app.include_router(ops.router)

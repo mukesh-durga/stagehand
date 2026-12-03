@@ -19,11 +19,13 @@ from worker.engine.errors import BudgetExceededError, RunCancelledError
 from worker.engine.metering import MeteredResult, metered_generate
 from worker.engine.retry_manager import RetryManager, RetryPolicy
 from worker.engine.run_store import LeaseLostError
+from worker.quota_ledger import QuotaExceededError
 
 # Failures that retrying (or a fallback model) cannot fix.
 PERMANENT = (
     BudgetExceededError, LeaseLostError, RunCancelledError, ModelNotAvailableError,
     UnsupportedContentError, capability_router.CapabilityError, artifacts.ArtifactAccessError,
+    QuotaExceededError,
 )
 
 
@@ -67,9 +69,10 @@ class ImageInputs:
                 raise UnsupportedContentError(f"image {part.artifact_id} was not loaded for this step")
             if part.page is not None:
                 from worker.media.pdf import render_page_isolated
+                from worker.quotas import charged
 
-                data = render_page_isolated(ref.path, part.page, dpi=get_settings().ocr_dpi,
-                                            max_side=max_side, cancel=context.cancel_event)
+                data = charged(context.quota, "document_pages", 1, lambda: render_page_isolated(
+                    ref.path, part.page, dpi=get_settings().ocr_dpi, max_side=max_side, cancel=context.cancel_event))
             else:
                 data = encode_image(ref.read_bytes(), max_side)
             with self._lock:
@@ -199,7 +202,7 @@ def model_call(*, node_id: str, context: ExecutionContext, text: str, images: Im
                 context.budget, provider, model=model, messages=messages, temperature=temperature,
                 max_tokens=max_tokens, node_id=node_id, label=label, on_start=on_start,
                 slot_timeout_s=timeout_ms / 1000, slot_kind="ollama-vision" if (images and is_ollama) else None,
-                extra_input_tokens=images.token_estimate if images else 0, **extra)
+                extra_input_tokens=images.token_estimate if images else 0, vision=bool(images), **extra)
         return attempt
 
     def on_retry(attempt: int, exc: BaseException, delay_ms: int) -> None:

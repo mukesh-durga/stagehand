@@ -14,6 +14,7 @@ from fastapi import BackgroundTasks
 from sqlalchemy import func, literal, select, text
 from sqlalchemy.orm import Session
 
+from app.services import quota_service
 from app.services.artifact_service import validate_run_artifacts
 from app.config import get_settings
 from app.db.models.run import WorkflowRun
@@ -250,6 +251,7 @@ def create_run(
     # Artifacts named in the input must be the owner's, ready and still stored.
     validate_run_artifacts(db, workflow.owner_id, data.input)
     _admit(db, workflow.id, workflow.owner_id)
+    quota_service.charge_new_run(db, workflow.owner_id)  # daily run quota (429 when reached)
     run = WorkflowRun(
         workflow_id=workflow.id,
         workflow_version_id=workflow.current_version_id,
@@ -290,6 +292,7 @@ def replay_run(
     # makes the replay impossible, said plainly rather than run without it.
     validate_run_artifacts(db, owner, original.input_json)
     _admit(db, original.workflow_id, owner)
+    quota_service.charge_new_run(db, owner)  # a replay is a new run
     replay = WorkflowRun(
         workflow_id=original.workflow_id,
         # Replay uses the ORIGINAL version, not the workflow's current version.

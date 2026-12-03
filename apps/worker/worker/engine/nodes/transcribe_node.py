@@ -41,10 +41,26 @@ def _engine() -> caps.ModelEntry:
                           {"required_capabilities": ["audio_transcription"]})
 
 
-def transcript(ref: artifacts.ArtifactRef, engine_model: str, language: str, cancel: Any) -> artifacts.Cached:
-    """The (cached) transcript of one audio artifact; shared with retrieval."""
+def audio_seconds(ref: artifacts.ArtifactRef) -> int:
+    """Billable seconds: the probed duration, else an estimate from the size
+    (16 kHz mono 16-bit, the most compact format whisper reads well)."""
+    import math
+
+    dur = ref.metadata.get("duration_s")
+    if isinstance(dur, (int, float)) and dur > 0:
+        return max(1, math.ceil(dur))
+    return max(1, math.ceil(ref.size_bytes / 32_000))
+
+
+def transcript(ref: artifacts.ArtifactRef, engine_model: str, language: str, cancel: Any,
+               quota: Any = None) -> artifacts.Cached:
+    """The (cached) transcript of one audio artifact; shared with retrieval.
+    Audio seconds are charged only when whisper actually runs."""
+    from worker.quotas import charged
+
     return artifacts.cached(ref, audio.PROCESSOR, audio.VERSION, {"model": engine_model, "language": language},
-                            lambda: audio.transcribe(ref.path, language=language, cancel=cancel))
+                            lambda: charged(quota, "audio_seconds", audio_seconds(ref),
+                                            lambda: audio.transcribe(ref.path, language=language, cancel=cancel)))
 
 
 class TranscribeNode(NodeExecutor):
@@ -74,7 +90,7 @@ class TranscribeNode(NodeExecutor):
         transcripts, segments, texts = [], [], []
         for ref in refs:
             start = time.monotonic()
-            res = transcript(ref, engine.model, language, context.cancel_event)
+            res = transcript(ref, engine.model, language, context.cancel_event, context.quota)
             t = res.result
             for seg in t["segments"]:
                 segments.append({**seg, "artifact_id": ref.id})

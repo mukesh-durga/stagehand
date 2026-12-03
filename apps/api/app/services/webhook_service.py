@@ -164,6 +164,9 @@ def receive(db: Session, redis_client: redis.Redis, endpoint_id: str, *, event_i
     except ArtifactReferenceError as exc:
         raise WebhookPayloadError(str(exc)) from exc
     run_service._admit(db, workflow.id, workflow.owner_id)  # may raise QueueFullError (429)
+    from app.services import quota_service
+
+    quota_service.charge_new_run(db, workflow.owner_id)  # may raise QuotaExceededError (429)
     run = WorkflowRun(workflow_id=workflow.id, workflow_version_id=workflow.current_version_id, status="queued",
                       input_json=payload, run_config_json=run_service._resolve_run_config(None))
     db.add(run)

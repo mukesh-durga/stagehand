@@ -111,7 +111,7 @@ class RetrieveNode(NodeExecutor):
         if ref.kind == "audio":
             from worker.engine.nodes.transcribe_node import _engine, transcript
 
-            t = transcript(ref, _engine().model, "auto", context.cancel_event).result
+            t = transcript(ref, _engine().model, "auto", context.cancel_event, context.quota).result
             return retrieval.chunks_from_segments(t["segments"])
         pages = DocumentNode()._pages(ref, "auto", context, node_id)["pages"]
         return retrieval.chunks_from_pages(pages)

@@ -63,3 +63,12 @@ def billing_status(user: CurrentUser) -> BillingStatusResponse:
 @router.post("/billing/create-checkout-session", response_model=CheckoutSessionResponse)
 def create_checkout_session(user: CurrentUser) -> CheckoutSessionResponse:
     return billing_service.create_checkout_session()
+
+
+@router.get("/usage/quotas")
+def quota_status(user: CurrentUser, db: Session = Depends(get_db)) -> dict:
+    """Today's quota use and limits (per user and platform-wide), reset time,
+    BYOK estimated spend, and what to do when a quota runs out."""
+    from app.services import quota_service
+
+    return quota_service.status(db, user.id)

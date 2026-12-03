@@ -119,7 +119,7 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 | 43 | Audio (whisper.cpp) | done (API 379, worker 491+3 skip; real whisper in tests) | see git log |
 | 44 | Embeddings and retrieval (nomic-embed-text) | done (API 380, worker 496+4 skip; live test passed) | see git log |
 | 45a | Provider credentials (BYOK), encryption, connectivity tests | done (API 399, worker 504+5 skip; live BYOK via Ollama /v1) | see git log |
-| 45b | Quotas: per-user and global reservations | | |
+| 45b | Quotas: per-user and global reservations | done (API 408, worker 512+5 skip) | see git log |
 | 45c | Capability- and resource-aware routing | | |
 | 46 | Cross-modal DAG execution | | |
 | 47 | Multimodal evaluation | | |
@@ -223,13 +223,34 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 - Flaky: one full worker run had 7 transient Postgres OperationalErrors in
   `test_router.py`; the rerun was clean.
 
+## Phase 45b notes
+
+- Migration `0023_quotas` (applied locally). The ledger `quota_ledger.py` has
+  identical API and worker copies (a test pins them); see `docs/multimodal/quotas.md`.
+- API: runs (create, replay, webhook), uploads and global storage. A 429
+  handler returns Retry-After, a quota object and options; `GET /usage/quotas`.
+- Worker: `worker/quotas.py` RunQuota, attached to `context.quota` and to
+  `ledger.quota` by the orchestrator; `metered_generate` reserves and
+  settles. OCR'd and rendered pages and whisper seconds are charged only on a
+  cache miss. Open reservations are settled in the terminal transaction
+  (`_usage_writer`) and by the consumer sweep. The termination reason is
+  `quota_exceeded`.
+- Worker tests turn quotas off by default (conftest autouse); the quota tests
+  turn them on and use the test transaction.
+- `docs/deployment/self-hosting.md` is referenced by the 429 options; write
+  it in Phase 52.
+
 ## Exact next task
 
-Phase 45b: quotas. A per-user and global daily ledger in Postgres
-(`quota_usage`: owner, day UTC, metric, used, reserved), with atomic
-reservation through UPDATE ... WHERE used+reserved+n <= limit. Metrics: runs,
-inference requests, tokens, vision requests, audio seconds, document pages,
-upload bytes, storage, trace events. Concurrency caps through Redis
-semaphores with leases. Reserve at run admission, reconcile at run end (and
-on recovery); retries count once. 429 responses give the reset time.
-BYOK daily spend limit (Stagehand-side) checked before each BYOK call.
+Phase 45c: capability- and resource-aware routing. Resource mode per workflow
+run or step (`free_only` | `byok_only` | `auto`). Candidate set:
+- Stagehand-hosted registry models (free);
+- BYOK credentials: the owner's credentials with `auto_route` on, or the
+  credential named on the step.
+
+Filter by capability (verified only; a BYOK model is verified only by its own
+probe), then by mode, then apply the policy. Never pick a paid provider
+without authorization (`credentialId` on the step, or `auto` together with
+`auto_route` on the credential). Record `capability_filtered` with the
+resource mode and the excluded reasons; no secrets. Extend vision, document
+and retrieve to accept `credentialId`.

@@ -17,6 +17,15 @@ from worker.db import engine
 from worker.models import Workflow, WorkflowRun, WorkflowVersion
 
 
+@pytest.fixture(autouse=True)
+def _quotas_off_by_default(monkeypatch):
+    """Daily quotas write committed rows through their own sessions; tests that
+    exercise them turn them on and route writes through the test transaction."""
+    from worker.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "quota_enabled", False)
+
+
 @pytest.fixture
 def db_session() -> Iterator[Session]:
     connection = engine.connect()

@@ -270,6 +270,30 @@ class Settings(BaseSettings):
     provider_task_queue_key: str = "stagehand:provider_tasks"
     provider_task_rate_limit_per_minute: int = 10
 
+    # --- Daily quotas (Phase 45b; UTC days; docs/multimodal/quotas.md) -------
+    # Per user and platform-wide ("global"). Inference metrics count only
+    # Stagehand-hosted models; calls on a user's own key count against that
+    # credential's own daily spend limit instead. Infrastructure limits (runs,
+    # uploads, storage, concurrency) apply to everyone.
+    quota_enabled: bool = True
+    quota_exempt_admins: bool = True
+    quota_user_runs: int = 200
+    quota_global_runs: int = 5_000
+    quota_user_inference_requests: int = 2_000
+    quota_global_inference_requests: int = 50_000
+    quota_user_tokens: int = 2_000_000
+    quota_global_tokens: int = 50_000_000
+    quota_user_vision_requests: int = 200
+    quota_global_vision_requests: int = 5_000
+    quota_user_audio_seconds: int = 3_600
+    quota_global_audio_seconds: int = 36_000
+    quota_user_document_pages: int = 1_000
+    quota_global_document_pages: int = 20_000
+    quota_user_upload_bytes: int = 500_000_000
+    quota_global_upload_bytes: int = 10_000_000_000
+    quota_global_storage_bytes: int = 20_000_000_000
+    quota_stale_reservation_minutes: int = 60
+
     @property
     def artifact_root(self) -> Path:
         """Where artifact bytes are stored (see ``artifact_store_dir``)."""

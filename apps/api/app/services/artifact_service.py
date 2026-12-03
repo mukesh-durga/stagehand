@@ -121,6 +121,14 @@ def ingest(db: Session, owner_id: uuid.UUID, stream: BinaryIO, filename: str | N
         logger.info("artifact rejected owner=%s size=%d reason=%s", owner_id, upload.size_bytes, exc)
         raise ArtifactRejectedError(str(exc), 415 if "unsupported" in str(exc) else 400) from None
 
+    try:  # daily upload volume and the platform-wide storage cap (Phase 45b)
+        from app.services import quota_service
+
+        quota_service.check_global_storage(db, upload.size_bytes)
+        quota_service.charge_upload(db, owner_id, upload.size_bytes)
+    except BaseException:
+        st.discard(upload)
+        raise
     key = st.commit(upload, owner_id)
     art = Artifact(
         id=uuid.uuid4(), owner_id=owner_id, kind=found.kind, media_type=found.media_type,

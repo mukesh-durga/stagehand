@@ -16,6 +16,7 @@ from worker.engine.nodes.tool_node import render
 from worker.engine.retry_manager import RetryManager, RetryPolicy
 from worker.ai.providers.ollama_provider import ModelNotAvailableError
 from worker.engine.run_store import LeaseLostError
+from worker.quota_ledger import QuotaExceededError
 
 _POLICIES = {"cheap", "strong", "adaptive"}
 
@@ -213,7 +214,8 @@ class AgentNode(NodeExecutor):
                 # A budget refusal is final: retrying or falling back cannot fit.
                 # Losing the lease means another worker owns the run: stop.
                 non_retryable=(
-                    BudgetExceededError, LeaseLostError, RunCancelledError, ModelNotAvailableError
+                    BudgetExceededError, LeaseLostError, RunCancelledError, ModelNotAvailableError,
+                    QuotaExceededError,
                 ),
                 retry_budget=context.retry_budget,
                 cancel_event=context.cancel_event,  # aborts the in-flight call (Phase 17)
@@ -221,8 +223,8 @@ class AgentNode(NodeExecutor):
             try:
                 metered: MeteredResult = rm.run(call(provider, model_name, "primary", False))
                 used = model_name
-            except (BudgetExceededError, LeaseLostError, RunCancelledError):
-                raise
+            except (BudgetExceededError, LeaseLostError, RunCancelledError, QuotaExceededError):
+                raise  # a fallback cannot fit either
             except Exception as primary_exc:
                 if not fallback_model:
                     raise
@@ -243,7 +245,7 @@ class AgentNode(NodeExecutor):
                 fb_rm = RetryManager(
                     RetryPolicy(max_retries=0, timeout_ms=timeout_ms),
                     on_attempt=on_attempt,
-                    non_retryable=(BudgetExceededError, LeaseLostError, RunCancelledError),
+                    non_retryable=(BudgetExceededError, LeaseLostError, RunCancelledError, QuotaExceededError),
                     cancel_event=context.cancel_event,
                 )
                 metered = fb_rm.run(call(fb_provider, fb_model, "fallback", True))

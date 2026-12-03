@@ -393,6 +393,18 @@ class Worker:
                 self._bump(f"sweep_{k}", v)
         except Exception:  # noqa: BLE001 - sweeping is a safety net, never fatal
             logger.warning("outbox sweep failed", exc_info=True)
+        if self.settings.quota_enabled:
+            try:  # quota reservations abandoned by a dead worker: charge them in full
+                from datetime import timedelta
+
+                from worker.quota_ledger import settle_stale
+
+                with session_scope(self.session_factory) as db:
+                    n = settle_stale(db, older_than=timedelta(minutes=self.settings.quota_stale_reservation_minutes))
+                if n:
+                    self._bump("quota_reservations_settled", n)
+            except Exception:  # noqa: BLE001
+                logger.warning("quota sweep failed", exc_info=True)
 
     # --- per message -----------------------------------------------------
 

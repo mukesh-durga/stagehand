@@ -70,6 +70,7 @@ def metered_generate(
     slot_timeout_s: float = 30.0,
     slot_kind: str | None = None,
     extra_input_tokens: int = 0,
+    vision: bool = False,
     **extra: Any,
 ) -> MeteredResult:
     """``slot_kind`` overrides the concurrency slot (e.g. ``ollama-vision``);
@@ -91,6 +92,16 @@ def metered_generate(
     res = ledger.reserve(
         node_id=node_id, label=label, cost_usd=reserve_cost, tokens=reserve_tokens
     )
+    # Daily quotas (Phase 45b): the run's quota is attached to its ledger.
+    quota = getattr(ledger, "quota", None)
+    qres = None
+    if quota is not None:
+        try:
+            qres = quota.before_call(provider, reserve_tokens=reserve_tokens, reserve_cost_usd=reserve_cost,
+                                     vision=vision)
+        except BaseException:
+            ledger.release(res)
+            raise
     kind = getattr(provider, "kind", "unknown")
     # BYOK providers carry a per-credential key for slots and back-off.
     limit_key = getattr(provider, "slot_key", None) or slot_kind or kind
@@ -110,10 +121,14 @@ def metered_generate(
         # already have processed (and billed) part of the request: charge the
         # reservation rather than assume zero.
         ledger.commit_reserved(res, cost_source="aborted_conservative")
+        if qres is not None:
+            quota.abort(qres)
         raise
     except ModelRateLimitError as exc:
         note_rate_limited(limit_key, exc.retry_after_s)  # this process backs off for that key
         ledger.release(res)
+        if qres is not None:
+            quota.release(qres)
         raise
     except Exception:
         # Provider raised before returning a billable response. We assume no
@@ -121,6 +136,8 @@ def metered_generate(
         # BaseException (process death, KeyboardInterrupt) deliberately does not
         # release: the persisted reservation is charged by the recovering worker.
         ledger.release(res)
+        if qres is not None:
+            quota.release(qres)
         raise
 
     missing_usage = (not response.usage_reported) or (
@@ -146,4 +163,7 @@ def metered_generate(
         )
         usage_source = "provider_reported"
 
+    if qres is not None:
+        quota.after_call(qres, tokens=response.input_tokens + response.output_tokens,
+                         cost_usd=response.estimated_cost_usd)
     return MeteredResult(response, reserve_cost, reserve_tokens, usage_source)
