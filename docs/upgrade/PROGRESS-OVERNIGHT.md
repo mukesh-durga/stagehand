@@ -57,7 +57,7 @@
 | 61 public security | done: SIGNUP_MODE/invite/MAX_USERS, COOKIE_PATH, session purge, wsBase, VITE_UPLOAD_BASE_URL, security.md section | 741a93f |
 | 62 UI integration | done: confirmations, a11y fixes, uploaded-content provenance; refinement list in docs/design-review/phase62-ui-integration.md. Browser suite not yet run (Phase 64) | 83407cd |
 | 63 dependencies | done: pip-audit clean (API, worker), npm prod 0; dev 8→0 (vite 7.3.8, vitest 4.1.12, playwright 1.65.2); CSP fixes (relative /api base, blob: media); container rebuild deferred with commands | 77c2b8f |
-| 64 perf/test isolation | done: E2E_REAL_MODEL conflict fixed (analysis.spec judge-aware); isolation re-checked (stagehand_e2e, Redis DB 13 on stagehand-redis, ports 8012/5174); lazy thumbnails; bundle re-measured. Browser: 7 passed, 1 skipped (real-multimodal, opt-in); analysis with E2E_REAL_MODEL 1 passed | see git log |
+| 64 perf/test isolation | done (887c479 + follow-up): Files paging defect fixed; explicit e2e category scripts; vite-node pinned; E2E_REAL_MODEL conflict fixed (analysis.spec judge-aware); isolation re-checked (stagehand_e2e, Redis DB 13 on stagehand-redis, ports 8012/5174); lazy thumbnails; bundle re-measured. Browser: 7 passed, 1 skipped (real-multimodal, opt-in); analysis with E2E_REAL_MODEL 1 passed | see git log |
 | 65 product journey | pending | |
 | 66 validation | pending | |
 | 67 runbook | pending | |
@@ -71,6 +71,8 @@
 | 04:28 | `vite build` with the same-origin settings, to a scratch outDir (Phase 63) | 0 s | ~3 s |
 | 04:30 | Playwright multimodal + analysis + security, workers=1 (Phase 64); 39% memory free | 0 s | ~40 s |
 | 04:31 | Playwright analysis with E2E_REAL_MODEL (mock workers, no inference) | 0 s | ~20 s |
+| 04:32 | trace-scale render benchmark (load average 8 at start: noisy) | 0 s | ~40 s |
+| 04:35 | Playwright Files tests incl. new paging test; 47% memory free | 0 s | ~25 s |
 
 ## Notes per phase
 

@@ -49,7 +49,8 @@ export function RunArtifacts({ slots }: { slots: ArtifactSlot[] }) {
   const [mine, setMine] = useState<Artifact[]>([]);
 
   useEffect(() => {
-    if (open) listArtifacts().then(setMine).catch(() => undefined);
+    // The API's largest page: the picker lists up to 500 of the newest files.
+    if (open) listArtifacts(undefined, { limit: 500 }).then(setMine).catch(() => undefined);
   }, [open]);
 
   const filled = slots.filter((s) => runArtifacts[s.name]).length;

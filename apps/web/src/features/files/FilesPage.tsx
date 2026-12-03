@@ -19,25 +19,49 @@ const FILTERS: { id: ArtifactKind | "all"; label: string }[] = [
   { id: "text", label: "Text" },
 ];
 
+const PAGE = 100;
+
 /** Uploaded artifacts: upload, preview, inspect and delete. Workflows read them by name at run time. */
 export function FilesPage() {
   const [items, setItems] = useState<Artifact[] | null>(null);
   const [filter, setFilter] = useState<ArtifactKind | "all">("all");
   const [error, setError] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const kind = filter === "all" ? undefined : filter;
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      setItems(await listArtifacts(filter === "all" ? undefined : filter));
+      const page = await listArtifacts(kind, { limit: PAGE });
+      setItems(page);
+      setMore(page.length === PAGE);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not load files.");
       setItems((xs) => xs ?? []); // stop the spinner; the error says why the list is empty
     }
-  }, [filter]);
+  }, [kind]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Phase 64: the list used to stop silently at the API's default page (100).
+  const loadMore = async () => {
+    setLoadingMore(true);
+    try {
+      const page = await listArtifacts(kind, { limit: PAGE, offset: items?.length ?? 0 });
+      setItems((xs) => {
+        const seen = new Set((xs ?? []).map((x) => x.id));
+        return [...(xs ?? []), ...page.filter((a) => !seen.has(a.id))];
+      });
+      setMore(page.length === PAGE);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not load more files.");
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const remove = async (a: Artifact) => {
     if (!window.confirm(`Delete ${a.filename}? Workflows that reference it by name will no longer find it.`)) return;
@@ -125,6 +149,13 @@ export function FilesPage() {
             </li>
           ))}
         </ul>
+      )}
+      {items !== null && items.length > 0 && more && (
+        <div className="flex justify-center">
+          <Button variant="outline" onClick={() => void loadMore()} loading={loadingMore} disabled={loadingMore}>
+            Load more files
+          </Button>
+        </div>
       )}
     </div>
   );

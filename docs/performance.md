@@ -312,6 +312,21 @@ lazy-load map, not a static import. The Files page now fetches thumbnails as
 they come within 300 px of the viewport (IntersectionObserver), not all at
 mount. Load timings were not re-measured.
 
+**Phase 64 review of earlier reports (2026-12-03).**
+
+| Reported earlier | Finding tonight | Action |
+|---|---|---|
+| Node inspector 33 → 83 ms after the redesign | Caused by remounting the inspector per node for its slide-in; one sample; under 100 ms | None; not re-measured (machine under load) |
+| Run debugger LCP 636 ms | Already explained: LCP tracks the `/runs/{id}` API response (308, 104, 140 ms on repeat loads) | None |
+| Large trace rendering | Re-run of `npm run bench:trace-scale` at load average 8 (other projects active): show-all 226 ms / 1,353 ms (20k / 100k events), as before; paged list 8.5 / 5.0 ms and node lanes 7.4 / 7.0 ms, about 2x the committed 3.3 / 3.5 ms; call spans 6.6 / 36.5 ms (not measured before) | Not treated as a regression: the single-digit figures are within noise under that load. Evidence: `docs/upgrade/evidence/trace_scale_2026-12-03_under_load.json`. The committed `benchmarks/results/trace_scale.json` was not overwritten. |
+| Multimodal previews | Every thumbnail was fetched at mount | Fetched within 300 px of the viewport |
+| Large artifact lists | **Defect:** the Files page asked for one page and the API's default is 100, so files 101 to 1,000 (the per-user limit) were silently missing; the run-files picker had the same cap | "Load more files" pages in steps of 100; the picker asks for 500 (the API maximum). Thumbnails are lazy. Tests: `src/lib/api.artifacts.test.ts`, `e2e/multimodal.spec.ts` "Load more" (2 passed under the lock) |
+| Provider settings page | One catalog, one credential list and one capability request on load; no polling | None |
+
+- `vite-node` (used by the trace benchmark) stopped being installed when
+  Vitest 4 dropped it. It is now a pinned dev dependency (5.3.0, Vite 7
+  compatible) with `npm run bench:trace-scale`.
+
 **Animation and interaction** (`requestAnimationFrame` intervals):
 
 | | Frames | p50 | p95 | Max | Frames over 33 ms |

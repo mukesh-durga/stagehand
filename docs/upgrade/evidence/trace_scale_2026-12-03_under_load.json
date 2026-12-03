@@ -1,0 +1,93 @@
+{
+  "generated_at": "2026-12-03T09:32:31.256Z",
+  "host": {
+    "node": "v23.11.0",
+    "platform": "darwin",
+    "arch": "arm64"
+  },
+  "method": "vite-node; median of 5 repetitions; renderToString measures markup generation, not browser layout/paint",
+  "scenarios": [
+    {
+      "events": 19502,
+      "nodes": 500,
+      "parallel_wave": 25,
+      "trace_model_ms": {
+        "bulk_load_and_fold": 17.25,
+        "live_arrival_total": 29.4,
+        "live_frame_p99": 0.395,
+        "frame_size_events": 50,
+        "summary_explanations_gaps": 2.03
+      },
+      "builder_canvas": {
+        "before_per_event_js_ms": 2.88,
+        "after_per_frame_js_ms": 22.32,
+        "before_renders": 19502,
+        "before_canvas_updates": 1000,
+        "after_renders": 391,
+        "after_canvas_updates": 391
+      },
+      "run_page_render": {
+        "before_show_all": {
+          "ms": 226.39,
+          "rows": 19502,
+          "html_kb": 8299
+        },
+        "after_paged": {
+          "ms": 8.54,
+          "rows": 200,
+          "html_kb": 192
+        },
+        "call_spans": {
+          "ms": 6.62,
+          "spans": 9000
+        },
+        "node_lanes": {
+          "ms": 7.41,
+          "lanes": 402,
+          "html_kb": 375
+        }
+      }
+    },
+    {
+      "events": 99502,
+      "nodes": 500,
+      "parallel_wave": 25,
+      "trace_model_ms": {
+        "bulk_load_and_fold": 83.66,
+        "live_arrival_total": 259.62,
+        "live_frame_p99": 0.967,
+        "frame_size_events": 50,
+        "summary_explanations_gaps": 11.78
+      },
+      "builder_canvas": {
+        "before_per_event_js_ms": 4.12,
+        "after_per_frame_js_ms": 113.25,
+        "before_renders": 99502,
+        "before_canvas_updates": 1000,
+        "after_renders": 1991,
+        "after_canvas_updates": 1991
+      },
+      "run_page_render": {
+        "before_show_all": {
+          "ms": 1352.63,
+          "rows": 99502,
+          "html_kb": 42930
+        },
+        "after_paged": {
+          "ms": 4.97,
+          "rows": 200,
+          "html_kb": 192
+        },
+        "call_spans": {
+          "ms": 36.47,
+          "spans": 49000
+        },
+        "node_lanes": {
+          "ms": 7,
+          "lanes": 402,
+          "html_kb": 375
+        }
+      }
+    }
+  ]
+}

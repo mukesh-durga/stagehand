@@ -38,6 +38,23 @@ With `E2E_REAL_MODEL` set, the suite's API also reports Ollama in
 installed models. Workers stay on the mock provider unless a spec starts an
 Ollama worker.
 
+### Test categories and explicit commands (Phase 64)
+
+| Category | Command | Specs | Needs |
+|---|---|---|---|
+| Mock provider (default) | `npm run e2e` | every spec; opt-in specs skip themselves | nothing beyond the dev databases |
+| CI subset | `npm run e2e:smoke` | tests tagged `@smoke` | same |
+| Fault injection | `npm run e2e:fault` | resilience, recovery, reconciliation, budget-cancel, auth-refresh (10 tests) | same; kills and restarts its own workers |
+| Real text model | `npm run e2e:real-text` | real-model, journey | Ollama with `qwen2.5:0.5b` (override with `E2E_REAL_MODEL`) and `qwen2.5:3b` |
+| Real multimodal (vision, documents, speech) | `npm run e2e:real-multimodal` | real-multimodal (one test covers all three) | Ollama with `qwen2.5:3b`, `qwen2.5vl:3b`, `nomic-embed-text`; Tesseract; whisper.cpp |
+| Performance | `npm run e2e:perf` | perf | a quiet machine |
+
+Workers stay at 1 (`playwright.config.ts`). On the shared machine, run the
+real-model, multimodal and performance commands under the `heavy` lock
+(`/tmp/ai-dev-resource-locks/lockctl.py run heavy stagehand "<op>" -- <cmd>`).
+Vision and audio are not separate specs: the real multimodal test runs them
+in one browser session, so splitting them would double the model loads.
+
 Since Phase 64 the whole suite can also run with `E2E_REAL_MODEL` set.
 `analysis.spec.ts` used to assert the "set JUDGE_MODEL" message, which the
 flag's local judge replaces. It now checks that message only when no judge

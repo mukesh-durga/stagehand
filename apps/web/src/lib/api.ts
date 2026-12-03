@@ -376,8 +376,14 @@ export function uploadArtifact(file: File): Promise<Artifact> {
   return request<Artifact>("/artifacts", { method: "POST", body: form });
 }
 
-export function listArtifacts(kind?: ArtifactKind): Promise<Artifact[]> {
-  return request<Artifact[]>(`/artifacts${kind ? `?kind=${kind}` : ""}`);
+/** One page of the caller's artifacts, newest first (the API returns at most 500 per page). */
+export function listArtifacts(kind?: ArtifactKind, page: { limit?: number; offset?: number } = {}): Promise<Artifact[]> {
+  const q = new URLSearchParams();
+  if (kind) q.set("kind", kind);
+  if (page.limit !== undefined) q.set("limit", String(page.limit));
+  if (page.offset) q.set("offset", String(page.offset));
+  const qs = q.toString();
+  return request<Artifact[]>(`/artifacts${qs ? `?${qs}` : ""}`);
 }
 
 export function getArtifact(id: string): Promise<Artifact & Record<string, unknown>> {

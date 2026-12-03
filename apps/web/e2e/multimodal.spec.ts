@@ -68,6 +68,35 @@ test.describe("multimodal", () => {
     await expect(page.getByText("call_routine.wav", { exact: true })).toHaveCount(0);
   });
 
+  test("files: a list longer than one page offers 'Load more' (Phase 64)", async ({ page }) => {
+    // The API pages at 100 by default; the page used to stop there silently.
+    // 103 synthetic text files are served for the list call only (text has no
+    // preview, so nothing else is requested for them).
+    const fake = (i: number) => ({
+      id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, filename: `note-${i}.txt`, kind: "text",
+      media_type: "text/plain", size_bytes: 10, sha256: "0".repeat(64), metadata: {}, status: "ready",
+      created_at: new Date().toISOString(), expires_at: null,
+    });
+    const offsets: string[] = [];
+    await page.route(/\/artifacts\?/, async (route) => {
+      const url = new URL(route.request().url());
+      const offset = Number(url.searchParams.get("offset") ?? 0);
+      offsets.push(String(offset));
+      const all = Array.from({ length: 103 }, (_, i) => fake(i));
+      await route.fulfill({ json: all.slice(offset, offset + Number(url.searchParams.get("limit") ?? 100)) });
+    });
+    const account = await apiSignup("filespage");
+    await signInUI(page, account);
+    await page.goto("/files");
+    await expect(page.getByText("note-99.txt", { exact: true })).toBeVisible();
+    await expect(page.getByText("note-100.txt", { exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Load more files" }).click();
+    await expect(page.getByText("note-102.txt", { exact: true })).toBeVisible();
+    await expect(page.locator("main li").filter({ hasText: /^note-\d+\.txt/ })).toHaveCount(103);
+    await expect(page.getByRole("button", { name: "Load more files" })).toHaveCount(0);
+    expect(offsets).toEqual(["0", "100"]);
+  });
+
   test("builder: media nodes, attach a file, run, inspect media events", async ({ page }) => {
     const account = await apiSignup("mmbuild");
     const invoice = await apiUpload(account, "inv_native_full.pdf", "application/pdf");
