@@ -49,6 +49,10 @@ class MockModelProvider(ModelProvider):
 
     kind = "mock"
     supports_native_tools = True  # scripted via ``plan`` (deterministic tests/demos)
+    # Accepts image parts and answers deterministically without looking at
+    # pixels: for routine tests only. It is never reported as a verified
+    # vision capability (worker.ai.capabilities marks it "simulated").
+    supports_images = True
 
     def __init__(
         self,
@@ -117,12 +121,17 @@ class MockModelProvider(ModelProvider):
                 unregister()
         if self.failure_rate and _draw() < self.failure_rate:
             raise ModelProviderError("mock transient failure (random)")
+        from worker.ai.content import image_count, text_of
+
         user = next(
-            (m.get("content", "") for m in reversed(messages) if m.get("role") == "user"),
+            (text_of(m.get("content", "")) for m in reversed(messages) if m.get("role") == "user"),
             "",
         )
         snippet = user[:80]
         text = f"Mock model response for: {snippet}" if snippet else "Mock model response"
+        images = image_count(messages)
+        if images:
+            text = f"Mock vision response ({images} image(s), pixels not read) for: {snippet}"
         tool_calls = None
         if self.plan or tools:
             # One plan entry per model call of an agent loop (= assistant turns so far).

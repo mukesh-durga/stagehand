@@ -1,0 +1,135 @@
+# Multimodal extension: handoff
+
+Resume point for the multimodal runtime extension (Phases 39–51), started
+2026-12-02 from `enhancement-iii` @ `68ca3eb` (50 commits on `main` @ 591f9d1).
+Read this first after a context compaction. Do not restart completed work.
+
+Rules: zero paid services; preserve Ollama and all providers; keep text-only
+workflows working; never claim a capability that was not run for real; do not
+touch Veylattice, Onboard.dev or shared containers; do not restart Docker or
+Colima; local commits only, ending with
+`Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+
+## Audit findings (Phase 39 start)
+
+- No multimodal code existed: no artifacts, uploads, images, PDFs, audio or
+  embeddings anywhere in `apps/api`, `apps/worker` or `apps/web`.
+- `nomic-embed-text` was installed in Ollama but unused.
+- Provider abstraction: `worker/ai/providers/base.py` (`ModelProvider.generate`
+  with string message content). Ollama provider speaks `/api/chat` with
+  stdlib HTTP, abortable sockets, `format` for structured output, `tools`.
+- Ollama `/api/show` reports `capabilities` (e.g. `completion`, `tools`,
+  `vision`, `embedding`), context length and quantization per model.
+- Concurrency: `worker/ai/limits.py` `provider_slot(kind, timeout)`.
+- Routing: `worker/ai/routing/__init__.py` `choose()` chooses cheap/strong for
+  adaptive agent steps; route key `workflow:version:node`.
+- Trace: `TraceEmitter.emit(event_type, status, ...)` accepts any event type.
+- Worker liveness: Redis TTL keys `stagehand:workers:<id>`; the API reads them.
+- Tenancy: `workflows.owner_id`; runs belong to workflows.
+- Stagehand Postgres is `postgres:16-alpine` without pgvector. Changing the
+  image of a running container is out of scope, so vectors are stored as
+  `double precision[]` and scored in the worker (documented limitation).
+
+## Hardware and installed tools (2026-12-02)
+
+- Apple M3 Pro, 18 GiB RAM shared with other projects (Chrome, a 3 GB VM),
+  95 GiB free disk. Ollama 0.40.18.
+- Vision: `qwen2.5vl:3b` (3.8B, Q4_K_M, 3.2 GB on disk, 2.8 GB loaded,
+  Ollama capabilities `completion, vision`, no tools). First probe: correct
+  JSON extraction from a synthetic screenshot in 9.7 s (4.6 s model load).
+- Speech: whisper.cpp 1.9.5 (`whisper-cli`, Homebrew, already present) with
+  `var/models/whisper/ggml-base.bin` (148 MB, sha256 60ed5bc3…2efe),
+  downloaded into Stagehand's own folder. Reads wav, mp3, flac, ogg.
+- OCR: Tesseract (Homebrew, installed for this work), `eng` data.
+- PDF: pypdfium2 5.15.2 (BSD/Apache) for text, metadata and page rendering;
+  Pillow 13 for image validation. python-multipart for uploads (API).
+- Embeddings: `nomic-embed-text` (137M, F16, 768 dimensions, 2,048 context).
+- Synthetic audio comes from macOS `say`; synthetic images and PDFs are drawn
+  with Pillow. No third-party media is used.
+
+## Design
+
+- **Artifacts.** Table `artifacts` (owner, kind, media type, size, sha256,
+  status, metadata, storage key, expiry). Bytes live in a content-addressed
+  local store `ARTIFACT_STORE_DIR` (default `var/artifacts`), per owner:
+  `<owner>/<sha[:2]>/<sha>`. Uploads stream to `.incoming/<uuid>.part` and
+  are renamed when validated; stale parts are cleaned. Only ids and small
+  metadata ever reach Redis, traces, checkpoints or workflow JSON.
+- **Derived cache.** `artifact_derived` keyed by (owner, sha256, processor,
+  version, params hash) holds OCR text, transcripts and extracted pages, so a
+  retry, a recovered worker or a replay does not redo the work.
+- **Chunks.** `artifact_chunks` (owner, artifact, embedding model, page,
+  text, `double precision[]` vector). Cosine scoring in the worker.
+- **Content parts.** `worker/ai/content.py`: text, image, document, audio,
+  structured parts referencing artifact ids. The Ollama provider loads image
+  bytes at call time. A provider that cannot take an image raises a
+  capability error; nothing is dropped silently.
+- **Capability registry.** `worker/ai/capabilities.py`: declared (Ollama
+  `/api/show`, processor binaries present) and verified (probe results in
+  `worker/ai/data/capability_probes.json`, written by
+  `scripts/probe_capabilities.py` from real calls). Each worker publishes its
+  registry to Redis (`stagehand:capabilities:<worker>`); the API aggregates
+  live workers in `GET /models/capabilities`.
+- **Capability router.** Filter eligible models first (modality, tools,
+  structured output, context, availability, verified), then the existing
+  policy chooses among them. Trace event `capability_filtered`. No eligible
+  model: `CapabilityError`, the step fails with the reason.
+- **New node types.** `vision`, `document`, `transcribe`, `retrieve`.
+  New tool: `locate_evidence` (page-level evidence for extracted fields).
+- **Concurrency.** `provider_slot` kinds `ollama-vision` (1), `whisper` (1),
+  `ocr` (2); vision calls set a short Ollama `keep_alive`.
+
+## Added scope (second request, same session): free tier, BYOK, self-hosting
+
+Keep the Vercel project and URL (https://stagehand-omega.vercel.app/); budget
+$0/month, at most $10; no Stripe or subscriptions added; do not deploy.
+
+- Resource ownership modes: **Stagehand Free** (shared hosted workers and real
+  local models within quotas), **BYOK** (the user's own OpenAI, Anthropic,
+  Gemini or OpenAI-compatible key; charges go to their account), and
+  **Self-hosted** (Docker Compose and docs; no per-user database switching
+  in the hosted runtime).
+- Tenant-scoped provider credentials, encrypted at rest with an
+  application secret; never returned, never in workflows, Redis messages,
+  traces, logs or browser storage; resolved by the worker at execution time;
+  revocation applies to replays and recovery; user endpoints go through the
+  existing outbound network policy (SSRF checks).
+- Quotas: per user and global, atomic reservation before execution,
+  reconciled after; daily reset defined; retries, recovery and multiple
+  workers cannot bypass them; meaningful 429s with retry information.
+- Resource-aware routing: modes free-only, BYOK-only, automatic among
+  authorized providers; never a paid provider without authorization; never
+  fall back to the platform's credentials when the user's fail.
+- Usage dashboard: quota consumed and remaining; local versus simulated
+  versus estimated versus provider-reported cost; user spending limits
+  (stated as Stagehand-side limits, not provider billing limits).
+- UX: Models and Providers settings, connection cards, connection test,
+  capability indicators, quota meters, ownership indicators, quota-exhausted
+  options (wait, connect a provider, self-host).
+- Deployment preparation only: conservative limits, cost analysis.
+
+## Merged order
+
+| Phase | Scope | Status | Commit |
+|---|---|---|---|
+| 39 | Capability registry, content parts, artifact store | in progress | |
+| 40 | Secure ingestion API, retention | in progress | |
+| 41 | Vision (qwen2.5vl:3b) | | |
+| 42 | Documents (pdfium, Tesseract, vision) | | |
+| 43 | Audio (whisper.cpp) | | |
+| 44 | Embeddings and retrieval (nomic-embed-text) | | |
+| 45a | Provider credentials (BYOK), encryption, connectivity tests | | |
+| 45b | Quotas: per-user and global reservations | | |
+| 45c | Capability- and resource-aware routing | | |
+| 46 | Cross-modal DAG execution | | |
+| 47 | Multimodal evaluation | | |
+| 48 | Reference workflows A–D | | |
+| 49 | API and frontend (artifacts, nodes, providers, quotas, usage) | | |
+| 50 | Security and reliability validation | | |
+| 51 | Final verification | | |
+| 52 | Deployment preparation and cost analysis (no deploy) | | |
+
+## Exact next task
+
+Phase 39: migration `0020_artifacts`, API + worker models, artifact store,
+capability registry and content parts.

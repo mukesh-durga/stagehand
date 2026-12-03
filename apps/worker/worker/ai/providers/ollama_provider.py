@@ -60,6 +60,10 @@ class OllamaProvider(ModelProvider):
     # Ollama's /api/chat accepts "tools" and returns message.tool_calls for
     # models whose template supports it (qwen2.5, llama3.2: probed in Phase 16).
     supports_native_tools = True
+    # Images are sent as base64 in ``images`` (Ollama's multimodal chat field).
+    # Whether a given *model* reads them is a capability of the model, checked
+    # by the capability router before the call (worker.ai.capabilities).
+    supports_images = True
 
     def __init__(self, base_url: str = "http://localhost:11434", *, timeout_s: float = 120.0) -> None:
         self.base_url = base_url.rstrip("/")
@@ -80,6 +84,20 @@ class OllamaProvider(ModelProvider):
             return False
         return model in names or f"{model}:latest" in names
 
+    def show(self, model: str) -> dict[str, Any]:
+        """Ollama's model card: capabilities, context length, quantization."""
+        return self._post("/api/show", {"model": model})
+
+    def embed(self, model: str, inputs: list[str], *, keep_alive: str | None = None) -> dict[str, Any]:
+        """Batched embeddings (``/api/embed``): {"embeddings": [[...]], ...}."""
+        payload: dict[str, Any] = {"model": model, "input": inputs}
+        if keep_alive:
+            payload["keep_alive"] = keep_alive
+        start = time.monotonic()
+        data = self._post("/api/embed", payload)
+        data["latency_ms"] = int((time.monotonic() - start) * 1000)
+        return data
+
     # --- generation -------------------------------------------------------
 
     def generate(
@@ -94,7 +112,15 @@ class OllamaProvider(ModelProvider):
         on_token: Callable[[str], None] | None = None,
         seed: int | None = None,
         tools: list[dict[str, Any]] | None = None,
+        image_loader: Callable[[Any], bytes] | None = None,
+        keep_alive: str | None = None,
     ) -> ModelResponse:
+        if any(not isinstance(m.get("content", ""), str) for m in messages):
+            from worker.ai.content import UnsupportedContentError, to_ollama
+
+            if image_loader is None:
+                raise UnsupportedContentError("image parts need an image loader")
+            messages = to_ollama(messages, image_loader)
         payload: dict[str, Any] = {
             "model": model,
             "messages": messages,
@@ -107,6 +133,8 @@ class OllamaProvider(ModelProvider):
             payload["format"] = format
         if tools:
             payload["tools"] = tools
+        if keep_alive:
+            payload["keep_alive"] = keep_alive
 
         start = time.monotonic()
         tool_calls = None

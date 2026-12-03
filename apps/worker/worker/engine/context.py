@@ -56,6 +56,8 @@ class ExecutionContext:
     cancel_event: threading.Event = field(default_factory=threading.Event)
     # Per-run retry budget shared by every node (prevents retry storms).
     retry_budget: Any = None
+    # The workflow's owner (tenant). Artifacts are loaded only for this owner.
+    owner_id: str | None = None
 
     def db_call(self, fn: Callable[[Any], Any]) -> Any:
         """Run ``fn(session)`` safely from any node thread.

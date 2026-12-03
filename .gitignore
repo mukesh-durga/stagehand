@@ -64,3 +64,6 @@ apps/web/e2e/.stack/
 apps/web/e2e/.results/
 apps/web/e2e/.report/
 .run/
+
+# ---- Local multimodal data (artifact store, downloaded models) ----
+var/

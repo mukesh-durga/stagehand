@@ -199,6 +199,54 @@ class Settings(BaseSettings):
     # Billing mode (the worker only reads this; the API owns billing endpoints).
     billing_mode: str = "mock"
 
+    # Multimodal (Phases 39–46, docs/multimodal). The artifact store is shared
+    # with the API (same layout); empty = <repo>/var/artifacts locally.
+    artifact_store_dir: str = ""
+    # Vision-language models the router may use (comma-separated, in order of
+    # preference). Each must also pass its capability probe to be eligible.
+    vision_model_names: str = "qwen2.5vl:3b"
+    # How long Ollama keeps a vision model loaded after a call (memory on a laptop).
+    vision_keep_alive: str = "2m"
+    vision_max_image_side: int = 1280
+    vision_timeout_ms: int = 180_000
+    embedding_model_name: str = "nomic-embed-text"
+    embedding_batch_size: int = 16
+    retrieval_max_chunks_scanned: int = 20_000
+    whisper_cli: str = "whisper-cli"
+    whisper_model_path: str = ""  # empty = <repo>/var/models/whisper/ggml-base.bin
+    whisper_threads: int = 4
+    tesseract_cmd: str = "tesseract"
+    ocr_dpi: int = 200
+    document_max_pages: int = 30
+    document_max_text_chars: int = 60_000
+    # Heavy local processors: at most this many at once per worker process.
+    vision_max_concurrency: int = 1
+    whisper_max_concurrency: int = 1
+    ocr_max_concurrency: int = 2
+    processor_timeout_s: float = 300.0
+    capability_refresh_seconds: float = 60.0
+
+    @property
+    def artifact_root(self) -> Path:
+        if self.artifact_store_dir:
+            return Path(self.artifact_store_dir)
+        parents = Path(__file__).resolve().parents
+        if len(parents) > 3 and (parents[3] / "apps").is_dir():
+            return parents[3] / "var" / "artifacts"
+        return Path("/data/artifacts")
+
+    @property
+    def whisper_model(self) -> Path:
+        if self.whisper_model_path:
+            return Path(self.whisper_model_path)
+        parents = Path(__file__).resolve().parents
+        root = parents[3] if len(parents) > 3 and (parents[3] / "apps").is_dir() else Path("/data")
+        return root / "var" / "models" / "whisper" / "ggml-base.bin"
+
+    @property
+    def vision_models(self) -> list[str]:
+        return [m.strip() for m in self.vision_model_names.split(",") if m.strip()]
+
     @property
     def effective_database_url(self) -> str:
         """Prefer DATABASE_URL (production); fall back to POSTGRES_* (local)."""

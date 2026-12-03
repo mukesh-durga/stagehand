@@ -15,6 +15,9 @@ dependencies = [
     "redis>=5.0",
     "prometheus-client>=0.20",
     "clickhouse-connect>=0.7",
+    # Multimodal processing (Phases 41-44): images, PDF text and rendering.
+    "pillow>=11.0",
+    "pypdfium2>=4.30",
 ]
 
 [project.optional-dependencies]
@@ -30,7 +33,7 @@ dev = [
 include = ["worker*"]
 
 [tool.setuptools.package-data]
-worker = ["tools/data/*.json"]
+worker = ["tools/data/*.json", "ai/data/*.json"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

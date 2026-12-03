@@ -325,6 +325,14 @@ class Worker:
             )
         except Exception:  # noqa: BLE001 - registry is informational
             logger.debug("worker registry update failed", exc_info=True)
+        # What this worker can serve (models, whisper.cpp, Tesseract, PDFium),
+        # refreshed at most every CAPABILITY_REFRESH_SECONDS.
+        now = time.monotonic()
+        if now - getattr(self, "_caps_published", -1e9) >= self.settings.capability_refresh_seconds:
+            self._caps_published = now
+            from worker.ai import capabilities
+
+            capabilities.publish(self.redis, self.worker_id)
 
     def drain(self, timeout: float | None = None) -> None:
         """Wait for in-flight runs (concurrent mode)."""

@@ -43,6 +43,7 @@ DESTRUCTIVE_DOWNGRADES: dict[str, list[tuple[str, str | None]]] = {
     "0017_routing_decisions": [("routing_decisions", None)],
     "0018_auth_sessions": [("auth_sessions", None), ("refresh_tokens", None), ("users", "role")],
     "0019_webhooks": [("webhook_endpoints", None), ("webhook_deliveries", None)],
+    "0020_artifacts": [("artifact_chunks", None), ("artifact_derived", None), ("artifacts", None)],
 }
 
 

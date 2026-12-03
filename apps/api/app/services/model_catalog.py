@@ -81,3 +81,49 @@ def catalog() -> dict[str, Any]:
         "role_status": role_status,
         "providers": providers,
     }
+
+
+# --- capabilities (Phase 39) ---------------------------------------------------
+
+CAPABILITY_PREFIX = "stagehand:capabilities:"
+_STATE_RANK = {"verified": 4, "declared": 3, "simulated": 2, "failed": 1}
+
+
+def capabilities(redis_client: Any) -> dict[str, Any]:
+    """Merge the capability registries that live workers publish.
+
+    A model is available when at least one live worker can reach it. For each
+    capability the strongest state any worker reports is shown (verified >
+    declared > simulated > failed), with the workers that report it. Nothing
+    here is inferred from model names.
+    """
+    workers: list[dict[str, Any]] = []
+    try:
+        for key in redis_client.scan_iter(f"{CAPABILITY_PREFIX}*", count=100):
+            raw = redis_client.get(key)
+            if raw:
+                workers.append(json.loads(raw))
+    except Exception:  # noqa: BLE001 - report what is available
+        pass
+    merged: dict[str, dict[str, Any]] = {}
+    for w in workers:
+        for m in w.get("models") or []:
+            cur = merged.setdefault(m["model"], {**m, "capabilities": {}, "workers": [], "available": False})
+            cur["workers"].append(w.get("worker_id"))
+            cur["available"] = cur["available"] or bool(m.get("available"))
+            for cap, state in (m.get("capabilities") or {}).items():
+                if _STATE_RANK.get(state, 0) > _STATE_RANK.get(cur["capabilities"].get(cap), 0):
+                    cur["capabilities"][cap] = state
+            for k in ("input_modalities", "output_modalities", "roles", "notes"):
+                cur[k] = sorted(set(cur.get(k) or []) | set(m.get(k) or []))
+    models = sorted(merged.values(), key=lambda m: (m.get("kind") != "model", m["model"]))
+    return {
+        "workers_reporting": len(workers),
+        "models": models,
+        "states": {
+            "verified": "declared by the provider and passed a recorded probe of a real call",
+            "declared": "declared by the provider; not probed (eligible for plain text only)",
+            "simulated": "deterministic mock provider; answers without reading content",
+            "failed": "a probe ran and failed; never selected",
+        },
+    }

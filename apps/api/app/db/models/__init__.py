@@ -1,5 +1,6 @@
 """ORM models. Importing here registers them on Base.metadata."""
 
+from app.db.models.artifact import Artifact, ArtifactChunk, ArtifactDerived
 from app.db.models.eval import EvalResult
 from app.db.models.routing import ModelRoutingStats, RoutingDecision
 from app.db.models.run import NodeExecution, WorkflowRun
@@ -12,6 +13,9 @@ from app.db.models.webhook import WebhookDelivery, WebhookEndpoint
 from app.db.models.workflow import Workflow, WorkflowVersion
 
 __all__ = [
+    "Artifact",
+    "ArtifactChunk",
+    "ArtifactDerived",
     "Workflow",
     "WorkflowVersion",
     "WorkflowRun",

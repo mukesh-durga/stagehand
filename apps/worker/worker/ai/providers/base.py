@@ -54,6 +54,9 @@ class ModelProvider:
     kind: str = "unknown"
     # True when generate(tools=[...]) returns structured tool_calls natively.
     supports_native_tools: bool = False
+    # True when messages may carry image parts (worker.ai.content). A provider
+    # without it raises UnsupportedContentError rather than dropping images.
+    supports_images: bool = False
 
     def generate(
         self,
@@ -68,7 +71,9 @@ class ModelProvider:
 
 def estimate_tokens(messages: list[Message]) -> int:
     """Very rough token estimate (word count) for deterministic local accounting."""
-    return sum(len(str(m.get("content", "")).split()) for m in messages)
+    from worker.ai.content import text_of
+
+    return sum(len(text_of(m.get("content", "")).split()) for m in messages)
 
 
 __all__ = [

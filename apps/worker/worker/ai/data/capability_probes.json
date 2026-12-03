@@ -1,0 +1,182 @@
+{
+  "generated_at": "2026-12-03T04:49:43+00:00",
+  "generator": "python -m worker.ai.probe",
+  "host": {
+    "machine": "arm64",
+    "ollama_version": "0.40.18",
+    "ram_gb": 18.0,
+    "system": "Darwin"
+  },
+  "models": {
+    "llama3.2:3b": {
+      "ollama_capabilities": [
+        "completion",
+        "tools"
+      ],
+      "probed_at": "2026-12-03T04:49:43+00:00",
+      "results": {
+        "streaming": {
+          "detail": "14 chunks",
+          "latency_ms": 320,
+          "passed": true
+        },
+        "structured_output": {
+          "detail": "{\"sum\": 42}",
+          "latency_ms": 193,
+          "passed": true
+        },
+        "text_generation": {
+          "detail": "READY",
+          "latency_ms": 2157,
+          "passed": true
+        },
+        "tool_calling": {
+          "detail": "[{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\"}}]",
+          "latency_ms": 470,
+          "passed": true
+        }
+      }
+    },
+    "nomic-embed-text:latest": {
+      "ollama_capabilities": [
+        "embedding"
+      ],
+      "probed_at": "2026-12-03T04:49:43+00:00",
+      "results": {
+        "embedding": {
+          "detail": "dims 768, related 0.859 > unrelated 0.331",
+          "latency_ms": 571,
+          "passed": true
+        }
+      }
+    },
+    "pdfium": {
+      "probed_at": "2026-12-03T04:49:43+00:00",
+      "results": {
+        "document_processing": {
+          "detail": "Purchase order PO-5521\nAmount: 1,200.00",
+          "latency_ms": 2,
+          "passed": true
+        },
+        "text_extraction": {
+          "detail": "Purchase order PO-5521\nAmount: 1,200.00",
+          "latency_ms": 2,
+          "passed": true
+        }
+      }
+    },
+    "qwen2.5:0.5b": {
+      "ollama_capabilities": [
+        "completion",
+        "tools"
+      ],
+      "probed_at": "2026-12-03T04:49:43+00:00",
+      "results": {
+        "streaming": {
+          "detail": "32 chunks",
+          "latency_ms": 256,
+          "passed": true
+        },
+        "structured_output": {
+          "detail": "{\n  \"sum\": 42\n}",
+          "latency_ms": 87,
+          "passed": true
+        },
+        "text_generation": {
+          "detail": "READY",
+          "latency_ms": 826,
+          "passed": true
+        },
+        "tool_calling": {
+          "detail": "[{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\"}}]",
+          "latency_ms": 148,
+          "passed": true
+        }
+      }
+    },
+    "qwen2.5:3b": {
+      "ollama_capabilities": [
+        "completion",
+        "tools"
+      ],
+      "probed_at": "2026-12-03T04:49:43+00:00",
+      "results": {
+        "streaming": {
+          "detail": "10 chunks",
+          "latency_ms": 298,
+          "passed": true
+        },
+        "structured_output": {
+          "detail": "{\"sum\": 42}",
+          "latency_ms": 306,
+          "passed": true
+        },
+        "text_generation": {
+          "detail": "READY",
+          "latency_ms": 1925,
+          "passed": true
+        },
+        "tool_calling": {
+          "detail": "[{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Paris\"}}]",
+          "latency_ms": 634,
+          "passed": true
+        }
+      }
+    },
+    "qwen2.5vl:3b": {
+      "ollama_capabilities": [
+        "completion",
+        "vision"
+      ],
+      "probed_at": "2026-12-03T04:49:43+00:00",
+      "results": {
+        "document_processing": {
+          "detail": "{\n  \"invoice_number\": \"INV-2048\",\n  \"total\": 315.5\n}",
+          "latency_ms": 6543,
+          "passed": true
+        },
+        "image_understanding": {
+          "detail": "text: 7391 | scene: blue circle.",
+          "latency_ms": 7765,
+          "passed": true
+        },
+        "streaming": {
+          "detail": "10 chunks",
+          "latency_ms": 224,
+          "passed": true
+        },
+        "structured_output": {
+          "detail": "{\n  \"sum\": 42\n}",
+          "latency_ms": 284,
+          "passed": true
+        },
+        "text_generation": {
+          "detail": "READY",
+          "latency_ms": 3033,
+          "passed": true
+        }
+      }
+    },
+    "tesseract": {
+      "probed_at": "2026-12-03T04:49:43+00:00",
+      "results": {
+        "ocr": {
+          "detail": "CER 0.000, confidence 96.3",
+          "latency_ms": 119,
+          "passed": true
+        }
+      }
+    },
+    "whisper.cpp:base": {
+      "probed_at": "2026-12-03T04:49:43+00:00",
+      "results": {
+        "audio_transcription": {
+          "detail": "WER 0.00, language en: Please reset the password for my billing account before Friday.",
+          "latency_ms": 4492,
+          "passed": true
+        }
+      }
+    }
+  },
+  "note": "One fixed synthetic input per capability with a known answer. A pass shows the capability works on this machine, not how reliably."
+}

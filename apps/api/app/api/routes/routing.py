@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.api.authz import CurrentUser, owned_workflow_ids
 from app.db.postgres import get_db
+from app.db.redis import get_redis
 from app.schemas.routing import RoutingStatResponse
 from app.services import model_catalog, routing_service
 
@@ -17,6 +18,13 @@ router = APIRouter(tags=["routing"])
 def list_models(user: CurrentUser) -> dict:
     """Configured model roles and provider availability (no secrets)."""
     return model_catalog.catalog()
+
+
+@router.get("/models/capabilities")
+def model_capabilities(user: CurrentUser, redis_client=Depends(get_redis)) -> dict:  # noqa: ANN001
+    """What the live workers can actually run: models and local processors,
+    per capability, verified by recorded probes (docs/multimodal)."""
+    return model_catalog.capabilities(redis_client)
 
 
 @router.get("/routing/stats", response_model=list[RoutingStatResponse])

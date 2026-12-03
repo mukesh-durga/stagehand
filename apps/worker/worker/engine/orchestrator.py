@@ -23,6 +23,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError, InterfaceError, OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -52,7 +53,7 @@ from worker.engine.run_store import CancelRequestedError, Lease, LeaseLostError,
 from worker.engine.trace_emitter import TraceEmitter
 from worker.engine.workflow_loader import load_workflow_version
 from worker.engine.workflow_validator import validate_graph
-from worker.models import WorkflowRun
+from worker.models import Workflow, WorkflowRun
 from worker.usage import build_usage_events, record_run_usage
 
 logger = logging.getLogger(__name__)
@@ -562,6 +563,7 @@ def _run_owned(
         version = load_workflow_version(db, run.workflow_version_id)
         graph = version.graph_json
         validate_graph(graph)
+        owner = store.use(lambda s: s.scalar(select(Workflow.owner_id).where(Workflow.id == run.workflow_id)))
 
         context = ExecutionContext(
             run_id=str(run.id),
@@ -584,6 +586,7 @@ def _run_owned(
             cancel_event=lease.halt,
             max_concurrency=limits.max_concurrency,
             retry_budget=RetryBudget(settings.max_retries_per_run),
+            owner_id=str(owner) if owner else None,
         )
         output = execute_graph(graph, context, emitter)
         faults.hit("before_complete")

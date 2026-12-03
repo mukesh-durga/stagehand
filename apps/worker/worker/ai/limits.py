@@ -24,6 +24,10 @@ def _limit_for(kind: str) -> int:
     s = get_settings()
     return {
         "ollama": s.ollama_max_concurrency,
+        # Heavy local work: a vision model, whisper.cpp, Tesseract (Phase 41-43).
+        "ollama-vision": s.vision_max_concurrency,
+        "whisper": s.whisper_max_concurrency,
+        "ocr": s.ocr_max_concurrency,
         "openai": s.openai_max_concurrency,
     }.get(kind, s.default_provider_max_concurrency)
 
