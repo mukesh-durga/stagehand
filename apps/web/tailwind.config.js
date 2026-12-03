@@ -119,6 +119,15 @@ export default {
           "50%": { transform: "translate3d(2%, -1.5%, 0) scale(1.06)" },
         },
         "sweep": { from: { transform: "translateX(-100%)" }, to: { transform: "translateX(100%)" } },
+        // A reading line passing down an icon chip while a media step is processing a file.
+        "scan": {
+          "0%, 100%": { transform: "translateY(0)", opacity: "0.25" },
+          "50%": { transform: "translateY(var(--scan, 26px))", opacity: "1" },
+        },
+        // Level bars while speech is being transcribed.
+        "eq": { "0%, 100%": { transform: "scaleY(0.3)" }, "50%": { transform: "scaleY(1)" } },
+        // An indeterminate progress bar (uploads report no byte progress).
+        "indeterminate": { from: { transform: "translateX(-110%)" }, to: { transform: "translateX(310%)" } },
       },
       animation: {
         "fade-in": "fade-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both",
@@ -136,6 +145,9 @@ export default {
         "draw-line": "draw-line 900ms cubic-bezier(0.16, 1, 0.3, 1) both",
         "aurora-drift": "aurora-drift 18s ease-in-out infinite",
         sweep: "sweep 1.6s cubic-bezier(0.45, 0, 0.2, 1) infinite",
+        scan: "scan 1.5s cubic-bezier(0.45, 0, 0.2, 1) infinite",
+        eq: "eq 0.9s ease-in-out infinite",
+        indeterminate: "indeterminate 1.4s cubic-bezier(0.45, 0, 0.2, 1) infinite",
       },
     },
   },
