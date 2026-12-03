@@ -423,6 +423,11 @@
 /* ------------------------------------------------------------------ */
 /* Reduced motion: keep state changes, drop movement.                  */
 /* ------------------------------------------------------------------ */
+/* Looping animations stop while their container is off screen (set by useOnScreen). */
+[data-offscreen="true"] * {
+  animation-play-state: paused !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-reveal="pending"] {
     opacity: 1;

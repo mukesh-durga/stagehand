@@ -184,7 +184,7 @@ export function StreamLanes() {
   const lanes = [40, 76];
   const workers = [22, 58, 94];
   return (
-    <div ref={ref}>
+    <div ref={ref} data-offscreen={!visible}>
       <svg viewBox="0 0 320 120" className="w-full" role="img"
            aria-label="Illustration: runs wait on two Redis stream lanes, standard and long; any worker in the consumer group claims the next run with a lease.">
         <text x="0" y="14" className="fill-subtle font-mono text-[8.5px] uppercase tracking-[0.14em]">redis streams</text>

@@ -15,14 +15,13 @@ import type { BillingStatus, UsageEvent, UsageSummary } from "@/types";
 import { usd } from "@/lib/format";
 import { useModelCatalog } from "@/hooks/useModelCatalog";
 
-function MetricCard({ title, value }: { title: string; value: React.ReactNode }) {
+function Metric({ title, value, hint }: { title: string; value: React.ReactNode; hint?: string }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <span className="text-lg font-semibold text-foreground">{value}</span>
-      </CardHeader>
-    </Card>
+    <div className="flex min-w-0 flex-col gap-1 px-5 py-4">
+      <dt className="text-xs text-muted-foreground">{title}</dt>
+      <dd className="font-mono text-2xl font-medium tabular-nums tracking-tight text-foreground">{value}</dd>
+      {hint && <span className="text-2xs text-subtle">{hint}</span>}
+    </div>
   );
 }
 
@@ -108,20 +107,24 @@ export function UsagePage() {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
-            <MetricCard title="Runs" value={summary.total_runs} />
-            <MetricCard title="Model calls" value={summary.total_model_calls} />
-            <MetricCard title="Tool calls" value={summary.total_tool_calls} />
-            <MetricCard title="Total tokens" value={summary.total_tokens} />
-            <MetricCard
-              title={catalog?.provider_mode === "ollama" && summary.total_estimated_cost_usd === 0
-                ? "Model cost (local)"
-                : catalog?.provider_mode === "mock" ? "Simulated cost" : "Est. cost"}
-              value={catalog?.provider_mode === "ollama" && summary.total_estimated_cost_usd === 0
-                ? "Free"
-                : usd(summary.total_estimated_cost_usd)}
-            />
-          </div>
+          <Card>
+            <dl className="grid grid-cols-2 divide-border max-lg:[&>*:nth-child(n+3)]:border-t max-lg:[&>*:nth-child(even)]:border-l lg:grid-cols-5 lg:divide-x">
+              <Metric title="Runs" value={summary.total_runs.toLocaleString()} />
+              <Metric title="Model calls" value={summary.total_model_calls.toLocaleString()} />
+              <Metric title="Tool calls" value={summary.total_tool_calls.toLocaleString()} />
+              <Metric title="Total tokens" value={summary.total_tokens.toLocaleString()}
+                      hint={`${summary.total_input_tokens.toLocaleString()} in · ${summary.total_output_tokens.toLocaleString()} out`} />
+              <Metric
+                title={catalog?.provider_mode === "ollama" && summary.total_estimated_cost_usd === 0
+                  ? "Model cost (local)"
+                  : catalog?.provider_mode === "mock" ? "Simulated cost" : "Est. cost"}
+                value={catalog?.provider_mode === "ollama" && summary.total_estimated_cost_usd === 0
+                  ? "Free"
+                  : usd(summary.total_estimated_cost_usd)}
+                hint={catalog?.provider_mode === "ollama" && summary.total_estimated_cost_usd === 0 ? "local inference, no API charge" : undefined}
+              />
+            </dl>
+          </Card>
 
           {/* Billing card */}
           {billing && (

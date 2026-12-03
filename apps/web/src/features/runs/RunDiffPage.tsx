@@ -164,7 +164,7 @@ export function RunDiffPage() {
       )}
 
       {/* Summary cards */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-7">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 2xl:grid-cols-7">
         <ChangeCard title="Status" value={yesNo(summary.status_changed)} changed={summary.status_changed} />
         <ChangeCard
           title="Latency Δ"

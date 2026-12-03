@@ -35,7 +35,7 @@ export function NodeConfigPanel({ node, onChange, onDelete }: NodeConfigPanelPro
   const catalog = useModelCatalog();
   if (!node) {
     return (
-      <aside className="panel hidden w-80 shrink-0 flex-col items-center justify-center gap-3 p-6 text-center lg:flex">
+      <aside className="panel hidden w-80 shrink-0 flex-col items-center justify-center gap-3 p-6 text-center 2xl:flex">
         <span className="flex size-10 items-center justify-center rounded-xl border border-border bg-surface-raised text-subtle shadow-e1">
           <MousePointerClick className="size-5" aria-hidden="true" />
         </span>
@@ -61,7 +61,7 @@ export function NodeConfigPanel({ node, onChange, onDelete }: NodeConfigPanelPro
           <meta.icon className="size-4" aria-hidden="true" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="index-label"><b className="!text-kind">Inspector</b><span aria-hidden="true">/</span>{node.id}</span>
+          <span className="index-label min-w-0"><b className="!text-kind">Inspector</b><span aria-hidden="true">/</span><span className="truncate" title={node.id}>{node.id}</span></span>
           <span className="truncate text-sm font-medium">{meta.label} node</span>
         </div>
         <Button size="icon" variant="ghost" onClick={() => onDelete(node.id)} title="Delete node">

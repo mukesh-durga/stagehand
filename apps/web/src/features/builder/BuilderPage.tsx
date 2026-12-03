@@ -38,6 +38,7 @@ import type {
 } from "@/types";
 
 import { BuilderTopBar } from "./BuilderTopBar";
+import { CanvasMenu, type CanvasMenuTarget } from "./CanvasMenu";
 import { CustomNode } from "./CustomNode";
 import { fromWorkflowGraph, toWorkflowGraph, type BuilderEdge, type BuilderNode } from "./graph";
 import { LiveTracePanel } from "./LiveTracePanel";
@@ -67,6 +68,7 @@ const SHORTCUTS: [string[], string][] = [
   [["mod", "D"], "Duplicate the selected node"],
   [["⌫"], "Delete the selected node or edge"],
   [["F"], "Fit the graph to the view"],
+  [["Right-click"], "Open the menu for a node or for the canvas"],
   [["Esc"], "Clear the selection"],
   [["?"], "Show these shortcuts"],
 ];
@@ -342,8 +344,8 @@ export function BuilderPage() {
     [handleAddNode],
   );
 
-  const handleDuplicate = useCallback(() => {
-    const src = nodes.find((n) => n.id === selectedNodeId);
+  const handleDuplicate = useCallback((nodeId?: string) => {
+    const src = nodes.find((n) => n.id === (nodeId ?? selectedNodeId));
     if (!src) return;
     const id = `${src.type}-${crypto.randomUUID().slice(0, 8)}`;
     setNodes((nds) => [
@@ -358,6 +360,18 @@ export function BuilderPage() {
     ]);
     setSelectedNodeId(id);
   }, [nodes, selectedNodeId, setNodes, setSelectedNodeId]);
+
+  // Right-click menu, positioned inside the canvas box.
+  const canvasBox = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState<CanvasMenuTarget | null>(null);
+  const openMenu = useCallback((e: MouseEvent | React.MouseEvent, nodeId?: string) => {
+    const box = canvasBox.current?.getBoundingClientRect();
+    if (!box) return;
+    e.preventDefault();
+    const p = flow.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+    setMenu({ x: e.clientX - box.left, y: e.clientY - box.top, nodeId, flow: p ? { x: p.x - 94, y: p.y - 24 } : undefined });
+  }, []);
+  const closeMenu = useCallback(() => setMenu(null), []);
 
   const handleConfigChange = useCallback(
     (patch: Partial<WorkflowNodeConfig>) => {
@@ -487,7 +501,7 @@ export function BuilderPage() {
       <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
         <NodeSidebar onAddNode={handleAddNode} />
 
-        <div className="canvas-surface relative h-[60vh] min-h-[22rem] min-w-0 flex-none overflow-hidden rounded-xl border border-border shadow-panel lg:h-auto lg:min-h-0 lg:flex-1" onDragOver={onDragOver} onDrop={onDrop}>
+        <div ref={canvasBox} className="canvas-surface relative h-[60vh] min-h-[22rem] min-w-0 flex-none overflow-hidden rounded-xl border border-border shadow-panel lg:h-auto lg:min-h-0 lg:flex-1" onDragOver={onDragOver} onDrop={onDrop}>
           {loading ? (
             <div className="flex h-full items-center justify-center text-muted-foreground">
               <Loader2 className="h-5 w-5 animate-spin" />
@@ -503,6 +517,9 @@ export function BuilderPage() {
               onConnect={onConnect}
               onNodeClick={(_, node) => setSelectedNodeId(node.id)}
               onPaneClick={() => setSelectedNodeId(null)}
+              onNodeContextMenu={(e, node) => { setSelectedNodeId(node.id); openMenu(e, node.id); }}
+              onPaneContextMenu={(e) => openMenu(e)}
+              onMoveStart={closeMenu}
               onInit={(instance) => { flow.current = instance; }}
               fitView
               fitViewOptions={{ padding: 0.2, maxZoom: 1.2 }}
@@ -514,6 +531,16 @@ export function BuilderPage() {
               <MiniMap className="max-md:!hidden" pannable zoomable nodeStrokeWidth={0} nodeBorderRadius={6}
                        nodeColor={(n) => `hsl(var(--node-${n.type ?? "agent"}) / 0.75)`} style={{ width: 160, height: 104 }} />
             </ReactFlow>
+          )}
+          {menu && (
+            <CanvasMenu
+              target={menu}
+              onClose={closeMenu}
+              onAdd={handleAddNode}
+              onDuplicate={handleDuplicate}
+              onDelete={handleDeleteNode}
+              onFit={() => flow.current?.fitView({ padding: 0.2, duration: 300 })}
+            />
           )}
           {!loading && nodes.length === 0 && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">

@@ -115,7 +115,7 @@ export function HeroRuntime({ className }: { className?: string }) {
   const flowing = visible && !reduced;
 
   return (
-    <div ref={root} className={cn("relative overflow-hidden rounded-2xl border border-white/[0.08] bg-surface-sunken/85 shadow-e3 backdrop-blur-xl", className)}>
+    <div ref={root} data-offscreen={!visible} className={cn("relative overflow-hidden rounded-2xl border border-white/[0.08] bg-surface-sunken/85 shadow-e3 backdrop-blur-xl", className)}>
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
       <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2">

@@ -69,7 +69,7 @@ function DemoCard({ letter, title, icon, summary, shows, children, testId }: {
           {shows.map((s) => <li key={s}><Badge variant="outline">{s}</Badge></li>)}
         </ul>
       </CardHeader>
-      <CardContent className="mt-auto flex flex-col gap-4">{children}</CardContent>
+      <CardContent className="flex flex-col gap-4">{children}</CardContent>
     </Card>
   );
 }

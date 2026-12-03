@@ -29,6 +29,8 @@ function Stat({ label, value, tone }: { label: string; value: React.ReactNode; t
 }
 
 /** Operations: queue saturation, worker liveness, run health, providers, routing. */
+const hourLabel = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric" });
+
 export function OpsPage() {
   const [data, setData] = useState<OpsOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -69,6 +71,8 @@ export function OpsPage() {
   const { queue, runs, workers, trend, providers, routing } = data;
   const sat = queue?.capacity.saturation ?? 0;
   const maxTrend = Math.max(1, ...trend.map((t) => t.completed + t.not_completed));
+  const scored = routing.filter((r) => r.pulls > 0);
+  const unscored = routing.length - scored.length;
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
@@ -185,18 +189,35 @@ export function OpsPage() {
           </div>
           {trend.length > 0 && (
             <div>
-              <span className="text-xs text-muted-foreground">Finished runs per hour</span>
-              <div className="mt-1 flex h-20 items-end gap-1" role="img" aria-label="Runs finished per hour">
-                {trend.map((t) => (
-                  <div
-                    key={t.hour}
-                    className="flex flex-1 flex-col justify-end"
-                    title={`${new Date(t.hour).toLocaleString()}: ${t.completed} completed, ${t.not_completed} other`}
-                  >
-                    <div className="bg-destructive/60" style={{ height: `${(t.not_completed / maxTrend) * 80}px` }} />
-                    <div className="bg-success" style={{ height: `${(t.completed / maxTrend) * 80}px` }} />
-                  </div>
-                ))}
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs text-muted-foreground">Finished runs per hour</span>
+                <span className="flex items-center gap-3 text-2xs text-subtle">
+                  <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-success" />completed</span>
+                  <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-destructive/70" />other</span>
+                </span>
+              </div>
+              {/* One column per hour that had runs; columns keep a fixed width however few there are. */}
+              <ul className="mt-2 flex h-28 items-end gap-1.5 border-b border-border" aria-label="Runs finished per hour">
+                {trend.map((t) => {
+                  const total = t.completed + t.not_completed;
+                  return (
+                    <li
+                      key={t.hour}
+                      className="group flex h-full w-full max-w-9 flex-col items-center justify-end gap-1"
+                      title={`${new Date(t.hour).toLocaleString()}: ${t.completed} completed, ${t.not_completed} other`}
+                    >
+                      <span className="font-mono text-2xs tabular-nums text-muted-foreground">{total}</span>
+                      <span className="flex w-full flex-col justify-end gap-0.5 overflow-hidden rounded-t-[4px]" style={{ height: `${Math.max(3, (total / maxTrend) * 80)}px` }}>
+                        {t.not_completed > 0 && <span className="bg-destructive/70" style={{ flexGrow: t.not_completed }} />}
+                        {t.completed > 0 && <span className="bg-success/85 transition-colors group-hover:bg-success" style={{ flexGrow: t.completed }} />}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="mt-1 flex justify-between font-mono text-2xs text-subtle">
+                <span>{hourLabel(trend[0].hour)}</span>
+                {trend.length > 1 && <span>{hourLabel(trend[trend.length - 1].hour)}</span>}
               </div>
             </div>
           )}
@@ -249,19 +270,28 @@ export function OpsPage() {
             {routing.length === 0 ? (
               <span className="text-sm text-muted-foreground">No routing feedback yet.</span>
             ) : (
-              <ul className="flex flex-col gap-1 text-xs">
-                {routing.map((r) => (
-                  <li key={`${r.route_key}:${r.model}`} className="flex items-center gap-2">
-                    <Badge variant="muted">{r.model}</Badge>
-                    <span className="truncate font-mono text-muted-foreground">
-                      {r.route_key.split(":").slice(-1)[0]}
-                    </span>
-                    <span className="ml-auto">
-                      {r.pulls} pulls · reward {r.avg_reward.toFixed(3)} · quality {r.avg_quality.toFixed(3)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <div className="flex flex-col gap-3">
+                {scored.length > 0 && (
+                  <ul className="flex flex-col gap-1.5 text-xs">
+                    {scored.map((r) => (
+                      <li key={`${r.route_key}:${r.model}`} className="flex items-center gap-2">
+                        <Badge variant="muted">{r.model}</Badge>
+                        <span className="truncate font-mono text-muted-foreground">
+                          {r.route_key.split(":").slice(-1)[0]}
+                        </span>
+                        <span className="ml-auto whitespace-nowrap font-mono tabular-nums">
+                          {r.pulls} pulls · reward {r.avg_reward.toFixed(3)} · quality {r.avg_quality.toFixed(3)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {unscored > 0 && (
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {unscored} model and route {unscored === 1 ? "pair has" : "pairs have"} been chosen but not scored yet. A reward is recorded when a run is evaluated.
+                  </p>
+                )}
+              </div>
             )}
           </CardContent>
         </Card>

@@ -88,13 +88,13 @@ function RunSpotlight({ run, name }: { run: WorkflowRun; name: string }) {
           <Link to={`/runs/${run.id}`} className="inline-flex items-center gap-1 font-sans text-accent-foreground hover:underline">Open debugger <ArrowUpRight className="size-3" /></Link>
         </span>
       </div>
-      <div className="grid lg:grid-cols-[1fr_260px]">
+      <div className="grid 2xl:grid-cols-[1fr_260px]">
         <div className="min-w-0 p-3">
           <Suspense fallback={<Skeleton className="h-[316px] w-full rounded-lg" />}>
             <RunGraph run={run} states={trace.states} selected={null} onSelect={() => undefined} height={316} legend={false} />
           </Suspense>
         </div>
-        <div className="flex flex-col border-t border-border lg:border-l lg:border-t-0">
+        <div className="flex flex-col border-t border-border 2xl:border-l 2xl:border-t-0">
           <ol className="flex flex-1 flex-col gap-0.5 p-3" aria-label="Steps of this run">
             {trace.historyLoading && steps.length === 0 && <li><LoadingBlock label="Loading steps" rows={3} /></li>}
             {!trace.historyLoading && steps.length === 0 && <li className="px-2 py-3 text-xs text-subtle">{live ? "Waiting for the first step…" : "No steps were recorded for this run."}</li>}

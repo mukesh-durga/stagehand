@@ -443,7 +443,7 @@ export function RunDetailPage() {
         </ul>
       </nav>
 
-      <Section id="story" title="What happened">
+      <Section id="story" title="Story">
         <RunExplanation items={explanations} onSelectNode={selectNode} />
         <ExecutionSummaryCard summary={summary} />
       </Section>

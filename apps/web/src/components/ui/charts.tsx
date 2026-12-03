@@ -146,7 +146,8 @@ export function LineChart({ labels, series, height = 200, unit, area = true, cap
                 {area && series.length === 1 && d && (
                   <path d={`${d}L${x(last)},${y(0)}L${x(s.values.findIndex((v) => v != null))},${y(0)}Z`} fill={color} fillOpacity="0.1" />
                 )}
-                <path d={d} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" className="chart-line" />
+                {/* pathLength normalises the dash so the line draws in once, whatever its length */}
+                <path d={d} pathLength={1} strokeDasharray={1} style={{ "--len": 1 } as React.CSSProperties} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" className="animate-draw-line" />
                 {last >= 0 && <circle cx={x(last)} cy={y(s.values[last] as number)} r="4" fill={color} stroke="hsl(var(--surface))" strokeWidth="2" />}
               </g>
             );
@@ -196,7 +197,7 @@ export function BarList({ items, unit, caption, color = SERIES[0], className, ma
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-overlay">
             <div
-              className="h-full origin-left rounded-full transition-[width] duration-slower ease-out"
+              className="h-full origin-left animate-bar-grow rounded-full transition-[width] duration-slower ease-out"
               style={{ width: `${Math.max(0, Math.min(100, (it.value / max) * 100))}%`, background: color }}
             />
           </div>

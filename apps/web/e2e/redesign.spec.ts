@@ -9,7 +9,28 @@ import { agent, apiCreateRun, apiCreateWorkflow, apiSignup, edge, expectRunStatu
  * violations fail the test.
  */
 
+/**
+ * Contrast is measured on what a reader ends up seeing, so first bring
+ * scroll-revealed sections into view and let entrance animations finish
+ * (a half-faded element reads as low contrast).
+ */
+async function settle(page: Page) {
+  await page.evaluate(async () => {
+    const top = window.scrollY;
+    for (let y = 0; y < document.documentElement.scrollHeight; y += 400) {
+      window.scrollTo(0, y);
+      await new Promise((r) => setTimeout(r, 60));
+    }
+    window.scrollTo(0, top);
+  });
+  // Polled with evaluate: the app's Content Security Policy forbids the eval that waitForFunction needs.
+  await expect.poll(() => page.evaluate(() =>
+    document.querySelector('[data-reveal="pending"]') === null &&
+    document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity)), { timeout: 10_000 }).toBe(true);
+}
+
 async function axe(page: Page, exclude: string[] = []) {
+  await settle(page);
   let builder = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]);
   for (const sel of exclude) builder = builder.exclude(sel);
   const { violations } = await builder.analyze();
@@ -106,6 +127,40 @@ test("@smoke builder: drag from the palette, keyboard shortcuts, live validation
   await page.keyboard.press("ControlOrMeta+s");
   await expect(page.getByRole("alert")).toBeVisible();
   await axe(page, [".react-flow"]);
+});
+
+test("builder: the right-click menu adds, duplicates and deletes nodes", async ({ page }) => {
+  const account = await apiSignup("ctxmenu");
+  await signInUI(page, account);
+  await page.goto("/workflows/new");
+  const canvas = page.locator(".react-flow__pane");
+
+  // On empty canvas the menu adds a node where the pointer is.
+  await canvas.click({ button: "right", position: { x: 300, y: 220 } });
+  const menu = page.getByRole("menu", { name: "Canvas actions" });
+  await expect(menu).toBeVisible();
+  await menu.getByRole("menuitem", { name: /Agent/ }).click();
+  await expect(menu).toBeHidden();
+  await expect(page.locator(".react-flow__node-agent")).toHaveCount(1);
+
+  // On a node it duplicates, then deletes; the keyboard drives it too.
+  await page.locator(".react-flow__node-agent").first().click({ button: "right" });
+  const nodeMenu = page.getByRole("menu", { name: /Actions for agent-/ });
+  await expect(nodeMenu.getByRole("menuitem", { name: /Duplicate/ })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".react-flow__node-agent")).toHaveCount(2);
+  // The copy sits on top of the original and is the selected one.
+  await page.locator(".react-flow__node-agent.selected").click({ button: "right" });
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".react-flow__node-agent")).toHaveCount(1);
+
+  // Escape closes it without changing the graph.
+  await canvas.click({ button: "right", position: { x: 90, y: 90 } });
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(page.locator(".react-flow__node")).toHaveCount(1);
 });
 
 test("builder: an earlier version can be loaded onto the canvas", async ({ page }) => {

@@ -9,7 +9,7 @@ import { useState, type MouseEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { BudgetMeters, LeaseTimeline, LocalModels, RoutingResult, StreamLanes, ToolLoop, WebhookSnippet } from "@/features/public/landing/visuals";
-import { useReveal } from "@/hooks/useReveal";
+import { useOnScreen, useReveal } from "@/hooks/useReveal";
 import { REPO_URL } from "@/lib/config";
 import { cn } from "@/lib/utils";
 
@@ -138,10 +138,12 @@ function Proof() {
 
 function Architecture() {
   const { ref, props, seen } = useReveal<HTMLOListElement>(80);
+  // The rail's sweep only runs while the rail is on screen.
+  const rail = useOnScreen<HTMLLIElement>(0);
   return (
     <ol ref={ref} {...props} className="relative mt-14 grid gap-x-3 gap-y-8 sm:grid-cols-3 lg:grid-cols-6">
-      <li aria-hidden="true" className="pointer-events-none absolute inset-x-[8%] top-6 hidden h-px overflow-hidden bg-border lg:block">
-        <span className={cn("absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-violet to-transparent", seen && "motion-safe:animate-sweep")} />
+      <li ref={rail.ref} aria-hidden="true" className="pointer-events-none absolute inset-x-[8%] top-6 hidden h-px overflow-hidden bg-border lg:block">
+        <span className={cn("absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-violet to-transparent", seen && rail.visible && "motion-safe:animate-sweep")} />
       </li>
       {ARCH.map((a, i) => (
         <li key={a.name} className={cn("relative flex flex-col items-start gap-3 lg:items-center lg:text-center", a.kind)}>
