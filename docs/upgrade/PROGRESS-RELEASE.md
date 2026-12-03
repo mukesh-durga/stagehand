@@ -26,10 +26,10 @@ one onto the development commits ([history-map.tsv](../release/history-map.tsv))
 | 80 | Inspection, backup tag, sanitized replay, history verification | done | a041177 |
 | 81 | Redistribution-safe speech fixtures, speech evaluation re-run | done | 5061a0c |
 | 82 | Production startup guard, secret scan, dependency audit | done | fff42bf |
-| 83 | Release-candidate validation (suites, browser, real models, a11y) | done | this commit |
-| 84 | Public presentation review (README, landing, evidence) | | |
-| 85 | Deployment readiness (Oracle, existing site, Vercel) | | |
-| 86 | Release and deployment runbook | | |
+| 83 | Release-candidate validation (suites, browser, real models, a11y) | done | c57306e |
+| 84 | Public presentation review (README, landing, evidence) | done | cce152c |
+| 85 | Deployment readiness (Oracle, existing site, Vercel) | done | 4709ab6 |
+| 86 | Release and deployment runbook | done | this commit |
 | 87 | Equivalence report and handoff | | |
 
 ## Resume notes
