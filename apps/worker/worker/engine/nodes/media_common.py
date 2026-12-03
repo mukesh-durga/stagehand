@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from worker import artifacts
-from worker.ai import capability_router
+from worker.ai import capability_router, resource_router
 from worker.ai.content import ImagePart, UnsupportedContentError, encode_image, image_token_estimate
 from worker.ai.model_router import get_provider
 from worker.ai.providers.mock_provider import MockModelProvider
@@ -123,7 +123,13 @@ class VisionCall:
     response: Any
     metered: MeteredResult
     model: str
-    selection: capability_router.Selection
+    candidate: resource_router.Candidate
+    plan: resource_router.Plan
+
+    @property
+    def capability(self) -> str:
+        """State of the step's main capability on the model that answered."""
+        return self.candidate.capability_states.get(self.plan.required[0], "")
 
 
 def vision_call(*, node_id: str, context: ExecutionContext, text: str, images: ImageInputs,
@@ -134,13 +140,21 @@ def vision_call(*, node_id: str, context: ExecutionContext, text: str, images: I
                       response_format=response_format, label=label)
 
 
+def resource_mode(config: dict[str, Any], context: ExecutionContext) -> str:
+    return str(config.get("resourceMode") or (context.run_config or {}).get("resource_mode") or "free_only")
+
+
 def model_call(*, node_id: str, context: ExecutionContext, text: str, images: ImageInputs | None,
                config: dict[str, Any], response_format: Any = None, label: str = "model",
                model_key: str = "model", fallback_key: str = "fallbackModel") -> VisionCall:
-    """One capability-checked model call: with ``images`` it needs verified
-    image understanding (the vision role is preferred); without, verified text
-    generation (the strong role is preferred). Structured output adds its own
-    requirement. The fallback must meet the same requirements."""
+    """One capability-checked, resource-routed model call.
+
+    Candidates come from ``resource_router.plan`` (capability filter, then the
+    step's resource mode). They are tried in order only when one *cannot
+    serve*: its model is unavailable, or (``auto`` mode) the hosted-model
+    quota is exhausted, which moves the step to the user's authorised key.
+    Ordinary failures are retried, then go to the configured fallback model,
+    which must meet the same requirements on the same resource."""
     settings = get_settings()
     emitter = context.emitter
     required = (["image_understanding"] if images else ["text_generation"]) + (
@@ -149,57 +163,71 @@ def model_call(*, node_id: str, context: ExecutionContext, text: str, images: Im
     n_images = len(images.parts) if images else 0
     raw_pin = config.get(model_key)
     pinned = raw_pin.strip() if isinstance(raw_pin, str) and raw_pin.strip() else None
-    selection = capability_router.select(required, pinned=pinned, prefer_role="vision" if images else "strong")
+    mode = resource_mode(config, context)
+    credential_id = config.get("credentialId") or None
+    role = "vision" if images else "strong"
+    the_plan = resource_router.plan(required, mode=mode, owner_id=context.owner_id, credential_id=credential_id,
+                                    pinned=pinned, prefer_role=role)
     fallback_name = config.get(fallback_key)
     fallback = None
     if fallback_name:
-        # A fallback must also be able to see the images; otherwise refuse up front.
-        fallback = capability_router.select(required, pinned=str(fallback_name))
+        # The fallback must meet the same requirements, on the same resource.
+        first = the_plan.candidates[0]
+        fallback = resource_router.plan(
+            required, mode="byok_only" if first.resource == "byok" else "free_only", owner_id=context.owner_id,
+            credential_id=first.credential_id, pinned=str(fallback_name), prefer_role=role).candidates[0]
     if emitter is not None:
-        meta = selection.report()
-        meta.update(input_modalities=modalities, images=n_images,
-                    fallback_model=fallback.model if fallback else None)
-        emitter.emit("capability_filtered", "success", node_id=node_id, model_name=selection.model, metadata=meta)
+        meta = the_plan.report()
+        meta.update(input_modalities=modalities, images=n_images, fallback_model=fallback.model if fallback else None)
+        emitter.emit("capability_filtered", "success", node_id=node_id, model_name=the_plan.candidates[0].model,
+                     metadata=meta)
 
     max_tokens = int(config.get("maxTokens") or config.get("max_tokens") or 512)
     temperature = float(config.get("temperature", 0.1))
     max_retries = min(int(config.get("maxRetries", 1)), 5)
     timeout_ms = int(config.get("timeoutMs") or config.get("timeout_ms") or settings.vision_timeout_ms)
     max_side = settings.vision_max_image_side
-    provider = get_provider(settings)
-    if isinstance(provider, MockModelProvider):
-        provider.fail_times = int(config.get("failTimes") or 0)
-        provider.force_failure = bool(config.get("forceFailure") or False)
     loader = images.loader(context, max_side) if images else None
     messages: list[dict[str, Any]] = [{"role": "user", "content": (
         [{"type": "text", "text": text}, *images.parts] if images else text)}]
-    is_ollama = getattr(provider, "kind", "") == "ollama"
     attempt_n = {"n": 0}
 
-    def call(model: str, fallback_used: bool):  # type: ignore[no-untyped-def]
+    def prepare(cand: resource_router.Candidate) -> Any:
+        # Hosted models use this worker's configured provider; BYOK builds the
+        # credential's provider (authorised and opened now).
+        provider = get_provider(settings) if cand.resource == "free" else cand.build()
+        if isinstance(provider, MockModelProvider):
+            provider.fail_times = int(config.get("failTimes") or 0)
+            provider.force_failure = bool(config.get("forceFailure") or False)
+        return provider
+
+    def call(provider: Any, cand: resource_router.Candidate, fallback_used: bool):  # type: ignore[no-untyped-def]
+        is_ollama = getattr(provider, "kind", "") == "ollama"
+
         def attempt() -> MeteredResult:
             if context.cancel_event.is_set():
                 raise RunCancelledError("run cancelled before model call")
             extra: dict[str, Any] = {}
             if images:
                 extra["image_loader"] = loader
-            if is_ollama:
-                if images:
-                    extra["keep_alive"] = settings.vision_keep_alive
-                if response_format:
-                    extra["format"] = response_format
+            if is_ollama and images:
+                extra["keep_alive"] = settings.vision_keep_alive
+            if response_format and (is_ollama or cand.resource == "byok"):
+                extra["format"] = response_format
 
             def on_start() -> None:
                 if emitter is not None:
                     meta: dict[str, Any] = {"attempt": attempt_n["n"], "fallback": fallback_used,
                                             "input_modalities": modalities, "images": n_images,
-                                            "prompt_summary": text[:200]}
+                                            "prompt_summary": text[:200], "selected_resource": cand.resource}
+                    if cand.credential_id:
+                        meta.update(provider_kind=cand.provider, provider_connection_id=cand.credential_id)
                     if images:
                         meta.update(image_sources=images.sources, image_tokens_estimate=images.token_estimate,
                                     max_image_side=max_side)
-                    emitter.emit_model_called(node_id, model, metadata=meta)
+                    emitter.emit_model_called(node_id, cand.model, metadata=meta)
             return metered_generate(
-                context.budget, provider, model=model, messages=messages, temperature=temperature,
+                context.budget, provider, model=cand.model, messages=messages, temperature=temperature,
                 max_tokens=max_tokens, node_id=node_id, label=label, on_start=on_start,
                 slot_timeout_s=timeout_ms / 1000, slot_kind="ollama-vision" if (images and is_ollama) else None,
                 extra_input_tokens=images.token_estimate if images else 0, vision=bool(images), **extra)
@@ -208,37 +236,86 @@ def model_call(*, node_id: str, context: ExecutionContext, text: str, images: Im
     def on_retry(attempt: int, exc: BaseException, delay_ms: int) -> None:
         if emitter is not None:
             emitter.emit_retry_scheduled(node_id, attempt=attempt, max_retries=max_retries, reason=str(exc),
-                                         next_delay_ms=delay_ms, model_name=selection.model)
+                                         next_delay_ms=delay_ms, model_name=the_plan.candidates[0].model)
 
-    rm = RetryManager(RetryPolicy(max_retries=max_retries, timeout_ms=timeout_ms),
-                      on_attempt=lambda a: attempt_n.__setitem__("n", a), on_retry=on_retry,
-                      non_retryable=PERMANENT, retry_budget=context.retry_budget,
-                      cancel_event=context.cancel_event)
-    try:
-        metered = rm.run(call(selection.model, False))
-        used = selection.model
-    except PERMANENT:
-        raise
-    except Exception as exc:
-        if fallback is None:
+    metered = used = None
+    cands = the_plan.candidates
+    for i, cand in enumerate(cands):
+        rest = cands[i + 1:]
+        try:
+            provider = prepare(cand)
+            rm = RetryManager(RetryPolicy(max_retries=max_retries, timeout_ms=timeout_ms),
+                              on_attempt=lambda a: attempt_n.__setitem__("n", a), on_retry=on_retry,
+                              non_retryable=PERMANENT, retry_budget=context.retry_budget,
+                              cancel_event=context.cancel_event)
+            metered, used = rm.run(call(provider, cand, False)), cand
+            break
+        except QuotaExceededError as exc:
+            # Only a hosted-model quota moves an auto step to the user's own key.
+            if not (cand.resource == "free" and mode == "auto" and any(r.resource == "byok" for r in rest)):
+                raise
+            nxt = next(r for r in rest if r.resource == "byok")
+            _switched(emitter, node_id, cand, nxt, f"hosted-model quota exhausted: {exc}")
+            cands_left = [r for r in rest if r.resource == "byok"]
+            metered, used = _try_rest(cands_left, prepare, call, max_retries, timeout_ms, attempt_n, on_retry,
+                                      context, emitter, node_id)
+            break
+        except ModelNotAvailableError as exc:
+            if not rest:
+                raise
+            _switched(emitter, node_id, cand, rest[0], f"cannot serve: {exc}")
+            continue
+        except PERMANENT:
             raise
-        if emitter is not None:
-            emitter.emit_fallback_used(node_id, fallback_model=fallback.model, reason=str(exc))
-        fb = RetryManager(RetryPolicy(max_retries=0, timeout_ms=timeout_ms),
-                          on_attempt=lambda a: attempt_n.__setitem__("n", a), non_retryable=PERMANENT,
-                          cancel_event=context.cancel_event)
-        metered = fb.run(call(fallback.model, True))
-        used = fallback.model
+        except Exception as exc:
+            if fallback is None:
+                raise
+            if emitter is not None:
+                emitter.emit_fallback_used(node_id, fallback_model=fallback.model, reason=str(exc))
+            fb = RetryManager(RetryPolicy(max_retries=0, timeout_ms=timeout_ms),
+                              on_attempt=lambda a: attempt_n.__setitem__("n", a), non_retryable=PERMANENT,
+                              cancel_event=context.cancel_event)
+            metered, used = fb.run(call(prepare(fallback), fallback, True)), fallback
+            break
+    assert metered is not None and used is not None
     response = metered.response
     context.record_usage(node_id, input_tokens=response.input_tokens, output_tokens=response.output_tokens,
                          cost_usd=response.estimated_cost_usd)
     if emitter is not None:
         emitter.emit_model_completed(
-            node_id, response.model_name or used, input_tokens=response.input_tokens,
+            node_id, response.model_name or used.model, input_tokens=response.input_tokens,
             output_tokens=response.output_tokens, estimated_cost_usd=response.estimated_cost_usd,
             latency_ms=response.latency_ms, metadata={
                 "output_summary": (response.text or "")[:200], "cost_source": response.cost_source,
                 "usage_source": metered.usage_source, "input_modalities": modalities,
-                "images": n_images, "capability_state": selection.entry.state(required[0]),
+                "images": n_images, "capability_state": used.capability_states.get(required[0], ""),
+                "selected_resource": used.resource,
                 "reserved_tokens": metered.reserved_tokens, "budget": context.budget.snapshot().as_dict()})
-    return VisionCall(response, metered, used, selection)
+    return VisionCall(response, metered, used.model, used, the_plan)
+
+
+def _switched(emitter: Any, node_id: str, frm: resource_router.Candidate, to: resource_router.Candidate,
+              reason: str) -> None:
+    if emitter is not None:
+        emitter.emit("resource_switched", "success", node_id=node_id, model_name=to.model, metadata={
+            "from_model": frm.model, "from_resource": frm.resource, "selected_model": to.model,
+            "selected_resource": to.resource, "reason": reason[:300],
+            **({"provider_connection_id": to.credential_id} if to.credential_id else {})})
+
+
+def _try_rest(cands: list[resource_router.Candidate], prepare: Any, call: Any, max_retries: int, timeout_ms: int,
+              attempt_n: dict[str, int], on_retry: Any, context: ExecutionContext, emitter: Any,
+              node_id: str) -> tuple[MeteredResult, resource_router.Candidate]:
+    """Authorised BYOK candidates after a hosted quota ran out; unavailable ones are skipped."""
+    for j, cand in enumerate(cands):
+        try:
+            rm = RetryManager(RetryPolicy(max_retries=max_retries, timeout_ms=timeout_ms),
+                              on_attempt=lambda a: attempt_n.__setitem__("n", a), on_retry=on_retry,
+                              non_retryable=PERMANENT, retry_budget=context.retry_budget,
+                              cancel_event=context.cancel_event)
+            return rm.run(call(prepare(cand), cand, False)), cand
+        except ModelNotAvailableError as exc:
+            if j + 1 >= len(cands):
+                raise
+            _switched(emitter, node_id, cand, cands[j + 1], f"cannot serve: {exc}")
+    raise RuntimeError("unreachable")

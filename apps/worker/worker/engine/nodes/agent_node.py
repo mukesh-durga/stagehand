@@ -63,6 +63,62 @@ class AgentNode(NodeExecutor):
     def execute(
         self, node: dict[str, Any], context: ExecutionContext, node_input: Any
     ) -> Any:
+        """Resource routing (Phase 45c), then the model call.
+
+        ``resourceMode``: ``free_only`` (default) uses Stagehand-hosted models;
+        ``byok_only`` uses a credential the user enabled for automatic use;
+        ``auto`` uses hosted models and moves to such a credential only when
+        the hosted-model quota is exhausted or the hosted model is unavailable.
+        A step that names ``credentialId`` always uses exactly that credential.
+        """
+        config = node.get("config") or {}
+        if config.get("credentialId"):
+            return self._execute(node, context, node_input)
+        from worker.engine.nodes.media_common import resource_mode
+
+        mode = resource_mode(config, context)
+        if mode == "free_only":
+            return self._execute(node, context, node_input)
+        if mode == "byok_only":
+            return self._execute(self._with_credential(node, context, mode, None), context, node_input)
+        try:
+            return self._execute(node, context, node_input)
+        except (QuotaExceededError, ModelNotAvailableError) as exc:
+            if isinstance(exc, QuotaExceededError) and exc.scope.startswith("credential:"):
+                raise
+            try:
+                switched = self._with_credential(node, context, mode, exc)
+            except Exception:  # noqa: BLE001 - no authorised credential: the original error stands
+                raise exc from None
+            return self._execute(switched, context, node_input)
+
+    def _with_credential(self, node: dict[str, Any], context: ExecutionContext, mode: str,
+                         cause: BaseException | None) -> dict[str, Any]:
+        """The step, bound to the first credential authorised for automatic use."""
+        from worker.ai import resource_router
+
+        plan = resource_router.plan(["text_generation"], mode="byok_only", owner_id=context.owner_id)
+        cand = plan.candidates[0]
+        if context.emitter is not None:
+            meta = plan.report()
+            meta["resource_mode"] = mode
+            context.emitter.emit("capability_filtered", "success", node_id=node["id"], model_name=cand.model,
+                                 metadata=meta)
+            if cause is not None:
+                context.emitter.emit("resource_switched", "success", node_id=node["id"], model_name=cand.model,
+                                     metadata={"from_resource": "free", "selected_resource": "byok",
+                                               "selected_model": cand.model,
+                                               "provider_connection_id": cand.credential_id,
+                                               "reason": f"hosted models cannot serve: {cause}"[:300]})
+        cfg = dict(node.get("config") or {})
+        cfg["credentialId"] = cand.credential_id
+        cfg.pop("model", None)  # the credential's own default models apply
+        cfg.pop("fallbackModel", None)
+        return {**node, "config": cfg}
+
+    def _execute(
+        self, node: dict[str, Any], context: ExecutionContext, node_input: Any
+    ) -> Any:
         config = node.get("config") or {}
         node_id = node["id"]
         policy = config.get("modelPolicy") or config.get("model_policy") or "adaptive"

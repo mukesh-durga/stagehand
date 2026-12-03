@@ -51,7 +51,8 @@ class VisionNode(NodeExecutor):
             "model": result.model,
             "text": result.response.text,
             "images": images.sources,
-            "capability": result.selection.entry.state("image_understanding"),
+            "capability": result.capability,
+            "resource": result.candidate.resource,
         }
         if response_format:
             output["json"] = _parse_json(result.response.text)

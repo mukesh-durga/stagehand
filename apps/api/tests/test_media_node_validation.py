@@ -79,3 +79,10 @@ def test_retrieve_step_validation(client: TestClient) -> None:
                         ({"query": "x", "topK": 50}, "topK must be"), ({"query": "x", "minScore": 2}, "minScore")):
         resp = client.post("/workflows", json={"name": "r", "graph": _graph("retrieve", **cfg)})
         assert resp.status_code == 400 and needle in resp.json()["detail"], (cfg, resp.text)
+
+
+def test_resource_mode_is_checked(client: TestClient) -> None:
+    ok = client.post("/workflows", json={"name": "r", "graph": _graph("vision", resourceMode="auto")})
+    assert ok.status_code == 201
+    bad = client.post("/workflows", json={"name": "r", "graph": _graph("vision", resourceMode="cheapest")})
+    assert bad.status_code == 400 and "resourceMode" in bad.json()["detail"]

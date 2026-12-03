@@ -21,7 +21,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from worker.ai import capability_router
+from worker.ai import resource_router
 from worker.ai.content import UnsupportedContentError
 from worker.config import get_settings
 from worker.engine.context import ExecutionContext
@@ -64,11 +64,15 @@ class RetrieveNode(NodeExecutor):
         top_k = max(1, min(int(config.get("topK") or 4), 20))
         min_score = float(config.get("minScore", 0.3))
 
-        sel = capability_router.select(["embedding"], pinned=config.get("embeddingModel") or None,
-                                       prefer_role="embedding")
+        from worker.engine.nodes.media_common import resource_mode
+
+        plan = resource_router.plan(["embedding"], mode=resource_mode(config, context), owner_id=context.owner_id,
+                                    credential_id=config.get("credentialId") or None,
+                                    pinned=config.get("embeddingModel") or None, prefer_role="embedding")
+        sel = plan.candidates[0]
         if context.emitter is not None:
             context.emitter.emit("capability_filtered", "success", node_id=node_id, model_name=sel.model,
-                                 metadata={**sel.report(), "input_modalities": ["text"]})
+                                 metadata={**plan.report(), "input_modalities": ["text"]})
 
         refs = load_artifacts(node_id, config.get("artifacts"), context)
         if scope == "run" and not refs:

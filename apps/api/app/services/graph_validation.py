@@ -54,6 +54,7 @@ def validate_graph(graph: WorkflowGraph, owner_id: uuid.UUID | None = None) -> N
     _check_tools(nodes, owner_id)
     _check_agents(nodes)
     _check_media_nodes(nodes)
+    _check_resource_modes(nodes)
     _check_routers(nodes, edges)
 
 
@@ -148,6 +149,19 @@ _FIELD_TYPES = ("string", "number", "integer", "date", "boolean")
 _ARTIFACT_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _MEDIA_BOUNDS = {"maxPages": (1, 8), "maxTokens": (1, 8192), "maxRetries": (0, 5),
                  "timeoutMs": (1000, 600_000), "topK": (1, 20)}
+
+
+_RESOURCE_MODES = ("free_only", "byok_only", "auto")
+
+
+def _check_resource_modes(nodes: list) -> None:
+    """Which models a step may use: Stagehand-hosted, the user's own keys, or both."""
+    for n in nodes:
+        if n.type not in MEDIA_NODE_TYPES and n.type != NodeType.agent:
+            continue
+        mode = (n.config or {}).get("resourceMode")
+        if mode is not None and mode not in _RESOURCE_MODES:
+            raise GraphValidationError(f"Step '{n.id}': resourceMode must be one of {', '.join(_RESOURCE_MODES)}.")
 
 
 def _check_media_nodes(nodes: list) -> None:

@@ -120,7 +120,7 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 | 44 | Embeddings and retrieval (nomic-embed-text) | done (API 380, worker 496+4 skip; live test passed) | see git log |
 | 45a | Provider credentials (BYOK), encryption, connectivity tests | done (API 399, worker 504+5 skip; live BYOK via Ollama /v1) | see git log |
 | 45b | Quotas: per-user and global reservations | done (API 408, worker 512+5 skip) | see git log |
-| 45c | Capability- and resource-aware routing | | |
+| 45c | Capability- and resource-aware routing | done (API 409, worker 520+5 skip) | see git log |
 | 46 | Cross-modal DAG execution | | |
 | 47 | Multimodal evaluation | | |
 | 48 | Reference workflows A–D | | |
@@ -240,17 +240,28 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 - `docs/deployment/self-hosting.md` is referenced by the 429 options; write
   it in Phase 52.
 
+## Phase 45c notes
+
+- `worker/ai/resource_router.py`: candidates are hosted models (registry,
+  verified) plus BYOK credentials. A credential is authorised when the step
+  names it, or when the mode is `byok_only`/`auto` and the credential has
+  `auto_route`. Beyond plain text, a BYOK capability counts only if that model
+  passed the user's own probe (`models_json.probes`). Embeddings are hosted only.
+- `media_common.model_call` walks the plan: it moves on only on
+  ModelNotAvailableError or, in `auto`, on a hosted QuotaExceededError (traced
+  as `resource_switched`). Ordering guarantees that no platform model is tried
+  after a BYOK one. A fallback model must meet the same requirements on the
+  same resource.
+- Agent: `resourceMode` (step, or run_config `resource_mode`); `auto` re-runs
+  the step on an authorised credential when hosted models cannot serve it.
+  The default is `free_only`, so existing workflows are unchanged.
+- Trace dict keys must not contain "credential" (redaction); `byok:<label>`
+  is used instead.
+
 ## Exact next task
 
-Phase 45c: capability- and resource-aware routing. Resource mode per workflow
-run or step (`free_only` | `byok_only` | `auto`). Candidate set:
-- Stagehand-hosted registry models (free);
-- BYOK credentials: the owner's credentials with `auto_route` on, or the
-  credential named on the step.
-
-Filter by capability (verified only; a BYOK model is verified only by its own
-probe), then by mode, then apply the policy. Never pick a paid provider
-without authorization (`credentialId` on the step, or `auto` together with
-`auto_route` on the credential). Record `capability_filtered` with the
-resource mode and the excluded reasons; no secrets. Extend vision, document
-and retrieve to accept `credentialId`.
+Phase 46: cross-modal DAG execution. Save-time compatibility checks for
+multimodal edges (e.g. `{{transcribe.text}}` feeds an agent; a document
+node's fields feed a tool). Parallel branches over the same artifact share
+the derived cache (already content-addressed). Reference a graph that
+mixes all node kinds and run it end to end with real models.
