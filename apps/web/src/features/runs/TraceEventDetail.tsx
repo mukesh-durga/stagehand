@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import type { TraceEvent } from "@/types";
 
 import { eventKind } from "./eventStyle";
+import { MediaEventSummary } from "./MediaEventSummary";
 
 interface TraceEventDetailProps {
   event: TraceEvent;
@@ -35,6 +36,8 @@ export function TraceEventDetail({ event, onClose }: TraceEventDetailProps) {
           <X className="h-4 w-4" />
         </Button>
       </div>
+
+      <MediaEventSummary event={event} />
 
       <div className="flex flex-col divide-y divide-border">
         <Row label="event_id" value={event.event_id} />

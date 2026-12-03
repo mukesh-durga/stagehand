@@ -21,7 +21,7 @@ __all__ = ["QuotaExceededError", "charge_new_run", "charge_upload", "check_globa
 
 OPTIONS = [
     {"id": "wait", "label": "Wait for the daily reset (00:00 UTC)."},
-    {"id": "own_provider", "label": "Connect your own model provider key (Settings > Models and providers); "
+    {"id": "own_provider", "label": "Connect your own model provider key (Models and providers page); "
                                     "calls on it are billed by that provider and do not use Stagehand's model quota."},
     {"id": "self_host", "label": "Run Stagehand yourself with Docker Compose (docs/deployment/self-hosting.md); "
                                  "you choose the limits."},

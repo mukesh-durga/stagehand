@@ -35,6 +35,8 @@ class UsageSummaryResponse(BaseModel):
     cost_by_model: dict[str, float]
     cost_by_workflow: dict[str, float]
     usage_by_day: dict[str, int]
+    # model calls grouped by who charges for them (usage_service.CHARGE_CLASSES)
+    by_charge_class: dict[str, dict[str, Any]] = {}
 
 
 class BillingStatusResponse(BaseModel):

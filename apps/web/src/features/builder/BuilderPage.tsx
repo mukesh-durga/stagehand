@@ -31,6 +31,7 @@ import {
 import { executionSummary, type NodeStates } from "@/lib/runTrace";
 import { useBuilderStore } from "@/stores/builderStore";
 import type {
+  QuotaExceededBody,
   TraceEvent,
   WorkflowNodeConfig,
   WorkflowNodeType,
@@ -46,6 +47,7 @@ import { applyNodeStates, decorateEdges } from "./liveRun";
 import { edgeTypes } from "./FlowEdge";
 import { NODE_META, NODE_TYPES_ORDER } from "./nodeMeta";
 import { NodeConfigPanel } from "./NodeConfigPanel";
+import { artifactSlots } from "./RunArtifacts";
 import { NODE_DRAG_MIME, NodeSidebar } from "./NodeSidebar";
 import { validateWorkflow } from "./validation";
 import { useRunTrace } from "../runs/useRunTrace";
@@ -56,7 +58,16 @@ const nodeTypes: NodeTypes = {
   tool: CustomNode,
   router: CustomNode,
   output: CustomNode,
+  vision: CustomNode,
+  document: CustomNode,
+  transcribe: CustomNode,
+  retrieve: CustomNode,
 };
+
+function quotaBody(body: unknown): QuotaExceededBody | null {
+  const b = body as Partial<QuotaExceededBody> | null;
+  return b && typeof b === "object" && b.quota && Array.isArray(b.options) ? (b as QuotaExceededBody) : null;
+}
 
 /** Run statuses during which the builder offers Stop instead of a fresh Run. */
 const ACTIVE_RUN = new Set(["queued", "running", "recovered · running", "cancelling"]);
@@ -65,6 +76,7 @@ const SHORTCUTS: [string[], string][] = [
   [["mod", "S"], "Save the workflow (creates a new version)"],
   [["mod", "↵"], "Run with the current run input"],
   [["1", "–", "5"], "Add Input, Agent, Tool, Router or Output"],
+  [["6", "–", "9"], "Add Vision, Document, Transcribe or Retrieve"],
   [["mod", "D"], "Duplicate the selected node"],
   [["⌫"], "Delete the selected node or edge"],
   [["F"], "Fit the graph to the view"],
@@ -142,6 +154,7 @@ export function BuilderPage() {
   // Live validation and unsaved-change tracking.
   const graph = useMemo(() => toWorkflowGraph(nodes, edges), [nodes, edges]);
   const liveIssues = useMemo(() => validateWorkflow(workflowName, graph), [workflowName, graph]);
+  const slots = useMemo(() => artifactSlots(graph.nodes), [graph]);
   const dirty = savedSnapshot !== null && snapshotOf(workflowName, workflowDescription, nodes, edges) !== savedSnapshot;
 
   const handleSelectVersion = useCallback(
@@ -247,7 +260,7 @@ export function BuilderPage() {
     markAllWaiting();
     setRunStatus("queued");
     try {
-      const { runQuery, runMaxCostUsd, runMaxTokens, runMaxSeconds } = useBuilderStore.getState();
+      const { runQuery, runMaxCostUsd, runMaxTokens, runMaxSeconds, runArtifacts } = useBuilderStore.getState();
       const positive = (v: string) => {
         const n = Number(v);
         return v.trim() !== "" && Number.isFinite(n) && n > 0 ? n : undefined;
@@ -258,22 +271,32 @@ export function BuilderPage() {
         max_runtime_seconds: positive(runMaxSeconds) && Math.ceil(positive(runMaxSeconds)!),
       };
       const config = Object.fromEntries(Object.entries(limits).filter(([, v]) => v !== undefined));
+      // Only the names this graph reads are sent (as artifact ids, never content).
+      const wanted = new Set(slots.map((s) => s.name));
+      const artifacts = Object.fromEntries(Object.entries(runArtifacts).filter(([k]) => wanted.has(k)));
       const run = await createRun(
         workflowId,
-        { query: runQuery.trim() || "manual run from builder" },
+        {
+          query: runQuery.trim() || "manual run from builder",
+          ...(Object.keys(artifacts).length ? { artifacts } : {}),
+        },
         Object.keys(config).length ? config : undefined,
       );
       setRunId(run.id);
       setRunStatus((cur) => (cur === "queued" ? run.status : cur));
     } catch (err) {
       clearNodeRunStatuses();
-      // 429 = admission control: the queue is full; the message carries retry guidance.
-      setRunStatus(err instanceof ApiError && err.status === 429 ? "rejected: queue full" : "failed");
-      setValidationErrors([
-        err instanceof ApiError ? err.message : "Failed to start run.",
-      ]);
+      // 429 is either a daily quota (body.quota, with reset time and options) or
+      // admission control (the queue is full); both messages carry retry guidance.
+      const quota = err instanceof ApiError && err.status === 429 ? quotaBody(err.body) : null;
+      setRunStatus(err instanceof ApiError && err.status === 429 ? (quota ? "rejected: quota" : "rejected: queue full") : "failed");
+      setValidationErrors(
+        quota
+          ? [quota.detail, ...quota.options.map((o) => `Option: ${o.label}`)]
+          : [err instanceof ApiError ? err.message : "Failed to start run."],
+      );
     }
-  }, [workflowId, clearNodeRunStatuses, markAllWaiting, setValidationErrors]);
+  }, [workflowId, clearNodeRunStatuses, markAllWaiting, setValidationErrors, slots]);
 
   const handleCancelRun = useCallback(async () => {
     if (!runId) return;
@@ -466,7 +489,7 @@ export function BuilderPage() {
         if (e.key === "?") setShortcutsOpen(true);
         else if (e.key === "Escape") setSelectedNodeId(null);
         else if (e.key === "f" || e.key === "F") flow.current?.fitView({ padding: 0.2, duration: 300 });
-        else if (/^[1-5]$/.test(e.key)) k.handleAddNode(NODE_TYPES_ORDER[Number(e.key) - 1]);
+        else if (/^[1-9]$/.test(e.key)) k.handleAddNode(NODE_TYPES_ORDER[Number(e.key) - 1]);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -489,6 +512,7 @@ export function BuilderPage() {
         dirty={dirty}
         versions={versions}
         loadedVersion={loadedVersion}
+        artifactSlots={slots}
       />
 
       {loadError && (

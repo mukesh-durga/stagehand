@@ -124,7 +124,7 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 | 46 | Cross-modal DAG execution | done (API 410, worker 523+5 skip) | see git log |
 | 47 | Multimodal evaluation | done (worker 527+5 skip; results in evals/multimodal/README.md) | see git log |
 | 48 | Reference workflows A–D (+E BYOK switch) | done (API 411; 8 real runs, results in docs/workflows/multimodal.md) | see git log |
-| 49 | API and frontend (artifacts, nodes, providers, quotas, usage) | | |
+| 49 | API and frontend (artifacts, nodes, providers, quotas, usage) | done (API 413; web 84 unit, e2e multimodal 4/4, smoke 14/14) | see git log |
 | 50 | Security and reliability validation | | |
 | 51 | Final verification | | |
 | 52 | Deployment preparation and cost analysis (no deploy) | | |
@@ -275,21 +275,30 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 
 ## Exact next task
 
-Finish Phase 49 (frontend). The pieces are in the working tree:
-- Files page;
-- run artifacts;
-- media node forms;
-- providers page;
-- quota and usage panels;
-- media event and output views.
+Phase 50: security and reliability validation. Map every item of spec 2's test
+list, and the multimodal security rules, to an existing test, or add one:
 
-Next: restart the dev API on :8010, which has no reload, check each page in a
-browser with screenshots, run Playwright smoke, then commit.
+- credential isolation across tenants;
+- no plaintext key in responses, traces, Redis, logs or localStorage;
+- quota races, retries and recovery;
+- no silent free-to-paid routing;
+- uploads treated as data (prompt-injection text inside a document cannot add
+  tools);
+- path traversal and the size and type limits.
 
-Phase 49 is in progress in the working tree:
-- web types, API client and nodeMeta for the 4 media node types;
-- usage events classified by who charges (`charge_class` in metadata_json);
-- `by_charge_class` added to `/usage/summary`.
+Write `docs/multimodal/security.md` with the findings.
+
+Phase 49 notes:
+- Web pages: /files (upload, previews), /settings/providers (Models nav item)
+  and the Usage quota panel.
+- Builder: media nodes, the "Files n/m" run dialog and resource-mode fields.
+- Run page: media event summaries and media output views.
+- Usage events carry `charge_class` in metadata_json; `/usage/summary` returns
+  `by_charge_class`.
+- e2e: `apps/web/e2e/multimodal.spec.ts` (SCREENSHOTS=1 writes
+  docs/release/screenshots/multimodal-*.jpg). The e2e artifact store is now
+  e2e/.stack/artifacts.
+- The dev stack was restarted on the current code (`scripts/dev_stack.sh`).
 
 Phase 47 results (2026-12-03, M3 Pro 18 GB, synthetic data):
 

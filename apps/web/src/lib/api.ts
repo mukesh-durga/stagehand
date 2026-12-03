@@ -1,4 +1,11 @@
 import type {
+  Artifact,
+  ArtifactKind,
+  CredentialCreatePayload,
+  ModelCapabilities,
+  ProviderCatalogEntry,
+  ProviderCredential,
+  QuotaStatus,
   AuthSessionInfo,
   AuthUser,
   BillingStatus,
@@ -40,11 +47,14 @@ const COOKIE_PATHS = new Set(["/auth/signup", "/auth/signin", "/auth/refresh", "
 /** Error carrying the HTTP status and the backend's `detail` message. */
 export class ApiError extends Error {
   status: number;
+  /** The parsed error body, when JSON (e.g. a 429 quota body with reset time and options). */
+  body: unknown;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, body?: unknown) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.body = body;
   }
 }
 
@@ -63,7 +73,8 @@ async function send(path: string, options: RequestInit = {}, retried = false): P
   const token = cookieAuth ? getToken() : await ensureAccessToken();
   const headers: Record<string, string> = {
     Accept: "application/json",
-    "Content-Type": "application/json",
+    // FormData sets its own multipart boundary.
+    ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...((options.headers as Record<string, string> | undefined) ?? {}),
   };
@@ -87,22 +98,25 @@ async function send(path: string, options: RequestInit = {}, retried = false): P
 
   if (!res.ok) {
     let detail: string | undefined;
+    let body: unknown;
     try {
-      const body = await res.json();
-      if (typeof body.detail === "string") {
-        detail = body.detail;
-      } else if (body.detail && typeof body.detail.message === "string") {
+      body = await res.json();
+      const b = body as { detail?: unknown };
+      const d = b.detail as { message?: unknown } | string | { msg?: string }[] | undefined;
+      if (typeof d === "string") {
+        detail = d;
+      } else if (d && !Array.isArray(d) && typeof d.message === "string") {
         // Structured errors, e.g. 429 queue_full with retry guidance.
-        detail = body.detail.message;
-      } else if (Array.isArray(body.detail)) {
-        detail = body.detail
+        detail = d.message;
+      } else if (Array.isArray(d)) {
+        detail = d
           .map((d: { msg?: string }) => d.msg ?? JSON.stringify(d))
           .join("; ");
       }
     } catch {
       // ignore non-JSON error bodies
     }
-    throw new ApiError(res.status, detail ?? `Request failed (${res.status})`);
+    throw new ApiError(res.status, detail ?? `Request failed (${res.status})`, body);
   }
   return res;
 }
@@ -300,6 +314,11 @@ export function getModelCatalog(): Promise<ModelCatalog> {
   return request<ModelCatalog>("/models");
 }
 
+/** Per-model capability states (verified by a recorded probe, declared, simulated, failed). */
+export function getModelCapabilities(): Promise<ModelCapabilities> {
+  return request<ModelCapabilities>("/models/capabilities");
+}
+
 export function getRoutingStats(): Promise<RoutingStat[]> {
   return request<RoutingStat[]>("/routing/stats");
 }
@@ -346,4 +365,95 @@ export function createCheckoutSession(): Promise<CheckoutSession> {
   return request<CheckoutSession>("/billing/create-checkout-session", {
     method: "POST",
   });
+}
+
+// --- artifacts (Phase 40) ---
+
+export function uploadArtifact(file: File): Promise<Artifact> {
+  const form = new FormData();
+  form.append("file", file, file.name);
+  return request<Artifact>("/artifacts", { method: "POST", body: form });
+}
+
+export function listArtifacts(kind?: ArtifactKind): Promise<Artifact[]> {
+  return request<Artifact[]>(`/artifacts${kind ? `?kind=${kind}` : ""}`);
+}
+
+export function getArtifact(id: string): Promise<Artifact & Record<string, unknown>> {
+  return request<Artifact & Record<string, unknown>>(`/artifacts/${id}`);
+}
+
+export function deleteArtifact(id: string): Promise<void> {
+  return request<void>(`/artifacts/${id}`, { method: "DELETE" });
+}
+
+/**
+ * An artifact's preview (PNG) or content as a Blob. Fetched with the access
+ * token: the endpoints are owner-scoped, so a plain <img src> cannot load them.
+ */
+export async function fetchArtifactBlob(id: string, which: "preview" | "content"): Promise<Blob> {
+  const res = await send(`/artifacts/${id}/${which}`, { headers: { Accept: "*/*" } });
+  return res.blob();
+}
+
+// --- personal model providers (BYOK, Phase 45a) ---
+
+export function getProviderCatalog(): Promise<ProviderCatalogEntry[]> {
+  return request<ProviderCatalogEntry[]>("/providers/catalog");
+}
+
+export function listCredentials(): Promise<ProviderCredential[]> {
+  return request<ProviderCredential[]>("/providers/credentials");
+}
+
+export function getCredential(id: string): Promise<ProviderCredential> {
+  return request<ProviderCredential>(`/providers/credentials/${id}`);
+}
+
+/** The key travels once, in this request body; no response ever contains it. */
+export function createCredential(payload: CredentialCreatePayload): Promise<ProviderCredential> {
+  return request<ProviderCredential>("/providers/credentials", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export function updateCredential(
+  id: string,
+  payload: Partial<Pick<CredentialCreatePayload, "label" | "default_models" | "auto_route" | "daily_spend_limit_usd">>,
+): Promise<ProviderCredential> {
+  return request<ProviderCredential>(`/providers/credentials/${id}`, { method: "PATCH", body: JSON.stringify(payload) });
+}
+
+export function rotateCredential(id: string, apiKey: string): Promise<ProviderCredential> {
+  return request<ProviderCredential>(`/providers/credentials/${id}/rotate`, {
+    method: "POST",
+    body: JSON.stringify({ api_key: apiKey }),
+  });
+}
+
+export function revokeCredential(id: string): Promise<ProviderCredential> {
+  return request<ProviderCredential>(`/providers/credentials/${id}/revoke`, { method: "POST" });
+}
+
+export function deleteCredential(id: string): Promise<void> {
+  return request<void>(`/providers/credentials/${id}`, { method: "DELETE" });
+}
+
+/** Queue a worker-side connectivity test (lists models; no generation). */
+export function testCredential(id: string): Promise<{ task_id: string; status: string }> {
+  return request(`/providers/credentials/${id}/test`, { method: "POST" });
+}
+
+export function discoverModels(
+  id: string,
+  probeModels: string[] = [],
+): Promise<{ task_id: string; status: string }> {
+  return request(`/providers/credentials/${id}/discover`, {
+    method: "POST",
+    body: JSON.stringify({ probe_models: probeModels, confirm_provider_charges: probeModels.length > 0 }),
+  });
+}
+
+// --- quotas (Phase 45b) ---
+
+export function getQuotaStatus(): Promise<QuotaStatus> {
+  return request<QuotaStatus>("/usage/quotas");
 }

@@ -49,6 +49,7 @@ export function Sidebar({ onNavigate, onOpenPalette }: { onNavigate?: () => void
               <NavLink
                 key={to}
                 to={to}
+                end={to === "/settings"}
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   cn(

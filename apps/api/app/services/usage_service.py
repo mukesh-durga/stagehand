@@ -3,7 +3,7 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import func, select, true
+from sqlalchemy import case, func, select, true
 from sqlalchemy.orm import Session
 
 from app.db.models.run import WorkflowRun
@@ -13,15 +13,58 @@ from app.schemas.usage import UsageEventResponse, UsageSummaryResponse
 from app.services.diff_service import _rows_to_dicts
 
 
+# Who (if anyone) charges for a model call. The usage page keeps these apart:
+# local inference is free, simulated costs are not money, and estimated
+# provider charges are Stagehand's estimate of what *your* provider will bill.
+CHARGE_CLASSES = {
+    "local_free": "Local inference (no per-call charge)",
+    "simulated": "Simulated cost (mock provider, not money)",
+    "your_provider": "Your provider key (estimated; the provider bills you)",
+    "platform_provider": "Platform provider key (estimated)",
+    "unknown": "Price unknown",
+}
+
+
+def _meta(e: dict[str, Any]) -> dict[str, Any]:
+    m = e.get("metadata_json")
+    if isinstance(m, str):
+        import json
+
+        try:
+            m = json.loads(m) if m else {}
+        except ValueError:
+            m = {}
+    return m if isinstance(m, dict) else {}
+
+
+def charge_class(cost_source: str | None, provider_kind: str | None) -> str:
+    """Classify one model call from its trace metadata (``cost_source`` from
+    worker.ai.pricing; ``provider_kind`` is set only on BYOK calls)."""
+    if cost_source == "simulated":
+        return "simulated"
+    if cost_source == "local_compute" or provider_kind == "byok_local":
+        return "local_free"
+    if provider_kind:
+        return "your_provider"
+    if cost_source == "price_table":
+        return "platform_provider"
+    return "unknown"
+
+
 def _build_usage_events(
     run: WorkflowRun, trace_events: list[dict[str, Any]]
 ) -> list[UsageEvent]:
     """Build (not persist) usage events for a run from its trace events."""
     events: list[UsageEvent] = []
     model_cost_total = 0.0
+    called: dict[str, dict[str, Any]] = {}  # node -> metadata of its latest model_called
 
     for e in trace_events:
+        if e.get("event_type") == "model_called":
+            called[str(e.get("node_id") or "")] = _meta(e)
         if e.get("event_type") == "model_completed":
+            meta = _meta(e)
+            kind = called.get(str(e.get("node_id") or ""), {}).get("provider_kind")
             in_tok = int(e.get("input_tokens") or 0)
             out_tok = int(e.get("output_tokens") or 0)
             cost = float(e.get("estimated_cost_usd") or 0.0)
@@ -38,6 +81,12 @@ def _build_usage_events(
                     total_tokens=in_tok + out_tok,
                     estimated_cost_usd=cost,
                     quantity=1,
+                    metadata_json={
+                        "charge_class": charge_class(meta.get("cost_source"), kind),
+                        "cost_source": meta.get("cost_source"),
+                        "usage_source": meta.get("usage_source"),
+                        **({"provider_kind": kind} if kind else {}),
+                    },
                 )
             )
         elif e.get("event_type") == "tool_completed":
@@ -194,7 +243,24 @@ def get_usage_summary(db: Session, workflow_ids: Any = None) -> UsageSummaryResp
         ).all()
     }
 
+    cls = UsageEvent.metadata_json["charge_class"].astext
+    reported = UsageEvent.metadata_json["usage_source"].astext == "provider_reported"
+    by_charge_class = {
+        (c or "unclassified"): {
+            "label": CHARGE_CLASSES.get(c or "", "Recorded before charge classes existed"),
+            "calls": int(n), "tokens": int(t or 0), "estimated_cost_usd": round(float(cost or 0.0), 6),
+            "provider_reported_calls": int(rep or 0),
+        }
+        for c, n, t, cost, rep in db.execute(
+            select(cls, func.count(), func.sum(UsageEvent.total_tokens), func.sum(UsageEvent.estimated_cost_usd),
+                   func.sum(case((reported, 1), else_=0)))
+            .where(UsageEvent.event_type == "model_usage", scope)
+            .group_by(cls)
+        ).all()
+    }
+
     return UsageSummaryResponse(
+        by_charge_class=by_charge_class,
         total_runs=total_runs,
         total_model_calls=total_model_calls,
         total_tool_calls=total_tool_calls,

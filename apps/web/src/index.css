@@ -62,6 +62,12 @@
     --node-tool: 27 94% 62%;
     --node-router: 338 86% 68%;
     --node-output: 221 92% 70%;
+    /* multimodal steps (vision, document, transcribe, retrieve) share one hue */
+    --node-media: 290 76% 72%;
+    --node-vision: var(--node-media);
+    --node-document: var(--node-media);
+    --node-transcribe: var(--node-media);
+    --node-retrieve: var(--node-media);
 
     /* status */
     --success: 152 69% 46%;
@@ -210,6 +216,11 @@
   .kind-tool { --kind: var(--node-tool); }
   .kind-router { --kind: var(--node-router); }
   .kind-output { --kind: var(--node-output); }
+  .kind-media,
+  .kind-vision,
+  .kind-document,
+  .kind-transcribe,
+  .kind-retrieve { --kind: var(--node-media); }
   .kind-run { --kind: var(--subtle); }
   .kind-ok { --kind: var(--success); }
   .kind-warn { --kind: var(--warning); }

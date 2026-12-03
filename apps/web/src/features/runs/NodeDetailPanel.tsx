@@ -5,6 +5,8 @@ import { branchEvaluations, type NodeRunState, type ToolCall } from "@/lib/runTr
 import { cn } from "@/lib/utils";
 import { formatCost } from "@/lib/format";
 
+import { MediaOutputView } from "./MediaOutputView";
+
 const TOOL_TONE: Record<ToolCall["status"], string> = {
   running: "text-accent-foreground",
   completed: "text-success",
@@ -24,7 +26,12 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 /** Everything the trace says about one node: attempts, models, tools, branches. */
-export function NodeDetailPanel({ state, onClose }: { state: NodeRunState; onClose: () => void }) {
+export function NodeDetailPanel({ state, onClose, output }: {
+  state: NodeRunState;
+  onClose: () => void;
+  /** The step's checkpointed output, when known (multimodal steps render it). */
+  output?: unknown;
+}) {
   const s = state;
   return (
     <aside className="panel flex w-full shrink-0 animate-slide-in-right flex-col gap-3 overflow-auto p-4 lg:w-96"
@@ -65,6 +72,8 @@ export function NodeDetailPanel({ state, onClose }: { state: NodeRunState; onClo
           </Row>
         )}
       </div>
+
+      <MediaOutputView output={output} />
 
       {s.branch && (
         <div>

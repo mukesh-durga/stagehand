@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils";
 import { useBuilderStore } from "@/stores/builderStore";
 import type { WorkflowVersion } from "@/types";
 
+import { RunArtifacts, type ArtifactSlot } from "./RunArtifacts";
+
 interface BuilderTopBarProps {
   onSave: () => void;
   onBack: () => void;
@@ -26,13 +28,15 @@ interface BuilderTopBarProps {
   versions: WorkflowVersion[];
   /** Version whose graph is on the canvas (null for a new workflow). */
   loadedVersion: number | null;
+  /** Artifact names the graph's media steps read (empty when there are none). */
+  artifactSlots: ArtifactSlot[];
 }
 
 const mod = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 
 export function BuilderTopBar({
   onSave, onBack, onRun, onCancelRun, onShowShortcuts, onSelectVersion,
-  canRun, runActive, cancelling, issues, dirty, versions, loadedVersion,
+  canRun, runActive, cancelling, issues, dirty, versions, loadedVersion, artifactSlots,
 }: BuilderTopBarProps) {
   const {
     workflowName, workflowDescription, saveStatus, validationErrors,
@@ -138,6 +142,7 @@ export function BuilderTopBar({
           onChange={(e) => setRunQuery(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && canRun && !runActive) onRun(); }}
         />
+        {artifactSlots.length > 0 && <RunArtifacts slots={artifactSlots} />}
         <Input
           className="h-8 w-28"
           aria-label="Run cost limit (USD)"

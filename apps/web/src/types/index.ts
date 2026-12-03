@@ -52,3 +52,4 @@ export interface SigninPayload {
 }
 
 export * from "./workflow";
+export * from "./multimodal";

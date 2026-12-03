@@ -53,7 +53,11 @@ export const WorkflowThumb = memo(function WorkflowThumb({ graph, className }: {
   );
 });
 
-const KIND_NAMES: [string, string, string][] = [["agent", "agent", "agents"], ["tool", "tool", "tools"], ["router", "router", "routers"]];
+const KIND_NAMES: [string, string, string][] = [
+  ["agent", "agent", "agents"], ["tool", "tool", "tools"], ["router", "router", "routers"],
+  ["vision", "vision step", "vision steps"], ["document", "document step", "document steps"],
+  ["transcribe", "transcription", "transcriptions"], ["retrieve", "retrieval", "retrievals"],
+];
 
 /** "2 agents · 3 tools · 1 router" from the graph (inputs and outputs are implied). */
 export function describeGraph(graph: WorkflowGraph): string {

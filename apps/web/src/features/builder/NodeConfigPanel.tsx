@@ -10,8 +10,9 @@ import { cn } from "@/lib/utils";
 import type { ModelCatalog, ModelPolicy, WorkflowNodeConfig } from "@/types";
 
 import type { BuilderNode } from "./graph";
-import { NODE_META } from "./nodeMeta";
+import { MEDIA_NODE_TYPES, NODE_META } from "./nodeMeta";
 import { AgentToolsEditor } from "./AgentToolsEditor";
+import { MediaNodeFields, ResourceFields } from "./MediaNodeFields";
 import { RoutingPolicyEditor } from "./RoutingPolicyEditor";
 import { RouterEditor } from "./RouterEditor";
 
@@ -109,6 +110,7 @@ export function NodeConfigPanel({ node, onChange, onDelete }: NodeConfigPanelPro
           {!config.model && (config.modelPolicy ?? "adaptive") === "adaptive" && (
             <RoutingPolicyEditor config={config} onChange={onChange} />
           )}
+          <ResourceFields config={config} onChange={onChange} />
           <AgentToolsEditor config={config} onChange={onChange} />
           <Field label="Max retries">
             <Input
@@ -279,6 +281,8 @@ export function NodeConfigPanel({ node, onChange, onDelete }: NodeConfigPanelPro
       )}
 
       {type === "router" && <RouterEditor config={config} onChange={onChange} />}
+
+      {MEDIA_NODE_TYPES.has(type) && <MediaNodeFields type={type} config={config} onChange={onChange} />}
 
       <span className="mt-2 text-[10px] text-muted-foreground">
         Node id: <code>{node.id}</code>

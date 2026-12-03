@@ -15,11 +15,14 @@ const CALLS_DEFAULT_LIMIT = 4000;
 
 const NO_SPANS: ReturnType<typeof buildCallSpans> = { byNode: new Map(), nodeType: new Map(), total: 0 };
 
-type Kind = "input" | "agent" | "tool" | "router" | "output" | "run";
-const KIND_TAG: Record<Kind, string> = { input: "INPUT", agent: "AGENT", tool: "TOOL", router: "ROUTER", output: "OUTPUT", run: "STEP" };
+type Kind = "input" | "agent" | "tool" | "router" | "output" | "vision" | "document" | "transcribe" | "retrieve" | "run";
+const KIND_TAG: Record<Kind, string> = {
+  input: "INPUT", agent: "AGENT", tool: "TOOL", router: "ROUTER", output: "OUTPUT",
+  vision: "VISION", document: "DOC", transcribe: "SPEECH", retrieve: "SEARCH", run: "STEP",
+};
 
 function kindOf(s: NodeRunState, type: string | undefined): Kind {
-  if (type === "input" || type === "agent" || type === "tool" || type === "router" || type === "output") return type;
+  if (type && type !== "run" && type in KIND_TAG) return type as Kind;
   if (s.modelCalls > 0 || s.models.length > 0) return "agent";
   if (s.branch) return "router";
   if (s.toolCalls.length > 0) return "tool";

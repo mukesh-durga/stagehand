@@ -9,9 +9,11 @@ import {
   backfillUsage,
   getBillingStatus,
   getUsageEvents,
+  getQuotaStatus,
   getUsageSummary,
 } from "@/lib/api";
-import type { BillingStatus, UsageEvent, UsageSummary } from "@/types";
+import type { BillingStatus, QuotaStatus, UsageEvent, UsageSummary } from "@/types";
+import { ChargeBreakdown, QuotaPanel } from "./QuotaPanel";
 import { usd } from "@/lib/format";
 import { useModelCatalog } from "@/hooks/useModelCatalog";
 
@@ -30,6 +32,7 @@ export function UsagePage() {
   const [summary, setSummary] = useState<UsageSummary | null>(null);
   const [events, setEvents] = useState<UsageEvent[]>([]);
   const [billing, setBilling] = useState<BillingStatus | null>(null);
+  const [quota, setQuota] = useState<QuotaStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [backfilling, setBackfilling] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +49,8 @@ export function UsagePage() {
       setSummary(s);
       setEvents(e);
       setBilling(b);
+      // Quotas are optional (older APIs lack the endpoint): never fail the page on them.
+      setQuota(await getQuotaStatus().catch(() => null));
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 0
@@ -80,7 +85,7 @@ export function UsagePage() {
           <span className="index-label"><b>Operate</b><span aria-hidden="true">/</span>Usage</span>
           <h1 className="text-[1.7rem] font-semibold leading-tight tracking-[-0.03em]">Usage</h1>
           <p className="text-sm text-muted-foreground">
-            Workflow run, model, and tool usage across this workspace.
+            Today's quota, and run, model and tool usage, with who pays for each model call.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -125,6 +130,9 @@ export function UsagePage() {
               />
             </dl>
           </Card>
+
+          {quota && <QuotaPanel status={quota} />}
+          {summary.by_charge_class && <ChargeBreakdown byClass={summary.by_charge_class} />}
 
           {/* Billing card */}
           {billing && (

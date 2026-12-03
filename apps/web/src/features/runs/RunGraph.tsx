@@ -14,7 +14,10 @@ import { edgeTypes } from "../builder/FlowEdge";
 import { fromWorkflowGraph, type BuilderEdge, type BuilderNode } from "../builder/graph";
 import { applyNodeStates, decorateEdges } from "../builder/liveRun";
 
-const nodeTypes: NodeTypes = { input: CustomNode, agent: CustomNode, tool: CustomNode, router: CustomNode, output: CustomNode };
+const nodeTypes: NodeTypes = {
+  input: CustomNode, agent: CustomNode, tool: CustomNode, router: CustomNode, output: CustomNode,
+  vision: CustomNode, document: CustomNode, transcribe: CustomNode, retrieve: CustomNode,
+};
 const LEGEND: ExecState[] = ["running", "completed", "recovered", "retrying", "failed", "skipped", "reconciliation"];
 
 /**

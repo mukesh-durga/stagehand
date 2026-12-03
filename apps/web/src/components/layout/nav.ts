@@ -1,5 +1,5 @@
 import {
-  Activity, CreditCard, Gauge, LayoutDashboard, LayoutTemplate, Settings, Sparkles, Split, Workflow,
+  Activity, CreditCard, FolderOpen, Gauge, KeyRound, LayoutDashboard, LayoutTemplate, Settings, Sparkles, Split, Workflow,
   type LucideIcon,
 } from "lucide-react";
 
@@ -11,6 +11,7 @@ export const NAV: NavGroup[] = [
     { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, hint: "Runtime command center" },
     { to: "/workflows", label: "Workflows", icon: Workflow, hint: "Your workflows and the builder" },
     { to: "/templates", label: "Templates", icon: LayoutTemplate, hint: "Start from a ready-made workflow" },
+    { to: "/files", label: "Files", icon: FolderOpen, hint: "Images, documents and audio for multimodal runs" },
   ] },
   { label: "Observe", items: [
     { to: "/runs", label: "Runs", icon: Activity, hint: "Executions, traces, replay and diff" },
@@ -19,7 +20,8 @@ export const NAV: NavGroup[] = [
   ] },
   { label: "Operate", items: [
     { to: "/ops", label: "Operations", icon: Gauge, adminOnly: true, hint: "Queue, workers, dead letters (admin)" },
-    { to: "/usage", label: "Usage", icon: CreditCard, hint: "Tokens, cost and billing" },
+    { to: "/usage", label: "Usage", icon: CreditCard, hint: "Quotas, tokens and who pays for them" },
+    { to: "/settings/providers", label: "Models", icon: KeyRound, hint: "Models and providers: your own API keys" },
     { to: "/settings", label: "Settings", icon: Settings, hint: "Account and sessions" },
   ] },
 ];

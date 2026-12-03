@@ -15,6 +15,8 @@ interface BuilderState {
   /** Run limits for this run (empty = server default); see RunConfig. */
   runMaxTokens: string;
   runMaxSeconds: string;
+  /** Uploaded artifacts for the next run, by the name steps read them as (input.artifacts). */
+  runArtifacts: Record<string, string>;
 
   setSelectedNodeId: (id: string | null) => void;
   setWorkflowName: (name: string) => void;
@@ -25,6 +27,7 @@ interface BuilderState {
   setRunMaxCostUsd: (v: string) => void;
   setRunMaxTokens: (v: string) => void;
   setRunMaxSeconds: (v: string) => void;
+  setRunArtifact: (name: string, artifactId: string | null) => void;
   reset: () => void;
 }
 
@@ -38,6 +41,7 @@ const initial = {
   runMaxCostUsd: "",
   runMaxTokens: "",
   runMaxSeconds: "",
+  runArtifacts: {} as Record<string, string>,
 };
 
 export const useBuilderStore = create<BuilderState>((set) => ({
@@ -51,5 +55,12 @@ export const useBuilderStore = create<BuilderState>((set) => ({
   setRunMaxCostUsd: (runMaxCostUsd) => set({ runMaxCostUsd }),
   setRunMaxTokens: (runMaxTokens) => set({ runMaxTokens }),
   setRunMaxSeconds: (runMaxSeconds) => set({ runMaxSeconds }),
+  setRunArtifact: (name, artifactId) =>
+    set((st) => {
+      const next = { ...st.runArtifacts };
+      if (artifactId) next[name] = artifactId;
+      else delete next[name];
+      return { runArtifacts: next };
+    }),
   reset: () => set({ ...initial }),
 }));

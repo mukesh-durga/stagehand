@@ -29,6 +29,8 @@ const OpsPage = page(() => import("@/features/ops/OpsPage"), "OpsPage");
 const TemplatesPage = page(() => import("@/features/templates/TemplatesPage"), "TemplatesPage");
 const UsagePage = page(() => import("@/features/usage/UsagePage"), "UsagePage");
 const SettingsPage = page(() => import("@/features/settings/SettingsPage"), "SettingsPage");
+const ProvidersPage = page(() => import("@/features/settings/ProvidersPage"), "ProvidersPage");
+const FilesPage = page(() => import("@/features/files/FilesPage"), "FilesPage");
 const DesignSystemPage = page(() => import("@/features/design/DesignSystemPage"), "DesignSystemPage");
 
 /** Pages inside the shell suspend here, so the sidebar and header stay put while a chunk loads. */
@@ -124,6 +126,8 @@ export function App() {
           <Route path="/templates" element={<TemplatesPage />} />
           <Route path="/usage" element={<UsagePage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/settings/providers" element={<ProvidersPage />} />
+          <Route path="/files" element={<FilesPage />} />
           <Route path="/demos" element={<DemosPage />} />
           <Route path="/design-system" element={<DesignSystemPage />} />
           <Route path="*" element={<NotFoundPage />} />

@@ -464,7 +464,11 @@ export function RunDetailPage() {
             />
           </div>
           {selectedNode && states[selectedNode] && (
-            <NodeDetailPanel state={states[selectedNode]} onClose={() => setSelectedNode(null)} />
+            <NodeDetailPanel
+              state={states[selectedNode]}
+              onClose={() => setSelectedNode(null)}
+              output={nodes.find((n) => n.node_id === selectedNode && n.status === "completed")?.output}
+            />
           )}
         </div>
       </Section>

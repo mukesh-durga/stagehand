@@ -159,3 +159,33 @@ def test_checkout_session_mock_no_charge(client: TestClient) -> None:
     assert body["mode"] == "mock"
     assert body["checkout_url"]
     assert body["session_id"] is None
+
+
+def test_charge_classes() -> None:
+    cc = usage_service.charge_class
+    assert cc("local_compute", None) == "local_free"
+    assert cc("local_compute", "byok_local") == "local_free"
+    assert cc("simulated", None) == "simulated"
+    assert cc("price_table", "byok_openai") == "your_provider"
+    assert cc("price_table", None) == "platform_provider"
+    assert cc(None, None) == "unknown"
+
+
+def test_summary_separates_who_charges(client: TestClient, db_session) -> None:
+    run = _make_run(db_session, estimated_cost_usd=0.004, total_input_tokens=30, total_output_tokens=9)
+    trace = [
+        {"event_type": "model_called", "node_id": "a", "metadata_json": "{}"},
+        {"event_type": "model_completed", "node_id": "a", "model_name": "qwen2.5:3b", "input_tokens": 10,
+         "output_tokens": 3, "estimated_cost_usd": 0.0,
+         "metadata_json": '{"cost_source": "local_compute", "usage_source": "provider_reported"}'},
+        {"event_type": "model_called", "node_id": "b",
+         "metadata_json": {"provider_kind": "byok_openai", "provider_connection_id": "x"}},
+        {"event_type": "model_completed", "node_id": "b", "model_name": "gpt-4o-mini", "input_tokens": 20,
+         "output_tokens": 6, "estimated_cost_usd": 0.004,
+         "metadata_json": {"cost_source": "price_table", "usage_source": "estimated_conservative"}},
+    ]
+    usage_service.record_run_usage(db_session, run, trace)
+    by = client.get("/usage/summary").json()["by_charge_class"]
+    assert by["local_free"]["calls"] >= 1 and by["local_free"]["provider_reported_calls"] >= 1
+    assert by["your_provider"]["estimated_cost_usd"] >= 0.004
+    assert by["your_provider"]["label"].startswith("Your provider key")

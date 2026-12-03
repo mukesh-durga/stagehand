@@ -20,6 +20,15 @@ export function eventBadgeVariant(eventType: string) {
   return "default" as const;
 }
 
+/** Events from multimodal steps (artifacts, documents, speech, retrieval). */
+export const MEDIA_EVENTS = new Set([
+  "artifact_loaded",
+  "document_processed",
+  "transcription_completed",
+  "artifact_indexed",
+  "retrieval_completed",
+]);
+
 /** Filter groups for the trace timeline. */
 export const EVENT_GROUPS: Record<string, (t: string) => boolean> = {
   all: () => true,
@@ -33,7 +42,10 @@ export const EVENT_GROUPS: Record<string, (t: string) => boolean> = {
     t.includes("reconciliation") ||
     t === "tool_request_rejected",
   nodes: (t) => t.startsWith("node_") || t === "checkpoint_reused",
-  models: (t) => t.startsWith("model_") || t === "routing_decision" || t === "fallback_used" || t === "retry_scheduled",
+  models: (t) =>
+    t.startsWith("model_") || t === "routing_decision" || t === "fallback_used" || t === "retry_scheduled" ||
+    t === "capability_filtered" || t === "resource_switched",
+  media: (t) => MEDIA_EVENTS.has(t),
   tools: (t) => t.startsWith("tool_") || t === "agent_step" || t === "agent_resumed",
   control: (t) => t === "branch_selected" || t === "node_skipped" || t.startsWith("run_") || t.startsWith("budget_"),
 };
@@ -66,6 +78,13 @@ export function eventKind(t: string): EventKind {
     case "run_cancelled": return { tag: "CANCEL", cls: "kind-run" };
     case "node_skipped": return { tag: "SKIP", cls: "kind-run" };
     case "budget_warning": return { tag: "BUDGET", cls: "kind-warn" };
+    case "capability_filtered": return { tag: "CAPS", cls: "kind-router" };
+    case "resource_switched": return { tag: "SWITCH", cls: "kind-warn" };
+    case "artifact_loaded": return { tag: "FILE", cls: "kind-media" };
+    case "document_processed": return { tag: "DOC", cls: "kind-media" };
+    case "transcription_completed": return { tag: "SPEECH", cls: "kind-media" };
+    case "artifact_indexed": return { tag: "INDEX", cls: "kind-media" };
+    case "retrieval_completed": return { tag: "SEARCH", cls: "kind-media" };
   }
   if (t.endsWith("_exceeded")) return { tag: "BUDGET", cls: "kind-bad" };
   if (t.endsWith("_failed")) return { tag: "ERROR", cls: "kind-bad" };

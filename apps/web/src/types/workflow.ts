@@ -1,6 +1,19 @@
 /** Workflow domain types, aligned with the backend Pydantic schemas (Milestone 2). */
 
-export type WorkflowNodeType = "input" | "agent" | "tool" | "router" | "output";
+export type WorkflowNodeType =
+  | "input"
+  | "agent"
+  | "tool"
+  | "router"
+  | "output"
+  // multimodal steps (Phases 41-44): read uploaded artifacts named in input.artifacts
+  | "vision"
+  | "document"
+  | "transcribe"
+  | "retrieve";
+
+/** Which models a step may use (Phase 45c; docs/multimodal/routing.md). */
+export type ResourceMode = "free_only" | "byok_only" | "auto";
 
 export type ModelPolicy = "cheap" | "strong" | "adaptive";
 
@@ -33,6 +46,14 @@ export interface RouterBranch {
   id: string;
   label?: string;
   condition: RouterCondition;
+}
+
+export type DocumentMode = "auto" | "native" | "ocr" | "vision" | "combined";
+
+export interface DocumentField {
+  name: string;
+  type: "string" | "number" | "integer" | "date" | "boolean";
+  description?: string;
 }
 
 export interface WorkflowNodeConfig {
@@ -69,7 +90,23 @@ export interface WorkflowNodeConfig {
   condition?: string; // legacy free-text note (pass-through router)
   branches?: RouterBranch[];
   default?: string | null;
-  mode?: "first_match" | "all_matches";
+  /** router: first_match | all_matches; document: how pages are read. */
+  mode?: "first_match" | "all_matches" | DocumentMode;
+  // multimodal steps (vision, document, transcribe, retrieve)
+  /** Names in the run's input.artifacts this step reads (empty = all of them). */
+  artifacts?: string | string[];
+  /** document: the fields to extract. */
+  fields?: DocumentField[];
+  /** transcribe: ISO language code, or "auto". */
+  language?: string;
+  /** retrieve */
+  topK?: number;
+  minScore?: number;
+  scope?: "run" | "library";
+  /** Which models the step may use; free_only never leaves Stagehand-hosted models. */
+  resourceMode?: ResourceMode;
+  /** Pin one of your own provider credentials (BYOK) for this step. */
+  credentialId?: string;
   // input / output
   inputKey?: string;
   outputKey?: string;
@@ -412,6 +449,16 @@ export interface UsageSummary {
   cost_by_model: Record<string, number>;
   cost_by_workflow: Record<string, number>;
   usage_by_day: Record<string, number>;
+  /** Model calls grouped by who charges for them (local, simulated, your provider, ...). */
+  by_charge_class?: Record<string, ChargeClassUsage>;
+}
+
+export interface ChargeClassUsage {
+  label: string;
+  calls: number;
+  tokens: number;
+  estimated_cost_usd: number;
+  provider_reported_calls: number;
 }
 
 export interface BillingStatus {

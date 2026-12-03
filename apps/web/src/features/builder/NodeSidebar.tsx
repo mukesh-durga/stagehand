@@ -1,5 +1,5 @@
 import { GripVertical } from "lucide-react";
-import type { DragEvent } from "react";
+import { Fragment, type DragEvent } from "react";
 
 import { Kbd } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
@@ -27,9 +27,13 @@ export function NodeSidebar({ onAddNode }: NodeSidebarProps) {
       {NODE_TYPES_ORDER.map((type, i) => {
         const meta = NODE_META[type];
         const Icon = meta.icon;
+        const firstMedia = meta.group === "media" && NODE_META[NODE_TYPES_ORDER[i - 1]]?.group !== "media";
         return (
+          <Fragment key={type}>
+          {firstMedia && (
+            <span className="index-label hidden px-2 pb-1 pt-3 lg:inline-flex"><b>Media</b><span aria-hidden="true">/</span>reads uploads</span>
+          )}
           <button
-            key={type}
             type="button"
             draggable
             aria-label={meta.label}
@@ -55,10 +59,11 @@ export function NodeSidebar({ onAddNode }: NodeSidebarProps) {
             </span>
             <GripVertical className="mt-1 hidden size-3.5 shrink-0 text-subtle opacity-0 transition-opacity group-hover:opacity-100 lg:block" aria-hidden="true" />
           </button>
+          </Fragment>
         );
       })}
       <p className="mt-auto hidden px-2 pb-1 pt-3 text-2xs leading-relaxed text-subtle lg:block">
-        Drag onto the canvas, or press <Kbd>1</Kbd>–<Kbd>5</Kbd>. Connect handles to wire nodes.
+        Drag onto the canvas, or press <Kbd>1</Kbd>–<Kbd>9</Kbd>. Connect handles to wire nodes.
       </p>
     </aside>
   );

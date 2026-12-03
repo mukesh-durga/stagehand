@@ -83,6 +83,8 @@ export function stackEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv 
     DISPATCH_GRACE_SECONDS: "1",
     ORPHAN_GRACE_SECONDS: "1",
     STAGEHAND_FAULTS: "",
+    // Uploaded files stay inside the e2e state directory, never the dev store.
+    ARTIFACT_STORE_DIR: path.join(STATE_DIR, "artifacts"),
     ...extra,
   };
 }
