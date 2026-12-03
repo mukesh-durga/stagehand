@@ -65,7 +65,7 @@
 
 ## Lock activity log
 
-| Time (local) | Operation | Waited | Held |
+| Time (local; "~" = reconstructed from the run order, ±3 min) | Operation | Waited | Held |
 |---|---|---|---|
 | 04:27 | `vite build` after the Vite 7 upgrade (Phase 63); memory 36% free before | 0 s (lock free) | ~3 s |
 | 04:28 | `vite build` with the same-origin settings, to a scratch outDir (Phase 63) | 0 s | ~3 s |
@@ -73,14 +73,14 @@
 | 04:31 | Playwright analysis with E2E_REAL_MODEL (mock workers, no inference) | 0 s | ~20 s |
 | 04:32 | trace-scale render benchmark (load average 8 at start: noisy) | 0 s | ~40 s |
 | 04:35 | Playwright Files tests incl. new paging test; 47% memory free | 0 s | ~25 s |
-| 04:37 | API pytest full suite | 0 s | ~30 s |
-| 04:38 | worker pytest full suite; 34% free | 0 s | ~80 s |
-| 04:40 | web production build | 0 s | ~3 s |
-| 04:40 | Playwright full mock suite, workers=1 (background) | 0 s | ~2.5 min |
-| 04:45 | real-inference smoke qwen2.5:0.5b, run + replay; 41% free | 0 s | ~5 s |
-| 04:46 | axe sweep 34 pages/widths; re-run after fix | 0 s | ~2 min each |
-| 04:50 | media processor smoke (Tesseract, whisper.cpp); 45% free | 0 s | ~2 s |
-| 04:51 | Playwright multimodal spec with screenshots | 0 s | ~25 s |
+| ~04:30 | API pytest full suite | 0 s | ~30 s |
+| ~04:31 | worker pytest full suite; 34% free | 0 s | ~80 s |
+| ~04:33 | web production build | 0 s | ~3 s |
+| ~04:33 | Playwright full mock suite, workers=1 (background) | 0 s | ~2.5 min |
+| ~04:40 | real-inference smoke qwen2.5:0.5b, run + replay; 41% free | 0 s | ~5 s |
+| ~04:41 | axe sweep 34 pages/widths; re-run after fix | 0 s | ~2 min each |
+| ~04:43 | media processor smoke (Tesseract, whisper.cpp); 45% free | 0 s | ~2 s |
+| ~04:44 | Playwright multimodal spec with screenshots | 0 s | ~25 s |
 
 ## Notes per phase
 
