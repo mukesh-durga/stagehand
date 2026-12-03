@@ -58,7 +58,9 @@ services:
       - key: JWT_ALGORITHM
         value: HS256
       - key: JWT_EXPIRES_MINUTES
-        value: "1440"
+        # Access tokens only; sessions last SESSION_DAYS through refresh
+        # cookies. Production refuses more than 60 (app/config.py).
+        value: "15"
       # Set these in the Render dashboard (not committed).
       - key: FRONTEND_URL
         sync: false # e.g. https://stagehand.vercel.app

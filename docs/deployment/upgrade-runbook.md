@@ -2,7 +2,15 @@
 
 **Status: prepared, not executed.** Nothing was pushed, deployed, provisioned
 or bought. Every step below needs the owner's go-ahead and account access.
-The VM side is in [cloud.md](cloud.md).
+The VM side is in [cloud.md](cloud.md). The release candidate's step-by-step
+version, with the release branch and the facts re-checked on 2026-12-03, is
+[docs/release/release-runbook.md](../release/release-runbook.md).
+
+**Re-checked 2026-12-03 (Phase 85, read-only):** `/health` and `/health/db`
+on Render answer `ok`; `/health/redis` still fails, and its Upstash host name
+returns NXDOMAIN from the system resolver, 1.1.1.1 and 8.8.8.8. The Vercel
+site serves a build last modified 2026-11-29 that calls Render directly, with
+none of the repository's `vercel.json` headers.
 
 ## 1. What runs today (observed read-only on 2026-12-03)
 
@@ -237,4 +245,5 @@ ARM64 builds happen on the VM itself (4.2).
 | Deployment prerequisite | An Oracle A1 instance (capacity is not guaranteed), an API host name, dashboard access to Vercel, Render and Neon |
 | External validation | Vercel rewrite behaviour (`Set-Cookie`, body size, timeout); real ARM64 Ampere hardware; CPU-only inference and whisper.cpp latency on that VM |
 | Known now | The current production Redis is gone, so live streaming on today's site is broken regardless of this upgrade |
+| Known now | `render.yaml` had `JWT_EXPIRES_MINUTES=1440`, which this code refuses in production (max 60). Fixed to 15 in the blueprint (Phase 85); **check the value in Render's dashboard** and Render's auto-deploy setting before anything reaches `main`, or a redeploy of the old service on new code will not start |
 | Budget | $0 expected. Without Oracle capacity, the full architecture does not fit in $10 a month |
