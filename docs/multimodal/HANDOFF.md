@@ -117,7 +117,7 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 | 41 | Vision (qwen2.5vl:3b) | done (API 370, worker 480+2 skip; live test passed) | see git log |
 | 42 | Documents (pdfium, Tesseract, vision) | done (API 378, worker 487+3 skip; live test passed) | see git log |
 | 43 | Audio (whisper.cpp) | done (API 379, worker 491+3 skip; real whisper in tests) | see git log |
-| 44 | Embeddings and retrieval (nomic-embed-text) | | |
+| 44 | Embeddings and retrieval (nomic-embed-text) | done (API 380, worker 496+4 skip; live test passed) | see git log |
 | 45a | Provider credentials (BYOK), encryption, connectivity tests | | |
 | 45b | Quotas: per-user and global reservations | | |
 | 45c | Capability- and resource-aware routing | | |
@@ -180,10 +180,25 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 - Live evidence (2026-12-03): whisper.cpp base (148 MB ggml) on the 10.9 s
   support call: WER 0.0, language en, 3 segments, 580 ms.
 
+## Phase 44 notes
+
+- Migration `0021_chunk_locators` (additive; applied locally) adds
+  `artifact_chunks.source` and `locator` (a transcript time range).
+- `worker/media/retrieval.py`: index (skipped when the artifact already has
+  chunks for that model) and search (owner filter on every query; cosine in
+  Python, capped at `RETRIEVAL_MAX_CHUNKS_SCANNED`).
+- `retrieve` node: scope `run` (the run's artifacts) or `library` (the
+  owner's indexed artifacts). Results carry a citation: file, page or time
+  range. Text embeddings only; the output says so.
+- Live evidence (2026-12-03): a 2-page policy PDF; query "How often do I have
+  to change my password?" -> page 2 (0.714) over page 1 (0.531).
+
 ## Exact next task
 
-Phase 44: `retrieve` node and indexing. Chunk derived text (document or
-transcript output, or artifacts) with `media/embed.py`, embed with
-nomic-embed-text, store in `artifact_chunks` (owner-scoped), cosine top-k in
-the worker over the owner's chunks only, with source attribution (artifact,
-page or segment, snippet). Text-only embeddings: no cross-modal claim.
+Phase 45a: BYOK provider credentials. Add `cryptography`, AES-GCM with a key
+from `CREDENTIAL_ENCRYPTION_KEY` (env, required to store credentials), a
+`provider_credentials` table (owner, provider, label, base_url, ciphertext,
+key fingerprint, status, default models, last test), API endpoints (add,
+test, list models, rotate, revoke, delete, never return plaintext), provider
+adapters (OpenAI, Anthropic, Gemini, OpenAI-compatible) behind the netpolicy
+and SSRF guard, and worker-side resolution at execution time.

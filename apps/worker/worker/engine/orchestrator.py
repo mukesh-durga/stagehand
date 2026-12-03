@@ -46,6 +46,7 @@ from worker.engine.nodes.base import NodeExecutor
 from worker.engine.nodes.document_node import DocumentNode
 from worker.engine.nodes.input_node import InputNode
 from worker.engine.nodes.output_node import OutputNode
+from worker.engine.nodes.retrieve_node import RetrieveNode
 from worker.engine.nodes.router_node import RouterNode
 from worker.engine.nodes.tool_node import ToolNode
 from worker.engine.nodes.transcribe_node import TranscribeNode
@@ -70,6 +71,7 @@ NODE_REGISTRY: dict[str, NodeExecutor] = {
     "vision": VisionNode(),
     "document": DocumentNode(),
     "transcribe": TranscribeNode(),
+    "retrieve": RetrieveNode(),
 }
 
 

@@ -141,13 +141,13 @@ def _check_agents(nodes: list) -> None:
                 raise GraphValidationError(f"Agent '{n.id}': {key} must be an integer in [{lo}, {hi}].")
 
 
-MEDIA_NODE_TYPES = frozenset({NodeType.vision, NodeType.document, NodeType.transcribe})
+MEDIA_NODE_TYPES = frozenset({NodeType.vision, NodeType.document, NodeType.transcribe, NodeType.retrieve})
 _DOCUMENT_MODES = ("auto", "native", "ocr", "vision", "combined")
 _FIELD_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,63}")
 _FIELD_TYPES = ("string", "number", "integer", "date", "boolean")
 _ARTIFACT_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _MEDIA_BOUNDS = {"maxPages": (1, 8), "maxTokens": (1, 8192), "maxRetries": (0, 5),
-                 "timeoutMs": (1000, 600_000)}
+                 "timeoutMs": (1000, 600_000), "topK": (1, 20)}
 
 
 def _check_media_nodes(nodes: list) -> None:
@@ -160,12 +160,22 @@ def _check_media_nodes(nodes: list) -> None:
             continue
         cfg = n.config or {}
         label = f"{n.type.value.capitalize()} '{n.id}'"
-        for key in ("model", "fallbackModel", "visionModel", "visionFallbackModel"):
+        for key in ("model", "fallbackModel", "visionModel", "visionFallbackModel", "embeddingModel"):
             value = cfg.get(key)
             if value not in (None, "") and (not isinstance(value, str) or not _MODEL_NAME.fullmatch(value)):
                 raise GraphValidationError(f"{label}: {key} must be a model name such as 'qwen2.5vl:3b'.")
         if n.type == NodeType.document:
             _check_document(label, cfg)
+        if n.type == NodeType.retrieve:
+            query = cfg.get("query")
+            if not isinstance(query, str) or not query.strip() or len(query) > 4000:
+                raise GraphValidationError(f"{label}: query is required (text or a template such as "
+                                           "'{{{{transcribe.text}}}}', at most 4000 characters).")
+            if cfg.get("scope", "run") not in ("run", "library"):
+                raise GraphValidationError(f"{label}: scope must be 'run' or 'library'.")
+            ms = cfg.get("minScore")
+            if ms is not None and (isinstance(ms, bool) or not isinstance(ms, (int, float)) or not 0 <= ms <= 1):
+                raise GraphValidationError(f"{label}: minScore must be a number in [0, 1].")
         if n.type == NodeType.transcribe:
             lang = cfg.get("language", "auto")
             if not isinstance(lang, str) or not (lang == "auto" or re.fullmatch(r"[a-z]{2,3}", lang)):

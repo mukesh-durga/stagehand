@@ -68,3 +68,14 @@ def test_transcribe_step_language_is_checked(client: TestClient) -> None:
     assert ok.status_code == 201, ok.text
     bad = client.post("/workflows", json={"name": "t", "graph": _graph("transcribe", language="english; rm")})
     assert bad.status_code == 400 and "language must be" in bad.json()["detail"]
+
+
+def test_retrieve_step_validation(client: TestClient) -> None:
+    ok = client.post("/workflows", json={"name": "r", "graph": _graph(
+        "retrieve", query="{{transcribe.text}}", scope="library", topK=5, minScore=0.4,
+        embeddingModel="nomic-embed-text")})
+    assert ok.status_code == 201, ok.text
+    for cfg, needle in (({}, "query is required"), ({"query": "x", "scope": "all"}, "scope must be"),
+                        ({"query": "x", "topK": 50}, "topK must be"), ({"query": "x", "minScore": 2}, "minScore")):
+        resp = client.post("/workflows", json={"name": "r", "graph": _graph("retrieve", **cfg)})
+        assert resp.status_code == 400 and needle in resp.json()["detail"], (cfg, resp.text)

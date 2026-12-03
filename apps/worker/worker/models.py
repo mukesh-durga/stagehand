@@ -394,5 +394,7 @@ class ArtifactChunk(Base):
     page: Mapped[int | None] = mapped_column(Integer, nullable=True)
     text: Mapped[str] = mapped_column(Text, nullable=False)
     embedding: Mapped[list[float]] = mapped_column(ARRAY(Float(precision=53)), nullable=False)
+    source: Mapped[str] = mapped_column(String(20), nullable=False, server_default="native")
+    locator: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),
                                                  nullable=False)

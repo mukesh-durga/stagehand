@@ -41,6 +41,12 @@ def _engine() -> caps.ModelEntry:
                           {"required_capabilities": ["audio_transcription"]})
 
 
+def transcript(ref: artifacts.ArtifactRef, engine_model: str, language: str, cancel: Any) -> artifacts.Cached:
+    """The (cached) transcript of one audio artifact; shared with retrieval."""
+    return artifacts.cached(ref, audio.PROCESSOR, audio.VERSION, {"model": engine_model, "language": language},
+                            lambda: audio.transcribe(ref.path, language=language, cancel=cancel))
+
+
 class TranscribeNode(NodeExecutor):
     node_type = "transcribe"
 
@@ -68,9 +74,7 @@ class TranscribeNode(NodeExecutor):
         transcripts, segments, texts = [], [], []
         for ref in refs:
             start = time.monotonic()
-            res = artifacts.cached(ref, audio.PROCESSOR, audio.VERSION, {"model": engine.model, "language": language},
-                                   lambda r=ref: audio.transcribe(r.path, language=language,
-                                                                  cancel=context.cancel_event))
+            res = transcript(ref, engine.model, language, context.cancel_event)
             t = res.result
             for seg in t["segments"]:
                 segments.append({**seg, "artifact_id": ref.id})

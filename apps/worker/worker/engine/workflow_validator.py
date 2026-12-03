@@ -5,7 +5,7 @@ from typing import Any
 from worker.engine.errors import GraphValidationError
 from worker.engine.execution_planner import topological_order
 
-SUPPORTED_NODE_TYPES = {"input", "agent", "tool", "router", "output", "vision", "document", "transcribe"}
+SUPPORTED_NODE_TYPES = {"input", "agent", "tool", "router", "output", "vision", "document", "transcribe", "retrieve"}
 
 
 def validate_graph(graph: dict[str, Any]) -> None:

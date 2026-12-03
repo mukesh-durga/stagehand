@@ -18,6 +18,7 @@ class NodeType(str, Enum):
     vision = "vision"
     document = "document"
     transcribe = "transcribe"
+    retrieve = "retrieve"
 
 
 class Position(BaseModel):
