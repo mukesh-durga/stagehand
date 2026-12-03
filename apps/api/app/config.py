@@ -236,6 +236,35 @@ class Settings(BaseSettings):
     webhook_max_body_bytes: int = 65_536
     webhook_rate_limit_per_minute: int = 120
 
+    # Multimodal artifacts (Phase 40). Bytes live in a local content-addressed
+    # store shared with the workers; empty = <repo>/var/artifacts locally,
+    # /data/artifacts in a container. Limits apply per upload or per owner.
+    artifact_store_dir: str = ""
+    max_upload_bytes: int = 20_000_000
+    max_text_upload_bytes: int = 2_000_000
+    max_image_pixels: int = 40_000_000
+    max_image_side: int = 10_000
+    max_pdf_pages: int = 50
+    max_audio_seconds: int = 900
+    max_artifacts_per_user: int = 1_000
+    max_artifact_bytes_per_user: int = 1_000_000_000
+    max_artifacts_per_run: int = 16
+    artifact_retention_days: int = 30
+    incomplete_upload_ttl_minutes: int = 60
+    # Untrusted PDFs are inspected in a child process with this time limit.
+    media_probe_timeout_s: float = 20.0
+    upload_rate_limit_per_minute: int = 30
+
+    @property
+    def artifact_root(self) -> Path:
+        """Where artifact bytes are stored (see ``artifact_store_dir``)."""
+        if self.artifact_store_dir:
+            return Path(self.artifact_store_dir)
+        parents = Path(__file__).resolve().parents
+        if len(parents) > 3 and (parents[3] / "apps").is_dir():
+            return parents[3] / "var" / "artifacts"
+        return Path("/data/artifacts")
+
     _DEV_JWT_SECRET = "dev-insecure-jwt-secret-change-me"
 
     @model_validator(mode="after")

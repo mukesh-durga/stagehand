@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import (
+    artifacts,
     auth,
     health,
     ops,
@@ -47,6 +48,16 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             logger.info("seeded %d templates", count)
     except Exception:  # noqa: BLE001 - never block startup on seeding
         logger.warning("template seeding skipped", exc_info=True)
+    # Artifact retention and abandoned uploads (also: POST /artifacts/maintenance/purge).
+    try:
+        from app.services.artifact_service import purge_expired
+
+        with SessionLocal() as db:
+            result = purge_expired(db)
+        if any(result.values()):
+            logger.info("artifact retention: %s", result)
+    except Exception:  # noqa: BLE001 - never block startup on maintenance
+        logger.warning("artifact retention skipped", exc_info=True)
     yield
 
 
@@ -78,7 +89,10 @@ def create_app() -> FastAPI:
     )
     app.add_middleware(MetricsMiddleware)
     app.add_middleware(RequestIdMiddleware)
-    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_bytes)
+    # Uploads get their own, larger cap (plus multipart framing); every other
+    # route keeps MAX_REQUEST_BYTES.
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_bytes,
+                       overrides={("POST", "/artifacts"): settings.max_upload_bytes + 65_536})
     app.add_middleware(SecurityHeadersMiddleware, hsts=settings.secure_cookies)
     app.add_exception_handler(Exception, unhandled_exception_handler)
 
@@ -95,6 +109,7 @@ def create_app() -> FastAPI:
     app.include_router(usage.router)
     app.include_router(ws.router)
     app.include_router(webhooks.router)
+    app.include_router(artifacts.router)
 
     return app
 

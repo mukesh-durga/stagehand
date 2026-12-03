@@ -410,7 +410,7 @@ _PUBLIC = {
     ("POST", "/hooks/{endpoint_id}"),  # HMAC signature, checked in the handler (tests/test_webhooks.py)
     ("GET", "/openapi.json"), ("GET", "/docs"), ("GET", "/docs/oauth2-redirect"), ("GET", "/redoc"),
 }
-_ADMIN = {("GET", "/ops/queue"), ("GET", "/ops/workers")}
+_ADMIN = {("GET", "/ops/queue"), ("GET", "/ops/workers"), ("POST", "/artifacts/maintenance/purge")}
 
 
 def _route_inventory() -> list[tuple[str, str, str]]:

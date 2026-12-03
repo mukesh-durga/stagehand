@@ -14,6 +14,7 @@ from fastapi import BackgroundTasks
 from sqlalchemy import func, literal, select, text
 from sqlalchemy.orm import Session
 
+from app.services.artifact_service import validate_run_artifacts
 from app.config import get_settings
 from app.db.models.run import WorkflowRun
 from app.db.models.workflow import Workflow
@@ -246,6 +247,8 @@ def create_run(
     if workflow.current_version_id is None:
         raise WorkflowNotReadyError(str(workflow_id))
 
+    # Artifacts named in the input must be the owner's, ready and still stored.
+    validate_run_artifacts(db, workflow.owner_id, data.input)
     _admit(db, workflow.id, workflow.owner_id)
     run = WorkflowRun(
         workflow_id=workflow.id,
@@ -283,6 +286,9 @@ def replay_run(
         raise RunNotFoundError(str(run_id))
 
     owner = db.scalar(select(Workflow.owner_id).where(Workflow.id == original.workflow_id))
+    # A replay reads the same artifacts; one that was deleted or purged since
+    # makes the replay impossible, said plainly rather than run without it.
+    validate_run_artifacts(db, owner, original.input_json)
     _admit(db, original.workflow_id, owner)
     replay = WorkflowRun(
         workflow_id=original.workflow_id,

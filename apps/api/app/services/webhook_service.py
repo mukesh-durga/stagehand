@@ -157,6 +157,12 @@ def receive(db: Session, redis_client: redis.Redis, endpoint_id: str, *, event_i
     workflow = db.get(Workflow, endpoint.workflow_id)
     if workflow is None or workflow.current_version_id is None:
         raise WebhookAuthError()
+    from app.services.artifact_service import ArtifactReferenceError, validate_run_artifacts
+
+    try:  # a signed payload may name the owner's artifacts, checked like any run input
+        validate_run_artifacts(db, workflow.owner_id, payload)
+    except ArtifactReferenceError as exc:
+        raise WebhookPayloadError(str(exc)) from exc
     run_service._admit(db, workflow.id, workflow.owner_id)  # may raise QueueFullError (429)
     run = WorkflowRun(workflow_id=workflow.id, workflow_version_id=workflow.current_version_id, status="queued",
                       input_json=payload, run_config_json=run_service._resolve_run_config(None))

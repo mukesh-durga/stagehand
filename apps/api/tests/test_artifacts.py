@@ -1,0 +1,202 @@
+"""Artifact ingestion, authorization and lifecycle (Phase 40)."""
+
+from __future__ import annotations
+
+import io
+import uuid
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from sqlalchemy.orm import Session
+
+from app.config import get_settings
+from app.db.models.artifact import Artifact
+from app.services import artifact_service as svc
+from tests import media_samples as ms
+from tests.conftest import make_user
+
+
+@pytest.fixture(autouse=True)
+def _store(tmp_path, monkeypatch):
+    monkeypatch.setattr(get_settings(), "artifact_store_dir", str(tmp_path / "artifacts"))
+    return tmp_path / "artifacts"
+
+
+def upload(client, name: str, data: bytes, ctype: str = "application/octet-stream"):
+    return client.post("/artifacts", files={"file": (name, io.BytesIO(data), ctype)})
+
+
+def test_image_upload_detects_type_from_bytes_and_extracts_metadata(client, _store):
+    # A PNG named .pdf with a lying content type is still a PNG.
+    r = upload(client, "../../etc/passwd.pdf", ms.png(120, 80), "application/pdf")
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["kind"] == "image" and body["media_type"] == "image/png"
+    assert body["metadata"] == {"width": 120, "height": 80, "mode": "RGB"}
+    assert body["filename"] == "passwd.pdf"  # basename only
+    assert "storage_key" not in body and "path" not in str(body)
+    assert len(body["sha256"]) == 64
+    # Stored under the owner's directory, named by hash.
+    stored = list(_store.rglob(body["sha256"]))
+    assert len(stored) == 1 and ".incoming" not in str(stored[0])
+
+
+def test_pdf_upload_reports_pages_and_text_layer(client):
+    r = upload(client, "invoice.pdf", ms.text_pdf([["Invoice INV-1001", "Total: $1,250.00"], ["Page two"]]))
+    assert r.status_code == 201, r.text
+    meta = r.json()["metadata"]
+    assert meta["page_count"] == 2 and meta["has_text_layer"] is True
+    assert meta["pages_without_text"] == [2]  # "Page two" is under the 20-character threshold
+
+    scan = upload(client, "scan.pdf", ms.image_pdf())
+    assert scan.status_code == 201
+    assert scan.json()["metadata"]["has_text_layer"] is False
+
+
+def test_rejections(client, monkeypatch):
+    s = get_settings()
+    # Unsupported type (an executable script), by signature and name.
+    assert upload(client, "run.sh", b"#!/bin/sh\nrm -rf /\n").status_code == 415
+    # Empty.
+    assert upload(client, "a.txt", b"").status_code == 400
+    # Decompression bomb: a few kilobytes claiming 900 million pixels.
+    bomb = upload(client, "bomb.png", ms.png_bomb())
+    assert bomb.status_code == 400 and "bomb" in bomb.json()["detail"] + "pixels"
+    # Truncated image.
+    assert upload(client, "cut.png", ms.png()[:40]).status_code == 400
+    # Malformed PDF.
+    assert upload(client, "bad.pdf", b"%PDF-1.4\nnot really a pdf").status_code == 400
+    # Too many pages.
+    monkeypatch.setattr(s, "max_pdf_pages", 2)
+    many = upload(client, "long.pdf", ms.text_pdf([["p"]] * 3))
+    assert many.status_code == 400 and "3 pages" in many.json()["detail"]
+    # Text must be UTF-8.
+    assert upload(client, "notes.txt", "café".encode("latin-1")).status_code == 400
+    # Audio longer than allowed.
+    monkeypatch.setattr(s, "max_audio_seconds", 1)
+    assert upload(client, "long.wav", ms.wav(seconds=2)).status_code == 400
+    # Size cap (413) and nothing left behind in .incoming.
+    monkeypatch.setattr(s, "max_upload_bytes", 1_000)
+    assert upload(client, "big.txt", b"a" * 5_000).status_code == 413
+
+
+def test_abandoned_parts_are_cleaned(client, _store):
+    incoming = _store / ".incoming"
+    incoming.mkdir(parents=True)
+    old = incoming / "x.part"
+    old.write_bytes(b"partial")
+    import os
+    import time
+
+    os.utime(old, (time.time() - 7200, time.time() - 7200))
+    fresh = incoming / "y.part"
+    fresh.write_bytes(b"in progress")
+    assert svc.store().cleanup_incomplete(3600) == 1
+    assert not old.exists() and fresh.exists()
+
+
+def test_tenant_isolation(client, db_session: Session, anon_client):
+    art = upload(client, "a.png", ms.png()).json()
+    other, token = make_user(db_session, "intruder@example.com")
+    h = {"Authorization": f"Bearer {token}"}
+    for path in (f"/artifacts/{art['id']}", f"/artifacts/{art['id']}/content", f"/artifacts/{art['id']}/preview"):
+        assert anon_client.get(path, headers=h).status_code == 404
+    assert anon_client.delete(f"/artifacts/{art['id']}", headers=h).status_code == 404
+    assert anon_client.get("/artifacts", headers=h).json() == []
+    # Unauthenticated: 401.
+    assert anon_client.get(f"/artifacts/{art['id']}", headers={"Authorization": ""}).status_code == 401
+    # Same bytes uploaded by another tenant get a separate blob.
+    mine = anon_client.post("/artifacts", headers=h, files={"file": ("a.png", io.BytesIO(ms.png()), "image/png")})
+    assert mine.status_code == 201 and mine.json()["id"] != art["id"]
+
+
+def test_content_and_preview(client):
+    art = upload(client, "shot.png", ms.png(800, 400)).json()
+    c = client.get(f"/artifacts/{art['id']}/content")
+    assert c.status_code == 200 and c.headers["content-type"] == "image/png"
+    assert c.headers["content-disposition"].startswith("inline")
+    assert "sandbox" in c.headers["content-security-policy"]
+    assert c.content == ms.png(800, 400)
+    p = client.get(f"/artifacts/{art['id']}/preview")
+    assert p.status_code == 200 and p.content.startswith(b"\x89PNG")
+    doc = upload(client, "r.pdf", ms.text_pdf([["Quarterly report"]])).json()
+    assert client.get(f"/artifacts/{doc['id']}/content").headers["content-disposition"].startswith("attachment")
+    assert client.get(f"/artifacts/{doc['id']}/preview").status_code == 200
+
+
+def _workflow(client) -> str:
+    graph = {"nodes": [{"id": "in", "type": "input", "position": {"x": 0, "y": 0}, "config": {}},
+                       {"id": "out", "type": "output", "position": {"x": 1, "y": 0}, "config": {}}],
+             "edges": [{"id": "e", "source": "in", "target": "out"}]}
+    return client.post("/workflows", json={"name": "wf", "graph": graph}).json()["id"]
+
+
+def test_run_input_artifacts_are_checked(client, fake_redis, db_session, anon_client):
+    wf = _workflow(client)
+    art = upload(client, "a.png", ms.png()).json()
+    ok = client.post(f"/workflows/{wf}/run", json={"input": {"query": "q", "artifacts": {"shot": art["id"]}}})
+    assert ok.status_code in (200, 201, 202), ok.text
+    # The queued job carries the id only.
+    job = fake_redis.jobs()[-1]
+    assert art["sha256"] not in str(job)
+
+    bad_cases = [
+        {"artifacts": {"shot": str(uuid.uuid4())}},
+        {"artifacts": {"shot": "not-a-uuid"}},
+        {"artifacts": ["a"]},
+        {"artifacts": {"1bad": art["id"]}},
+    ]
+    for case in bad_cases:
+        assert client.post(f"/workflows/{wf}/run", json={"input": case}).status_code == 400, case
+
+    # Another tenant's artifact cannot be named in my run.
+    other, token = make_user(db_session, "neighbour@example.com")
+    theirs = anon_client.post("/artifacts", headers={"Authorization": f"Bearer {token}"},
+                              files={"file": ("b.png", io.BytesIO(ms.png(10, 10)), "image/png")}).json()
+    r = client.post(f"/workflows/{wf}/run", json={"input": {"artifacts": {"shot": theirs["id"]}}})
+    assert r.status_code == 400 and "not found" in r.json()["detail"]
+
+
+def test_delete_and_retention(client, fake_redis, db_session, _store):
+    wf = _workflow(client)
+    a = upload(client, "a.png", ms.png()).json()
+    b = upload(client, "b.png", ms.png(10, 10, (0, 0, 255))).json()
+    run = client.post(f"/workflows/{wf}/run", json={"input": {"artifacts": {"x": a["id"]}}}).json()
+    assert run["status"] == "queued"
+    # A queued run uses `a`: it cannot be deleted yet.
+    assert client.delete(f"/artifacts/{a['id']}").status_code == 409
+    assert client.delete(f"/artifacts/{b['id']}").status_code == 204
+    assert client.get(f"/artifacts/{b['id']}").status_code == 404
+    assert not list(_store.rglob(b["sha256"]))
+
+    # Expire both: the purge keeps the one an active run needs.
+    past = datetime.now(timezone.utc) - timedelta(days=1)
+    db_session.query(Artifact).filter(Artifact.id == uuid.UUID(a["id"])).update({Artifact.expires_at: past})
+    result = svc.purge_expired(db_session)
+    assert result["kept_in_use"] == 1 and result["purged"] == 0
+    # Replay of a run whose artifact is gone is refused with a reason.
+    db_session.query(Artifact).filter(Artifact.id == uuid.UUID(a["id"])).update({Artifact.status: "deleted"})
+    from app.db.models.run import WorkflowRun
+
+    db_session.query(WorkflowRun).filter(WorkflowRun.id == uuid.UUID(run["id"])).update(
+        {WorkflowRun.status: "completed"})
+    r = client.post(f"/runs/{run['id']}/replay")
+    assert r.status_code == 409 and "artifact" in r.json()["detail"]
+
+
+def test_same_owner_same_bytes_share_one_blob(client, _store):
+    a = upload(client, "a.png", ms.png()).json()
+    b = upload(client, "b.png", ms.png()).json()
+    assert a["id"] != b["id"] and a["sha256"] == b["sha256"]
+    assert len(list(_store.rglob(a["sha256"]))) == 1
+    # Deleting one keeps the bytes for the other.
+    assert client.delete(f"/artifacts/{a['id']}").status_code == 204
+    assert client.get(f"/artifacts/{b['id']}/content").status_code == 200
+
+
+def test_safe_filename():
+    assert svc.safe_filename("..\\..\\win.ini") == "win.ini"
+    assert svc.safe_filename("a\x00b‮.png") == "ab.png"
+    assert svc.safe_filename("") == "upload"
+    assert svc.safe_filename("x" * 300 + ".pdf").endswith(".pdf")
+    assert len(svc.safe_filename("x" * 300 + ".pdf")) <= 120

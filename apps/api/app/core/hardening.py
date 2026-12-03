@@ -132,18 +132,25 @@ eval_rate_limit = rate_limit("evals", lambda: get_settings().eval_rate_limit_per
 class BodySizeLimitMiddleware:
     """Reject request bodies over MAX_REQUEST_BYTES with 413 (pure ASGI, streaming-safe)."""
 
-    def __init__(self, app: ASGIApp, max_bytes: int) -> None:
+    def __init__(self, app: ASGIApp, max_bytes: int,
+                 overrides: dict[tuple[str, str], int] | None = None) -> None:
         self.app = app
         self.max_bytes = max_bytes
+        # (method, exact path) -> limit, e.g. the artifact upload route.
+        self.overrides = overrides or {}
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        limit = self.overrides.get((scope.get("method", ""), scope.get("path", "")), self.max_bytes)
+        await self._limited(scope, receive, send, limit)
+
+    async def _limited(self, scope: Scope, receive: Receive, send: Send, max_bytes: int) -> None:
         headers = dict(scope.get("headers") or [])
         declared = headers.get(b"content-length")
-        if declared is not None and declared.isdigit() and int(declared) > self.max_bytes:
-            await _too_large(send, self.max_bytes)
+        if declared is not None and declared.isdigit() and int(declared) > max_bytes:
+            await _too_large(send, max_bytes)
             return
         seen = 0
         exceeded = False
@@ -154,7 +161,7 @@ class BodySizeLimitMiddleware:
             message = await receive()
             if message["type"] == "http.request":
                 seen += len(message.get("body", b""))
-                if seen > self.max_bytes:
+                if seen > max_bytes:
                     exceeded = True
                     raise _BodyTooLarge()
             return message
@@ -167,7 +174,7 @@ class BodySizeLimitMiddleware:
             if exceeded:
                 if message["type"] == "http.response.start" and not responded:
                     responded = True
-                    await _too_large(send, self.max_bytes)
+                    await _too_large(send, max_bytes)
                 return
             if message["type"] == "http.response.start":
                 responded = True
@@ -178,7 +185,7 @@ class BodySizeLimitMiddleware:
         except _BodyTooLarge:
             if not responded:
                 responded = True
-                await _too_large(send, self.max_bytes)
+                await _too_large(send, max_bytes)
 
 
 class _BodyTooLarge(Exception):

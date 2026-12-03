@@ -7,6 +7,7 @@ import redis
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
+from app.services.artifact_service import ArtifactReferenceError
 from app.core import trace_fields
 from app.api.authz import CurrentUser, require_run, require_workflow
 from app.api.deps import get_trace_store
@@ -70,6 +71,8 @@ def create_run(
         )
     except WorkflowNotFoundError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workflow not found")
+    except ArtifactReferenceError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
     except WorkflowNotReadyError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -121,6 +124,8 @@ def replay_run(
         return run_service.replay_run(db, redis_client, run_id, background_tasks=background_tasks)
     except RunNotFoundError:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found")
+    except ArtifactReferenceError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"cannot replay: {exc}")
     except QueueFullError as exc:
         raise _queue_full(exc)
 
