@@ -2,8 +2,10 @@
 
     cd apps/worker && .venv/bin/python demos/multimodal_media.py
 
-Writes ``demos/media/`` (committed; speech needs macOS ``say``). Invoices and
-the alert screenshot are reused from ``evals/multimodal/data``.
+Writes ``demos/media/`` (committed). Invoices and the alert screenshot are
+reused from ``evals/multimodal/data``. The two call recordings
+(``call_urgent.wav``, ``call_routine.wav``) are made by
+``scripts/fixtures/speech_fixtures.py``, not here.
 """
 
 from __future__ import annotations
@@ -37,12 +39,6 @@ def main() -> int:
     (OUT / "status_page.png").write_bytes(samples.text_image(
         ["Status: checkout-api DEGRADED", "Uptime this month: 98.7%", "Incident ongoing since 09:10 UTC"],
         header=("STATUS", (220, 150, 20))))
-    (OUT / "call_urgent.wav").write_bytes(samples.speech_wav(
-        "Hi, this is Dana from Northwind Trading. Checkout has been failing for all our customers since nine "
-        "this morning and we are losing orders right now. Please escalate this immediately.", voice="Samantha"))
-    (OUT / "call_routine.wav").write_bytes(samples.speech_wav(
-        "Hello, I would like to know whether my invoice for March can be sent to a different email address. "
-        "There is no rush, next week is fine.", voice="Daniel"))
     print(sorted(p.name for p in OUT.iterdir()))
     return 0
 

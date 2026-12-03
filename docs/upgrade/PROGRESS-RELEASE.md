@@ -23,8 +23,8 @@ one onto the development commits ([history-map.tsv](../release/history-map.tsv))
 
 | Phase | Scope | Status | Commit |
 |---|---|---|---|
-| 80 | Inspection, backup tag, sanitized replay, history verification | done | |
-| 81 | Redistribution-safe speech fixtures, speech evaluation re-run | | |
+| 80 | Inspection, backup tag, sanitized replay, history verification | done | a041177 |
+| 81 | Redistribution-safe speech fixtures, speech evaluation re-run | done | this commit |
 | 82 | Production startup guard, secret scan, dependency audit | | |
 | 83 | Release-candidate validation (suites, browser, real models, a11y) | | |
 | 84 | Public presentation review (README, landing, evidence) | | |
@@ -46,3 +46,6 @@ one onto the development commits ([history-map.tsv](../release/history-map.tsv))
 
 | Time | Operation | Wait | Result |
 |---|---|---|---|
+| 14:28 | Piper fixtures, first try | 0 s | failed (espeak-ng data path), released |
+| 14:29 | Piper fixtures (8 clips) | 0 s | done, released |
+| 14:30 | `evals.multimodal.run --only asr` | 0 s | WER 0.02 / 0.10, released |

@@ -1,17 +1,16 @@
 """Synthetic media for capability probes and evaluations.
 
 Everything is generated here: images and charts drawn with Pillow, PDFs
-written directly (text layer) or from rendered images (scans), speech with
-the macOS ``say`` voice. No third-party media, no personal data.
+written directly (text layer) or from rendered images (scans). Speech is not
+generated here: the committed WAV files come from
+``scripts/fixtures/speech_fixtures.py`` (Piper, a public-domain-trained
+voice). No third-party media, no personal data.
 """
 
 from __future__ import annotations
 
 import io
 import random
-import shutil
-import subprocess
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -149,20 +148,6 @@ def scanned_pdf(pages: list[list[str]], *, noise: float = 0.002, rotate: float =
     out = io.BytesIO()
     images[0].save(out, "PDF", save_all=True, append_images=images[1:], resolution=150)
     return out.getvalue()
-
-
-def speech_wav(text: str, *, voice: str | None = None, rate: int = 175) -> bytes:
-    """Synthetic speech (macOS ``say``), 16 kHz mono 16-bit WAV."""
-    say = shutil.which("say")
-    if not say:
-        raise RuntimeError("speech samples need the macOS `say` command (pre-generated copies are committed)")
-    with tempfile.TemporaryDirectory() as tmp:
-        out = Path(tmp) / "s.wav"
-        args = [say, "-o", str(out), "--data-format=LEI16@16000", "-r", str(rate)]
-        if voice:
-            args += ["-v", voice]
-        subprocess.run([*args, text], check=True, capture_output=True, timeout=120)  # noqa: S603
-        return out.read_bytes()
 
 
 def describe() -> dict[str, Any]:

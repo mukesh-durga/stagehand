@@ -1,0 +1,110 @@
+{
+  "generator": "python scripts/fixtures/speech_fixtures.py",
+  "generated_at": "2026-12-03T19:29:19+00:00",
+  "engine": {
+    "name": "piper-tts",
+    "version": "1.8.0",
+    "licence": "GPL-3.0-or-later (program only)",
+    "onnxruntime": "1.32.0"
+  },
+  "voice": {
+    "id": "en_US-ljspeech-medium",
+    "sha256": "6f52a751e2349abe7a76735eb09dc1875298c77ea2342ffd2fef79ff81b87f22",
+    "source": "https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ljspeech/medium",
+    "licence": "MIT (rhasspy/piper-voices)",
+    "training_data": "LJ Speech 1.1, public domain (https://keithito.com/LJ-Speech-Dataset/)",
+    "training": "trained from scratch (model card)"
+  },
+  "format": {
+    "sample_rate": 16000,
+    "channels": 1,
+    "sample_width_bits": 16
+  },
+  "host": {
+    "machine": "arm64",
+    "system": "Darwin"
+  },
+  "clips": [
+    {
+      "files": [
+        "apps/worker/evals/multimodal/data/asr_0.wav",
+        "apps/worker/worker/ai/data/probe_speech.wav"
+      ],
+      "text": "Please reset the password for my billing account before Friday.",
+      "length_scale": 1.0,
+      "duration_s": 4.22,
+      "bytes": 134930,
+      "sha256": "5ac8279b43fbb1451af05f0c723d10a30d710363bb79d98d05f500ccb24b2f55"
+    },
+    {
+      "files": [
+        "apps/worker/evals/multimodal/data/asr_1.wav"
+      ],
+      "text": "Our invoice export has failed twice since Monday with error code five zero two one.",
+      "length_scale": 1.03,
+      "duration_s": 6.44,
+      "bytes": 206262,
+      "sha256": "2b8524c6e927a2f1d5e4d5d2a123a27b54e4d1460eb0c23dbe0d018ccce5c1af"
+    },
+    {
+      "files": [
+        "apps/worker/evals/multimodal/data/asr_2.wav"
+      ],
+      "text": "The delivery to the Rotterdam warehouse arrived two pallets short.",
+      "length_scale": 0.97,
+      "duration_s": 4.32,
+      "bytes": 138274,
+      "sha256": "ace5bdd3595d64f15a2879855711d59fbf536b7023a2d9dd3832cc68c8feade3"
+    },
+    {
+      "files": [
+        "apps/worker/evals/multimodal/data/asr_3.wav"
+      ],
+      "text": "I would like to cancel the annual plan and get a refund for the unused months.",
+      "length_scale": 1.06,
+      "duration_s": 6.18,
+      "bytes": 197716,
+      "sha256": "41098494e236f59e22f7ff46367dc26d0745c55d998325fe9e10dedaf1325da4"
+    },
+    {
+      "files": [
+        "apps/worker/evals/multimodal/data/asr_4.wav"
+      ],
+      "text": "The dashboard shows checkout latency above three seconds in the European region.",
+      "length_scale": 1.0,
+      "duration_s": 5.36,
+      "bytes": 171710,
+      "sha256": "e631cd1088f8c63174ea10602e79b32ba1b96798bcf6603e0b767ea7f634c01b"
+    },
+    {
+      "files": [
+        "apps/worker/demos/media/call_urgent.wav"
+      ],
+      "text": "Hi, this is Dana from Northwind Trading. Checkout has been failing for all our customers since nine this morning and we are losing orders right now. Please escalate this immediately.",
+      "length_scale": 1.0,
+      "duration_s": 12.74,
+      "bytes": 407650,
+      "sha256": "8863876efdfe8ceab372dade1218a3d4877771ce985dbb8a9ae763d90ccf087c"
+    },
+    {
+      "files": [
+        "apps/worker/demos/media/call_routine.wav"
+      ],
+      "text": "Hello, I would like to know whether my invoice for March can be sent to a different email address. There is no rush, next week is fine.",
+      "length_scale": 1.05,
+      "duration_s": 9.28,
+      "bytes": 297110,
+      "sha256": "022f848a85f1f89fdf19f31c2174ac783d43e7df2a4522301da9ff457795cec4"
+    },
+    {
+      "files": [
+        "apps/worker/tests/data/support_call.wav"
+      ],
+      "text": "Hi, this is Dana from accounting. Our invoice export has failed twice since Monday with error code five zero two one. Please escalate it before the quarter closes on Friday.",
+      "length_scale": 1.0,
+      "duration_s": 12.42,
+      "bytes": 397618,
+      "sha256": "a42c4b0fc2ac13d4eb5ce8cac9702b0ab304f85a0007cc907e84c5b60e0e5be8"
+    }
+  ]
+}

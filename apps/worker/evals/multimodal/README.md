@@ -7,7 +7,7 @@ runs through the same node executors a workflow uses: `document`, `vision`,
 
 ```bash
 cd apps/worker   # infra up, Ollama running with qwen2.5:3b, qwen2.5vl:3b, nomic-embed-text
-.venv/bin/python -m evals.multimodal.dataset      # regenerate data/ (needs macOS `say`); already committed
+.venv/bin/python -m evals.multimodal.dataset      # regenerate data/ (images, PDFs, references); already committed
 MODEL_PROVIDER=ollama STRONG_MODEL_NAME=qwen2.5:3b CHEAP_MODEL_NAME=qwen2.5:0.5b \
   .venv/bin/python -m evals.multimodal.run [--only ocr,asr,retrieval,vision,invoices]
 ```
@@ -34,7 +34,7 @@ about 0.9 MB:
 | OCR | 6 PNGs | noise, rotation (±1.5°), font size, background |
 | Invoices | 6 PDFs: 3 with a text layer, 3 scanned (image only) | 4 genuinely absent fields (PO number, date); one total on page 2 |
 | Vision QA | 6 PNGs | alert text, bar charts (max/min), colour, shape |
-| Speech | 5 WAVs, 5 macOS voices | speaking rate 165–180 wpm |
+| Speech | 5 WAVs, one Piper voice trained on public-domain recordings ([provenance](../../../../docs/release/speech-fixtures.md)) | speaking speed (length scale 0.97–1.06) |
 | Retrieval | 3 policy PDFs (9 pages), 9 questions | each question has exactly one relevant page |
 
 These results show that the pipeline and the models work on clean, controlled
@@ -63,12 +63,24 @@ by another client on the same machine. Its latencies are therefore pessimistic.
 | Task | Metric | Result |
 |---|---|---|
 | OCR (Tesseract) | character error rate, mean / max | **0.0028 / 0.0169**; about 100 ms per image |
-| Speech (whisper.cpp base) | word error rate, mean / max | **0.02 / 0.10**; 5/5 detected as English; real-time factor 0.12 |
+| Speech (whisper.cpp base) | word error rate, mean / max | **0.02 / 0.10**; 5/5 detected as English; real-time factor 0.079. Re-measured on the replacement clips, see below |
 | Retrieval (nomic-embed-text, pgvector-free cosine) | hit@1, recall@3, MRR | **1.0, 1.0, 1.0** (9 queries) |
 | Vision QA (qwen2.5vl:3b) | exact match | **5/6** (0.83); about 1,080 input tokens per image |
 | Invoices, mode `auto` | field accuracy / fabricated / evidence | **24/24 fields**, 0 fabricated, 20/20 present fields located; mean 8.0 s |
 | Invoices, mode `vision` | same | **24/24**, 0 fabricated, 20/20 located; mean 12.2 s |
 | Invoices, mode `combined` | same | **24/24**, 0 fabricated, 20/20 located; mean 27.2 s |
+
+**Speech was re-run on 2026-12-03 (`results/20261203T193026Z`).** The
+clips behind the first speech figure were made with macOS system voices, whose
+redistribution terms were never confirmed, so they were not published and the
+first figure (`results/20261203T055645Z`, also 0.02 / 0.10) describes audio
+that is not in this repository. The replacement clips come from
+`scripts/fixtures/speech_fixtures.py`. On them whisper.cpp 1.9.5 (`ggml-base.bin`,
+4 threads, Apple M3 Pro) transcribed 4 of 5 clips exactly; the fifth
+(`asr_0`) heard "for Friday" instead of "before Friday", one error in ten words.
+Each clip took 360–506 ms for 4.2–6.4 s of audio. Every clip has the same
+synthetic voice, so this says nothing about accents, several speakers, phone
+lines or noise.
 
 Notes on reading the table:
 

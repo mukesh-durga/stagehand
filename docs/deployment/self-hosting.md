@@ -67,7 +67,10 @@ Checked on 2026-12-03 (Docker 29.5, Colima, arm64):
     Pallets: 12 Weight: 940 kg", at 96.6 mean confidence.
   - whisper.cpp with the mounted `ggml-base.bin`: `asr_0.wav` transcribed
     exactly ("Please reset the password for my billing account before
-    Friday."), with language `en`.
+    Friday."), with language `en`. That was the earlier macOS-voice clip,
+    since replaced by a redistributable one
+    ([speech-fixtures.md](../release/speech-fixtures.md)); the container
+    check has not been repeated with the new clip.
   - pypdfium2 loads.
 - `docker compose config` validates the default and the free-tier
   profiles. The free-tier profile starts postgres, redis, api, ollama and

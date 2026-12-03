@@ -21,7 +21,6 @@ import argparse
 import json
 import platform
 import subprocess
-import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -31,6 +30,8 @@ from worker.ai.capabilities import PROBES_PATH
 from worker.ai.content import encode_image
 from worker.config import get_settings
 from worker.media import metrics, samples
+
+PROBE_SPEECH = Path(__file__).with_name("data") / "probe_speech.wav"
 
 
 def _ollama():  # type: ignore[no-untyped-def]
@@ -155,10 +156,9 @@ def probe_whisper() -> dict[str, Any]:
     ref = "Please reset the password for my billing account before Friday"
 
     def run():  # type: ignore[no-untyped-def]
-        with tempfile.TemporaryDirectory() as tmp:
-            p = Path(tmp) / "a.wav"
-            p.write_bytes(samples.speech_wav(ref))
-            out = transcribe(p)
+        # A packaged clip (scripts/fixtures/speech_fixtures.py), so the probe
+        # also runs on Linux servers, which have no speech synthesiser.
+        out = transcribe(PROBE_SPEECH)
         w = metrics.wer(ref, out["text"])
         return w <= 0.2 and out.get("language") == "en", f"WER {w:.2f}, language {out.get('language')}: {out['text'][:80]}"
     return {"audio_transcription": _timed(run)}

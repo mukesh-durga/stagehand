@@ -4,8 +4,10 @@
 
 Writes ``evals/multimodal/data/``: images, PDFs and WAV files plus
 ``references.json`` (the ground truth). Everything is generated from text we
-wrote, so every answer is known exactly. Speech uses macOS ``say``; the
-generated files are committed so the evaluation runs on any machine.
+wrote, so every answer is known exactly. The speech clips are made by
+``scripts/fixtures/speech_fixtures.py`` (Piper with a voice trained on
+public-domain recordings); this module only indexes them. Everything is
+committed so the evaluation runs on any machine.
 
 Synthetic data measures whether the pipeline and models work on clean,
 controlled inputs. It does not measure accuracy on real-world scans,
@@ -98,21 +100,20 @@ def vision_items() -> list[dict[str, Any]]:
     return out
 
 
-SPEECH = [
-    ("asr_0", "Samantha", 175, "Please reset the password for my billing account before Friday."),
-    ("asr_1", "Daniel", 170, "Our invoice export has failed twice since Monday with error code five zero two one."),
-    ("asr_2", "Karen", 180, "The delivery to the Rotterdam warehouse arrived two pallets short."),
-    ("asr_3", "Moira", 165, "I would like to cancel the annual plan and get a refund for the unused months."),
-    ("asr_4", "Rishi", 175, "The dashboard shows checkout latency above three seconds in the European region."),
-]
+SPEECH_MANIFEST = DATA.parents[3].parent / "scripts" / "fixtures" / "speech_fixtures.json"
 
 
 def asr_items() -> list[dict[str, Any]]:
+    manifest = json.loads(SPEECH_MANIFEST.read_text())
+    voice = manifest["voice"]["id"]
     out = []
-    for iid, voice, rate, text in SPEECH:
-        out.append({"id": iid, "file": _w(f"{iid}.wav", samples.speech_wav(text, voice=voice, rate=rate)),
-                    "voice": voice, "rate": rate, "reference": text})
-    return out
+    for clip in manifest["clips"]:
+        for rel in clip["files"]:
+            path = Path(rel)
+            if path.parent.name == "data" and path.parent.parent.name == "multimodal" and path.stem.startswith("asr_"):
+                out.append({"id": path.stem, "file": path.name, "voice": voice,
+                            "length_scale": clip["length_scale"], "reference": clip["text"]})
+    return sorted(out, key=lambda item: item["id"])
 
 
 POLICIES = {

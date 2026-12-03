@@ -168,36 +168,36 @@
     {
       "id": "asr_0",
       "file": "asr_0.wav",
-      "voice": "Samantha",
-      "rate": 175,
+      "voice": "en_US-ljspeech-medium",
+      "length_scale": 1.0,
       "reference": "Please reset the password for my billing account before Friday."
     },
     {
       "id": "asr_1",
       "file": "asr_1.wav",
-      "voice": "Daniel",
-      "rate": 170,
+      "voice": "en_US-ljspeech-medium",
+      "length_scale": 1.03,
       "reference": "Our invoice export has failed twice since Monday with error code five zero two one."
     },
     {
       "id": "asr_2",
       "file": "asr_2.wav",
-      "voice": "Karen",
-      "rate": 180,
+      "voice": "en_US-ljspeech-medium",
+      "length_scale": 0.97,
       "reference": "The delivery to the Rotterdam warehouse arrived two pallets short."
     },
     {
       "id": "asr_3",
       "file": "asr_3.wav",
-      "voice": "Moira",
-      "rate": 165,
+      "voice": "en_US-ljspeech-medium",
+      "length_scale": 1.06,
       "reference": "I would like to cancel the annual plan and get a refund for the unused months."
     },
     {
       "id": "asr_4",
       "file": "asr_4.wav",
-      "voice": "Rishi",
-      "rate": 175,
+      "voice": "en_US-ljspeech-medium",
+      "length_scale": 1.0,
       "reference": "The dashboard shows checkout latency above three seconds in the European region."
     }
   ],

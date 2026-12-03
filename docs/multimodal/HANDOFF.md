@@ -44,8 +44,10 @@ Colima; local commits only, ending with
 - PDF: pypdfium2 5.15.2 (BSD/Apache) for text, metadata and page rendering;
   Pillow 13 for image validation. python-multipart for uploads (API).
 - Embeddings: `nomic-embed-text` (137M, F16, 768 dimensions, 2,048 context).
-- Synthetic audio comes from macOS `say`; synthetic images and PDFs are drawn
-  with Pillow. No third-party media is used.
+- Synthetic audio now comes from Piper with a voice trained on public-domain
+  recordings ([speech-fixtures.md](../release/speech-fixtures.md)); it first
+  came from macOS `say`, whose output was never published. Synthetic images
+  and PDFs are drawn with Pillow. No third-party media is used.
 
 ## Design
 
@@ -175,10 +177,12 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
   `CapabilityError`. The transcript is cached per (owner, sha, model, language).
 - The output carries `scope`: transcription only. No claims about tone,
   emotion, speakers or non-speech sound.
-- `apps/worker/tests/data/support_call.wav` is committed (made with macOS
-  `say`), so the audio tests run where `say` is unavailable.
-- Live evidence (2026-12-03): whisper.cpp base (148 MB ggml) on the 10.9 s
-  support call: WER 0.0, language en, 3 segments, 580 ms.
+- `apps/worker/tests/data/support_call.wav` is committed (now a Piper clip,
+  12.4 s), so the audio tests need no speech synthesiser.
+- Live evidence (2026-12-03, on the earlier 10.9 s macOS clip): whisper.cpp
+  base (148 MB ggml): WER 0.0, language en, 3 segments, 580 ms. The new clip
+  passes the same test (WER at most 0.25); see
+  [speech-fixtures.md](../release/speech-fixtures.md).
 
 ## Phase 44 notes
 

@@ -1,6 +1,8 @@
 # Reference analysis and design direction
 
-Seven images were supplied in `docs/design-references/` (kept unmodified).
+Seven images were supplied in `docs/design-references/` (kept unmodified on the
+development branch; they are other parties' work and are not part of the public
+release, so this page describes them in words only).
 Each was inspected individually. This file records what each one shows, which
 principles were adopted, where they landed in the code, and what was
 deliberately left out.

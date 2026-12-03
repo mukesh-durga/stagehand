@@ -4,10 +4,15 @@ Every tracked image, recording, audio file and PDF in the repository, grouped
 by where it came from and whether it can be published. Counted from
 `git ls-files` on 2026-12-03 at `enhancement-iii`: 277 files, 45.7 MB.
 
-**Nothing was deleted, moved or rewritten, and nothing was pushed.** The 94
-commits ahead of `origin/main` are local only, so none of the files marked
-"exclude" below has been published yet. A plain list of the paths to exclude
-is in [`public-release-exclude.txt`](public-release-exclude.txt).
+**Status on the release branch (Phases 80–81).** `release/multimodal-runtime`
+was rebuilt from the public `main` without the files in groups 3–5 anywhere in
+its history, verified by object (none of their 15 blobs is reachable). Group 5
+was replaced by redistributable speech at the same paths
+([speech-fixtures.md](speech-fixtures.md)). The originals remain only on the
+local development branch `enhancement-iii` and tag
+`backup/enhancement-iii-2026-12-03`; nothing was deleted from there and
+nothing was pushed. The tables below are the Phase 78 inventory of the
+development branch.
 
 ## Summary
 
@@ -17,7 +22,7 @@ is in [`public-release-exclude.txt`](public-release-exclude.txt).
 | 2. Original illustrations | 1 file, the rest is code | <0.1 MB | Yes |
 | 3. Third-party design references | 4 | part of 5.9 MB | **No** |
 | 4. Concept mockups with invented figures | 3 | part of 5.9 MB | **No** |
-| 5. Generated speech samples | 8 | 1.6 MB | **Not until rights are checked** |
+| 5. Generated speech samples (macOS voices) | 8 | 1.6 MB | **No**; replaced on the release branch |
 | 6. Generated test documents and images | 29 | 0.7 MB | Yes, with one note |
 | 7. Fonts and icons (npm packages, not tracked files) | — | — | Yes |
 
@@ -73,7 +78,12 @@ the application. No application page references them (checked: nothing under
 | `docs/design-references/25.png` | A "Stagehand" dashboard concept with made-up numbers (1,248 executions, 98.7% success, $4.21, "20.5% lower latency at 96.3% quality") | Origin and licence unknown, and the figures are not measurements; a reader could take them for results |
 | `docs/design-references/26.png`, `27.png` | "Stagehand" theatre-production concepts | Origin unknown; they describe a different product |
 
-## 5. Generated speech samples (do not publish yet)
+## 5. Generated speech samples (not published; replaced)
+
+> Replaced on the release branch by nine Piper clips (eight paths plus the
+> probe clip) from a public-domain-trained voice; see
+> [speech-fixtures.md](speech-fixtures.md). The text below describes the
+> development-branch originals.
 
 Synthesised with the macOS `say` command and Apple system voices (Samantha,
 Daniel, Karen, Moira, Rishi) from text written for this project. Apple's
@@ -124,7 +134,8 @@ Installed from npm, not committed: Inter and JetBrains Mono through
 ## Assets with uncertain rights, in one place
 
 - `docs/design-references/25.png`, `26.png`, `27.png`: origin unknown.
-- All eight `.wav` files: Apple voice redistribution terms not reviewed.
+- The eight original `.wav` files: Apple voice redistribution terms not
+  reviewed. Not in the release branch.
 
 ## What to exclude from the public release branch
 
@@ -134,11 +145,11 @@ Installed from npm, not committed: Inter and JetBrains Mono through
 
 These files were added in local commits (`42a1268` for the references;
 `ec3712a`, `1e03b85` and `21dfba5` for the audio). Deleting them in a new
-commit would still publish them in the branch history. Publishing without
-them therefore needs either a release branch built without those commits'
-files or a rewrite of the unpushed history. Both are decisions for the owner
-and neither was done. The options are laid out in
-[`third-party-assets.md`](third-party-assets.md).
+commit would still publish them in the branch history, so the release branch
+was built without them instead: every development commit was replayed onto
+`591f9d1` minus these paths ([history-map.tsv](history-map.tsv),
+[release-equivalence.md](release-equivalence.md)). The development branch was
+not rewritten.
 
 The documents that describe the references in words
 (`docs/design-review/reference-analysis.md`, `docs/design-review/README.md`,

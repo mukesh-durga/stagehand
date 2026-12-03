@@ -14,7 +14,7 @@ screenshot or recording of the running application; none is a mockup.
 | `recordings/` | Landing-page animation and a real workflow run, as video and stills |
 | `evidence/` | Raw measurement files (performance before and after, accessibility sweep, large-trace audit) |
 | [HANDOFF.md](HANDOFF.md) | Working notes kept during the redesign |
-| `../design-references/` | The seven supplied reference images, unmodified |
+| `../design-references/` | The seven supplied reference images, unmodified. Development branch only: they are other parties' work and are not in the public release ([asset-inventory.md](../release/asset-inventory.md)) |
 
 The screenshots were taken signed in as the local demo account, whose runs
 used local Ollama models (`qwen2.5:0.5b`, `qwen2.5:3b`).
