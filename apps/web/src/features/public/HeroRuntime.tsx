@@ -139,7 +139,9 @@ export function HeroRuntime({ className }: { className?: string }) {
       <div className="grid md:grid-cols-[1fr_248px]">
         <div className="relative min-w-0">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-dots opacity-50 [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_78%)]" />
-          <svg viewBox="0 0 760 400" className="relative w-full" role="img"
+          {/* On a phone the diagram keeps a readable size and scrolls sideways inside its frame. */}
+          <div className="overflow-x-auto" tabIndex={0} role="group" aria-label="Runtime diagram (scrolls sideways on small screens)">
+          <svg viewBox="0 0 760 400" className="relative w-full min-w-[620px]" role="img"
                aria-label={`Runtime illustration, step ${step + 1} of ${STAGES.length}: ${st.caption}`}>
             <defs>
               <linearGradient id="hero-edge" x1="0" x2="1">
@@ -246,6 +248,7 @@ export function HeroRuntime({ className }: { className?: string }) {
               );
             })}
           </svg>
+          </div>
 
           <div className="relative border-t border-border px-4 py-3" aria-live="polite">
             <div className="flex items-baseline gap-2">

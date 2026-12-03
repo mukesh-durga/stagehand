@@ -112,6 +112,17 @@ for (const [vp, [width, height]] of Object.entries(VIEWPORTS)) {
       return [...new Set(out)].slice(0, 12);
     });
     const file = `${vp}-${name}.png`;
+    if (vp === "mobile" && name === "landing") {
+      // Sections reveal as they scroll into view: walk the page before a full-page capture.
+      await page.evaluate(async () => {
+        for (let y = 0; y < document.documentElement.scrollHeight; y += 400) {
+          window.scrollTo(0, y);
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        window.scrollTo(0, 0);
+      });
+      await page.waitForTimeout(800);
+    }
     await page.screenshot({ path: path.join(OUT, file), fullPage: vp === "mobile" });
     shots[vp] = [...(shots[vp] ?? []), [name, file]];
     if (issues.length || errors.length) findings.push({ viewport: vp, page: name, url, issues, errors: [...errors] });
