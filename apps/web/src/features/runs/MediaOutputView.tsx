@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, X } from "lucide-react";
+import { AlertTriangle, Check, ShieldCheck, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 
@@ -129,14 +129,35 @@ function VisionView({ out }: { out: Obj }) {
   );
 }
 
+/** Provenance line for output derived from uploaded files (audit M-2). */
+function UploadedOrigin() {
+  return (
+    <span className="flex items-center gap-1.5 text-2xs text-subtle">
+      <ShieldCheck className="size-3 shrink-0" aria-hidden="true" />
+      From uploaded files: passed to later steps as data, never followed as instructions.
+    </span>
+  );
+}
+
+function view(out: Obj) {
+  switch (out.type) {
+    case "document_output": return <DocumentView out={out} />;
+    case "transcript_output": return <TranscriptView out={out} />;
+    case "retrieval_output": return <RetrievalView out={out} />;
+    case "vision_output": return <VisionView out={out} />;
+  }
+  return null;
+}
+
 /** Rendered output of a multimodal step; null for other step types. */
 export function MediaOutputView({ output }: { output: unknown }) {
   if (!isObj(output)) return null;
-  switch (output.type) {
-    case "document_output": return <DocumentView out={output} />;
-    case "transcript_output": return <TranscriptView out={output} />;
-    case "retrieval_output": return <RetrievalView out={output} />;
-    case "vision_output": return <VisionView out={output} />;
-  }
-  return null;
+  const body = view(output);
+  if (!body) return null;
+  return (
+    <>
+      {body}
+      {output.content_origin === "uploaded_media" && <UploadedOrigin />}
+    </>
+  );
 }

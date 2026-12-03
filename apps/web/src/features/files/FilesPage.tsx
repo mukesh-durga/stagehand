@@ -31,6 +31,7 @@ export function FilesPage() {
       setItems(await listArtifacts(filter === "all" ? undefined : filter));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not load files.");
+      setItems((xs) => xs ?? []); // stop the spinner; the error says why the list is empty
     }
   }, [filter]);
 
@@ -39,6 +40,7 @@ export function FilesPage() {
   }, [load]);
 
   const remove = async (a: Artifact) => {
+    if (!window.confirm(`Delete ${a.filename}? Workflows that reference it by name will no longer find it.`)) return;
     try {
       await deleteArtifact(a.id);
       setItems((xs) => xs?.filter((x) => x.id !== a.id) ?? null);
@@ -58,18 +60,18 @@ export function FilesPage() {
           </p>
         </div>
         <Button variant="outline" onClick={() => void load()}>
-          <RefreshCw className="h-3.5 w-3.5" /> Refresh
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Refresh
         </Button>
       </div>
 
       <UploadDropzone onUploaded={(a) => setItems((xs) => [a, ...(xs ?? []).filter((x) => x.id !== a.id)])} />
 
-      <div className="flex flex-wrap gap-1" role="tablist" aria-label="Filter files by kind">
+      <div className="flex flex-wrap gap-1" role="group" aria-label="Filter files by kind">
         {FILTERS.map((f) => (
           <button
             key={f.id}
-            role="tab"
-            aria-selected={filter === f.id}
+            type="button"
+            aria-pressed={filter === f.id}
             onClick={() => setFilter(f.id)}
             className={cn(
               "h-8 rounded-md px-3 text-xs transition-colors",
@@ -82,17 +84,21 @@ export function FilesPage() {
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          <AlertCircle className="h-4 w-4" /> {error}
+        <div role="alert" className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <AlertCircle className="h-4 w-4" aria-hidden="true" /> {error}
         </div>
       )}
 
       {items === null ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading files…
+        <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading files…
         </div>
       ) : items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No files yet. Upload one above.</p>
+        <p className="text-sm text-muted-foreground">
+          {filter === "all"
+            ? "No files yet. Upload one above."
+            : `No ${FILTERS.find((f) => f.id === filter)?.label.toLowerCase()} yet.`}
+        </p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((a) => (
@@ -112,7 +118,7 @@ export function FilesPage() {
                     {a.expires_at ? `kept until ${new Date(a.expires_at).toLocaleDateString()}` : a.sha256.slice(0, 12)}
                   </span>
                   <Button size="icon" variant="ghost" className="size-7" aria-label={`Delete ${a.filename}`} onClick={() => void remove(a)}>
-                    <Trash2 className="size-3.5 text-destructive" />
+                    <Trash2 className="size-3.5 text-destructive" aria-hidden="true" />
                   </Button>
                 </div>
               </Card>

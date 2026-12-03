@@ -59,6 +59,11 @@ test.describe("multimodal", () => {
     await expect(page.getByAltText("Preview of contract.pdf")).toBeVisible();
     await expect(page.getByText(/1 page/)).toBeVisible();
     await shot(page, "files");
+    // Deleting asks first (Phase 62); accept the confirmation and check its text.
+    page.once("dialog", (d) => {
+      expect(d.message()).toContain("Delete call_routine.wav?");
+      void d.accept();
+    });
     await page.getByRole("button", { name: "Delete call_routine.wav" }).click();
     await expect(page.getByText("call_routine.wav", { exact: true })).toHaveCount(0);
   });
@@ -124,6 +129,10 @@ test.describe("multimodal", () => {
     const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
     expect(stored).not.toContain(fake);
     await shot(page, "providers", true);
+    page.once("dialog", (d) => {
+      expect(d.message()).toContain('Revoke "Team OpenAI"?');
+      void d.accept();
+    });
     await page.getByRole("button", { name: "Revoke" }).click();
     await expect(page.getByText("revoked", { exact: true })).toBeVisible();
     await expect(page.getByText("yours · key wiped")).toBeVisible();

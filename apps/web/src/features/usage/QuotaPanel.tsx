@@ -45,7 +45,7 @@ function Meter({ m }: { m: QuotaMetric }) {
         aria-label={m.label}
         aria-valuemin={0}
         aria-valuemax={limit}
-        aria-valuenow={m.used}
+        aria-valuenow={Math.min(m.used, limit)}
         aria-valuetext={`${amount(m.metric, m.used)} of ${amount(m.metric, limit)} used${exhausted ? ", exhausted" : ""}`}
         className="flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-secondary"
       >

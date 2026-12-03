@@ -52,21 +52,26 @@ export function ArtifactThumb({ artifact, className }: { artifact: Artifact; cla
 export function AudioPreview({ artifact }: { artifact: Artifact }) {
   const [url, setUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   if (url) return <audio controls src={url} className="h-8 w-full" aria-label={`Play ${artifact.filename}`} />;
   return (
     <button
       type="button"
       disabled={loading}
+      aria-label={failed ? `Retry loading ${artifact.filename}` : `Play ${artifact.filename}`}
       onClick={() => {
         setLoading(true);
+        setFailed(false);
         fetchArtifactBlob(artifact.id, "content")
           .then((b) => setUrl(URL.createObjectURL(b)))
+          .catch(() => setFailed(true))
           .finally(() => setLoading(false));
       }}
       className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
     >
-      <Play className="size-3 fill-current" /> {loading ? "Loading…" : "Play"}
+      <Play className="size-3 fill-current" aria-hidden="true" />{" "}
+      {loading ? "Loading…" : failed ? "Could not load: retry" : "Play"}
     </button>
   );
 }

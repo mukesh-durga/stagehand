@@ -40,7 +40,8 @@ export function UploadDropzone({ onUploaded, compact = false, className }: {
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setOver(false);
-    if (e.dataTransfer.files.length) void upload(e.dataTransfer.files);
+    // One upload sequence at a time: a drop while busy would interleave two loops.
+    if (busy === null && e.dataTransfer.files.length) void upload(e.dataTransfer.files);
   };
 
   return (
@@ -55,7 +56,7 @@ export function UploadDropzone({ onUploaded, compact = false, className }: {
         onDragLeave={() => setOver(false)}
         onDrop={onDrop}
         disabled={busy !== null}
-        aria-label="Upload files: drop here or choose"
+        aria-describedby={compact ? undefined : "upload-help"}
         className={cn(
           "kind-media flex w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed text-center transition-colors",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet/60",
@@ -68,11 +69,11 @@ export function UploadDropzone({ onUploaded, compact = false, className }: {
         ) : (
           <CloudUpload className="size-5 text-kind" aria-hidden="true" />
         )}
-        <span className="text-sm font-medium text-foreground">
+        <span className="text-sm font-medium text-foreground" aria-live="polite">
           {busy ? `Uploading ${busy}…` : "Drop files or click to upload"}
         </span>
         {!compact && (
-          <span className="max-w-md text-xs leading-relaxed text-muted-foreground">
+          <span id="upload-help" className="max-w-md text-xs leading-relaxed text-muted-foreground">
             Images (PNG, JPEG, WebP), PDFs, audio (WAV, FLAC, OGG, MP3) and text. Files are checked by content, stored
             privately for your account and treated as data: nothing in them is executed or followed as an instruction.
           </span>

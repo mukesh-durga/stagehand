@@ -97,7 +97,7 @@ function HostedModels() {
           after a recorded probe of a real call passed; <b className="font-medium text-foreground">declared</b> means the
           runtime reports it but it was not probed, so steps that need it will not use that model.
         </p>
-        {error && <span className="text-destructive">Could not load model capabilities.</span>}
+        {error && <span role="alert" className="text-destructive">Could not load model capabilities.</span>}
         {caps && caps.workers_reporting === 0 && (
           <span className="text-warning">No worker is reporting capabilities right now; runs will queue until one starts.</span>
         )}
@@ -233,10 +233,13 @@ function ConnectionCard({ cred, onChange, onRemoved }: {
               <RefreshCw className="size-3.5" /> Discover models
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setRotateOpen(true)} disabled={busy !== null}>
-              <RotateCw className="size-3.5" /> Rotate key
+              <RotateCw className="size-3.5" aria-hidden="true" /> Rotate key
             </Button>
             <Button size="sm" variant="ghost" className="text-destructive" disabled={busy !== null}
-                    onClick={() => void act("revoke", () => revokeCredential(cred.id))}>
+                    onClick={() => {
+                      if (!window.confirm(`Revoke "${cred.label}"? Steps using it stop working until you add a key again.`)) return;
+                      void act("revoke", () => revokeCredential(cred.id));
+                    }}>
               Revoke
             </Button>
           </div>
@@ -323,8 +326,11 @@ function ConnectionCard({ cred, onChange, onRemoved }: {
         <div className="flex items-center justify-between gap-2 border-t border-border pt-2 text-2xs text-subtle">
           <span>{cred.billing}</span>
           <Button size="sm" variant="ghost" className="text-destructive" disabled={busy !== null}
-                  onClick={() => void act("delete", async () => { await deleteCredential(cred.id); onRemoved(cred.id); })}>
-            <Trash2 className="size-3.5" /> Remove
+                  onClick={() => {
+                    if (!window.confirm(`Remove "${cred.label}"? The stored key is deleted and cannot be recovered.`)) return;
+                    void act("delete", async () => { await deleteCredential(cred.id); onRemoved(cred.id); });
+                  }}>
+            <Trash2 className="size-3.5" aria-hidden="true" /> Remove
           </Button>
         </div>
       </CardContent>
