@@ -118,7 +118,7 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 | 42 | Documents (pdfium, Tesseract, vision) | done (API 378, worker 487+3 skip; live test passed) | see git log |
 | 43 | Audio (whisper.cpp) | done (API 379, worker 491+3 skip; real whisper in tests) | see git log |
 | 44 | Embeddings and retrieval (nomic-embed-text) | done (API 380, worker 496+4 skip; live test passed) | see git log |
-| 45a | Provider credentials (BYOK), encryption, connectivity tests | | |
+| 45a | Provider credentials (BYOK), encryption, connectivity tests | done (API 399, worker 504+5 skip; live BYOK via Ollama /v1) | see git log |
 | 45b | Quotas: per-user and global reservations | | |
 | 45c | Capability- and resource-aware routing | | |
 | 46 | Cross-modal DAG execution | | |
@@ -193,12 +193,43 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 - Live evidence (2026-12-03): a 2-page policy PDF; query "How often do I have
   to change my password?" -> page 2 (0.714) over page 1 (0.531).
 
+## Phase 45a notes
+
+- Sealed boxes (`app/core/sealedbox.py`, identical worker copy): X25519 plus
+  HKDF plus AES-256-GCM, with AAD = owner|credential|provider. The API holds only
+  `CREDENTIAL_PUBLIC_KEY` and cannot decrypt; workers hold
+  `CREDENTIAL_PRIVATE_KEY` (and `_PREVIOUS` for rotation). Local dev keys are
+  in `apps/api/.env` (public) and `apps/worker/.env` (private), both
+  gitignored. Generator: `scripts/credential_keys.py`.
+- Migration `0022_provider_credentials` (applied locally). Revoking wipes
+  the ciphertext; rotating re-activates.
+- API `/providers/*`: catalog, CRUD, rotate, revoke, delete, test, and discover
+  (probes need `confirm_provider_charges`). Tasks go on the Redis list
+  `stagehand:provider_tasks` and carry ids only. Save-time check: steps may
+  name only the owner's credentials.
+- Worker: `ai/providers/byok.py` (OpenAI, Anthropic, Gemini, compatible) through
+  the pinned connector HttpClient with an empty private-CIDR policy;
+  `provider_tasks.py` (a thread started in `worker.main`). The agent node
+  takes `credentialId`; fallback stays on the same credential; slots and 429
+  back-off are keyed per credential (`byok:<id>`).
+- Redaction masks trace keys that contain "credential"; the trace key is
+  `provider_connection_id`.
+- Prices: OpenAI from the table; others use `BYOK_DEFAULT_PRICE_PER_1K`
+  (conservative estimate, `byok_default_estimate`); loopback endpoints cost
+  $0 (`local_compute`).
+- Verified live: the BYOK path to Ollama's OpenAI-compatible API (qwen2.5:0.5b).
+  OpenAI, Anthropic and Gemini adapters are tested against a local emulator
+  only (no paid keys): implemented, not live-verified.
+- Flaky: one full worker run had 7 transient Postgres OperationalErrors in
+  `test_router.py`; the rerun was clean.
+
 ## Exact next task
 
-Phase 45a: BYOK provider credentials. Add `cryptography`, AES-GCM with a key
-from `CREDENTIAL_ENCRYPTION_KEY` (env, required to store credentials), a
-`provider_credentials` table (owner, provider, label, base_url, ciphertext,
-key fingerprint, status, default models, last test), API endpoints (add,
-test, list models, rotate, revoke, delete, never return plaintext), provider
-adapters (OpenAI, Anthropic, Gemini, OpenAI-compatible) behind the netpolicy
-and SSRF guard, and worker-side resolution at execution time.
+Phase 45b: quotas. A per-user and global daily ledger in Postgres
+(`quota_usage`: owner, day UTC, metric, used, reserved), with atomic
+reservation through UPDATE ... WHERE used+reserved+n <= limit. Metrics: runs,
+inference requests, tokens, vision requests, audio seconds, document pages,
+upload bytes, storage, trace events. Concurrency caps through Redis
+semaphores with leases. Reserve at run admission, reconcile at run end (and
+on recovery); retries count once. 429 responses give the reset time.
+BYOK daily spend limit (Stagehand-side) checked before each BYOK call.

@@ -14,6 +14,7 @@ from app.schemas.workflow import (
 )
 from app.services.exceptions import WorkflowNotFoundError
 from app.services.graph_validation import validate_graph
+from app.services.provider_credentials import check_graph_credentials
 
 
 def _to_response(
@@ -43,6 +44,7 @@ def create_workflow(
     db: Session, data: WorkflowCreate, owner_id: uuid.UUID | None = None
 ) -> WorkflowResponse:
     validate_graph(data.graph, owner_id)
+    check_graph_credentials(db, data.graph, owner_id)
     repo = WorkflowRepository(db)
 
     workflow = Workflow(name=data.name, description=data.description, owner_id=owner_id)
@@ -98,6 +100,7 @@ def update_workflow(
 
     if data.graph is not None:
         validate_graph(data.graph, workflow.owner_id)
+        check_graph_credentials(db, data.graph, workflow.owner_id)
         next_number = (repo.max_version_number(workflow_id) or 0) + 1
         version = WorkflowVersion(
             workflow_id=workflow.id,

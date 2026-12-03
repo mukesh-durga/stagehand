@@ -69,14 +69,27 @@ class AgentNode(NodeExecutor):
         # A pinned model (validated at save time) overrides the policy: the agent
         # always calls exactly that model, e.g. an installed Ollama model.
         pinned = config.get("model")
-        if isinstance(pinned, str) and pinned.strip():
-            return self._run(node, context, node_input, pinned.strip(), {})
-        if policy != "adaptive":
-            return self._run(node, context, node_input, resolve_model_name(policy, settings), {})
+        # A personal provider credential (BYOK): authorised and opened now, at
+        # execution time; model names come from the step or the credential.
+        state: dict[str, Any] = {}
+        names = {"cheap": resolve_model_name("cheap", settings), "strong": resolve_model_name("strong", settings)}
+        if config.get("credentialId"):
+            from worker.ai.providers import byok
 
-        choice = routing.choose(context, node_id, config, node_input, settings,
-                                resolve_model_name("cheap", settings),
-                                resolve_model_name("strong", settings))
+            prov = byok.provider_for(config["credentialId"], context.owner_id)
+            state["provider"] = prov
+            dm = prov.info.default_models
+            names = {"cheap": dm.get("light") or dm.get("strong") or "", "strong": dm.get("strong") or dm.get("light") or ""}
+            if not (isinstance(pinned, str) and pinned.strip()) and not names["cheap"]:
+                raise byok.CredentialUnavailableError(
+                    f"credential '{prov.info.label}' has no default models: pin a model on the step or set "
+                    "the credential's light/strong models")
+        if isinstance(pinned, str) and pinned.strip():
+            return self._run(node, context, node_input, pinned.strip(), state)
+        if policy != "adaptive":
+            return self._run(node, context, node_input, names["strong" if policy == "strong" else "cheap"], state)
+
+        choice = routing.choose(context, node_id, config, node_input, settings, names["cheap"], names["strong"])
         if context.emitter is not None:
             context.emitter.emit_routing_decision(
                 node_id,
@@ -91,7 +104,6 @@ class AgentNode(NodeExecutor):
                 arms={m: {"n": round(a.n, 4), "mean": round(a.mean, 4), "pending": a.pending,
                           "unavailable": a.unavailable} for m, a in choice.arms.items()},
             )
-        state: dict[str, Any] = {}
         try:
             output = self._run(node, context, node_input, choice.model, state)
         except BaseException as exc:
@@ -121,7 +133,8 @@ class AgentNode(NodeExecutor):
 
         settings = get_settings()
         emitter = context.emitter
-        provider = get_provider(settings)
+        byok_provider = state.get("provider")
+        provider = byok_provider or get_provider(settings)
 
         # Test-only deterministic failure triggers (mock provider only).
         if isinstance(provider, MockModelProvider):
@@ -159,6 +172,8 @@ class AgentNode(NodeExecutor):
                             "fallback": fallback,
                             "prompt_summary": _summary(prompt),
                         }
+                        if byok_provider is not None:  # ids only: never the key
+                            meta.update(provider_kind=byok_provider.kind, provider_connection_id=byok_provider.info.id)
                         if iteration is not None:
                             meta.update(iteration=iteration + 1, tools_offered=len(tools or []))
                         emitter.emit_model_called(node_id, model, metadata=meta)
@@ -212,7 +227,14 @@ class AgentNode(NodeExecutor):
                 if not fallback_model:
                     raise
                 state.setdefault("primary_error", primary_exc)  # the routed model did not answer
-                fb_provider, fb_model = _resolve_fallback(str(fallback_model), settings)
+                if byok_provider is not None:
+                    # Same credential: the platform's own models are never a fallback for a user's key.
+                    dm = byok_provider.info.default_models
+                    fb_provider = byok_provider
+                    fb_model = {"cheap": dm.get("light"), "adaptive": dm.get("light"), "strong": dm.get("strong")}.get(
+                        str(fallback_model)) or str(fallback_model)
+                else:
+                    fb_provider, fb_model = _resolve_fallback(str(fallback_model), settings)
                 if isinstance(fb_provider, MockModelProvider):
                     fb_provider.plan = list(config.get("mockPlan") or [])
                 if emitter is not None:

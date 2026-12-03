@@ -92,8 +92,10 @@ def metered_generate(
         node_id=node_id, label=label, cost_usd=reserve_cost, tokens=reserve_tokens
     )
     kind = getattr(provider, "kind", "unknown")
+    # BYOK providers carry a per-credential key for slots and back-off.
+    limit_key = getattr(provider, "slot_key", None) or slot_kind or kind
     try:
-        with provider_slot(slot_kind or kind, slot_timeout_s):
+        with provider_slot(limit_key, slot_timeout_s):
             if on_start is not None:
                 on_start()  # e.g. emit model_called only once the call is admitted
             response = provider.generate(
@@ -110,7 +112,7 @@ def metered_generate(
         ledger.commit_reserved(res, cost_source="aborted_conservative")
         raise
     except ModelRateLimitError as exc:
-        note_rate_limited(kind, exc.retry_after_s)  # whole process backs off
+        note_rate_limited(limit_key, exc.retry_after_s)  # this process backs off for that key
         ledger.release(res)
         raise
     except Exception:

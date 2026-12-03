@@ -24,6 +24,8 @@ dependencies = [
     # Multimodal uploads (Phase 40): multipart parsing, image and PDF validation.
     "python-multipart>=0.0.9",
     "pillow>=11.0",
+    # Provider credentials sealed for the workers (Phase 45a).
+    "cryptography>=43",
     "pypdfium2>=4.30",
 ]
 

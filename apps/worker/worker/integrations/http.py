@@ -58,9 +58,11 @@ def _retry_after(value: str | None) -> float | None:
 
 class HttpClient:
     def __init__(self, conn: ConnectionConfig, secret: str | None, *,
-                 policy: DestinationPolicy | None = None, resolver: Resolver | None = None) -> None:
+                 policy: DestinationPolicy | None = None, resolver: Resolver | None = None,
+                 extra_headers: dict[str, str] | None = None) -> None:
         self.conn = conn
         self._secret = secret
+        self._extra_headers = dict(extra_headers or {})
         parts = urlsplit(conn.base_url)
         self._https = parts.scheme == "https"
         self._host = parts.hostname or ""
@@ -83,6 +85,7 @@ class HttpClient:
             headers["Content-Type"] = "application/json"
         if idempotency_key:
             headers["Idempotency-Key"] = idempotency_key
+        headers.update(self._extra_headers)
         auth = self.conn.auth
         if auth.type == "bearer" and self._secret:
             headers["Authorization"] = f"Bearer {self._secret}"

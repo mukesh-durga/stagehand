@@ -17,6 +17,8 @@ dependencies = [
     "clickhouse-connect>=0.7",
     # Multimodal processing (Phases 41-44): images, PDF text and rendering.
     "pillow>=11.0",
+    # Provider credentials sealed for the workers (Phase 45a).
+    "cryptography>=43",
     "pypdfium2>=4.30",
 ]
 

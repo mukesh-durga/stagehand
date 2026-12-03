@@ -2,6 +2,7 @@
 
 from app.db.models.artifact import Artifact, ArtifactChunk, ArtifactDerived
 from app.db.models.eval import EvalResult
+from app.db.models.provider_credential import ProviderCredential
 from app.db.models.routing import ModelRoutingStats, RoutingDecision
 from app.db.models.run import NodeExecution, WorkflowRun
 from app.db.models.template import Template
@@ -22,6 +23,7 @@ __all__ = [
     "NodeExecution",
     "EvalResult",
     "ModelRoutingStats",
+    "ProviderCredential",
     "RoutingDecision",
     "Template",
     "ToolReceipt",

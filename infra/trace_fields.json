@@ -64,6 +64,8 @@
     "policy_params",
     "processing_ms",
     "prompt_summary",
+    "provider_connection_id",
+    "provider_kind",
     "reason",
     "receipt_id",
     "receipt_reused",

@@ -103,6 +103,10 @@ class FakeRedis:
         self.lists.setdefault(key, []).append(value)
         return len(self.lists[key])
 
+    def lpush(self, key: str, value: str) -> int:
+        self.lists.setdefault(key, []).insert(0, value)
+        return len(self.lists[key])
+
     def xadd(self, key: str, fields: dict[str, str], **_kw) -> str:
         if self.fail_xadd:
             raise ConnectionError("redis unavailable (simulated)")

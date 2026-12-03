@@ -226,6 +226,21 @@ class Settings(BaseSettings):
     processor_timeout_s: float = 300.0
     capability_refresh_seconds: float = 60.0
 
+    # --- Bring-your-own-key providers (Phase 45a) ---------------------------
+    # X25519 private key (base64) that opens stored provider credentials. Only
+    # workers hold it; the API has the public half. PREVIOUS opens rows sealed
+    # before a key rotation.
+    credential_private_key: str = ""
+    credential_private_key_previous: str = ""
+    provider_task_queue_key: str = "stagehand:provider_tasks"
+    byok_timeout_s: float = 60.0
+    byok_allow_loopback_endpoints: bool = False
+    byok_compatible_allowed_hosts: str = ""
+    # Price per 1K tokens (input, output) for BYOK models with no published
+    # price in worker.ai.pricing: deliberately high so budgets and spend limits
+    # err on the safe side. Estimates only; the provider's bill is authoritative.
+    byok_default_price_per_1k: str = "0.015,0.075"
+
     @property
     def artifact_root(self) -> Path:
         if self.artifact_store_dir:

@@ -45,6 +45,7 @@ DESTRUCTIVE_DOWNGRADES: dict[str, list[tuple[str, str | None]]] = {
     "0019_webhooks": [("webhook_endpoints", None), ("webhook_deliveries", None)],
     "0020_artifacts": [("artifact_chunks", None), ("artifact_derived", None), ("artifacts", None)],
     "0021_chunk_locators": [("artifact_chunks", "source"), ("artifact_chunks", "locator")],
+    "0022_provider_credentials": [("provider_credentials", None)],
 }
 
 

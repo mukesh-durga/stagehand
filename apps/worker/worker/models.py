@@ -6,14 +6,17 @@ only reads workflow versions and reads/updates workflow runs.
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     DateTime,
     Float,
     ForeignKey,
     Integer,
+    LargeBinary,
     Numeric,
     String,
     Text,
@@ -398,3 +401,32 @@ class ArtifactChunk(Base):
     locator: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(),
                                                  nullable=False)
+
+
+class ProviderCredential(Base):
+    """A user's own provider key, sealed for the workers (BYOK, Phase 45a).
+    Workers open it with CREDENTIAL_PRIVATE_KEY only when a step calls the provider."""
+
+    __tablename__ = "provider_credentials"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    label: Mapped[str] = mapped_column(String(60), nullable=False)
+    base_url: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    ciphertext: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    key_id: Mapped[str] = mapped_column(String(16), nullable=False)
+    secret_hint: Mapped[str] = mapped_column(String(12), nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="active")
+    default_models: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    models_json: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    auto_route: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    daily_spend_limit_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
+    last_test_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_test_status: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    last_test_detail: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    last_test_latency_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -255,6 +255,21 @@ class Settings(BaseSettings):
     media_probe_timeout_s: float = 20.0
     upload_rate_limit_per_minute: int = 30
 
+    # --- Bring-your-own-key providers (Phase 45a) ---------------------------
+    # X25519 public key (base64) used to seal stored provider credentials for
+    # the workers; the API cannot open them. Generate with
+    # scripts/credential_keys.py. Empty: storing credentials is disabled.
+    credential_public_key: str = ""
+    byok_enabled: bool = True
+    byok_max_credentials_per_user: int = 10
+    # Custom OpenAI-compatible endpoints: comma-separated host allowlist
+    # (empty = any public https host; addresses are checked again by the worker
+    # at connect time). Loopback/plain-http endpoints only on self-hosted installs.
+    byok_compatible_allowed_hosts: str = ""
+    byok_allow_loopback_endpoints: bool = False
+    provider_task_queue_key: str = "stagehand:provider_tasks"
+    provider_task_rate_limit_per_minute: int = 10
+
     @property
     def artifact_root(self) -> Path:
         """Where artifact bytes are stored (see ``artifact_store_dir``)."""

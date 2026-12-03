@@ -12,6 +12,7 @@ from app.api.routes import (
     auth,
     health,
     ops,
+    providers,
     routing,
     runs,
     templates,
@@ -110,6 +111,7 @@ def create_app() -> FastAPI:
     app.include_router(ws.router)
     app.include_router(webhooks.router)
     app.include_router(artifacts.router)
+    app.include_router(providers.router)
 
     return app
 

@@ -25,6 +25,10 @@ def main() -> None:
     worker = Worker()
     worker.install_signal_handlers()
     start_metrics_server(worker.settings.worker_metrics_port)
+    # Credential tests and model discovery for personal provider keys (BYOK).
+    from worker.provider_tasks import ProviderTaskLoop
+
+    ProviderTaskLoop(worker.redis, worker.stop_event).start()
     logger.info(
         "Stagehand worker %s started; consuming stream %s (group %s)",
         worker.worker_id,
