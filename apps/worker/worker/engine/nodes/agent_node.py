@@ -66,6 +66,11 @@ class AgentNode(NodeExecutor):
         node_id = node["id"]
         policy = config.get("modelPolicy") or config.get("model_policy") or "adaptive"
         settings = get_settings()
+        # A pinned model (validated at save time) overrides the policy: the agent
+        # always calls exactly that model, e.g. an installed Ollama model.
+        pinned = config.get("model")
+        if isinstance(pinned, str) and pinned.strip():
+            return self._run(node, context, node_input, pinned.strip(), {})
         if policy != "adaptive":
             return self._run(node, context, node_input, resolve_model_name(policy, settings), {})
 

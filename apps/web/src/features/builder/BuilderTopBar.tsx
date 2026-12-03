@@ -37,6 +37,7 @@ export function BuilderTopBar({
   const {
     workflowName, workflowDescription, saveStatus, validationErrors,
     setWorkflowName, setWorkflowDescription, runQuery, runMaxCostUsd, setRunQuery, setRunMaxCostUsd,
+    runMaxTokens, setRunMaxTokens, runMaxSeconds, setRunMaxSeconds,
   } = useBuilderStore();
   const [issuesOpen, setIssuesOpen] = useState(false);
   const issuesRef = useRef<HTMLDivElement>(null);
@@ -147,6 +148,28 @@ export function BuilderTopBar({
           placeholder="max $"
           value={runMaxCostUsd}
           onChange={(e) => setRunMaxCostUsd(e.target.value)}
+        />
+        <Input
+          className="h-8 w-28"
+          aria-label="Run token limit"
+          title="Stop the run before a model call would exceed this many tokens (empty = no limit)"
+          type="number"
+          step="1"
+          min="1"
+          placeholder="max tokens"
+          value={runMaxTokens}
+          onChange={(e) => setRunMaxTokens(e.target.value)}
+        />
+        <Input
+          className="h-8 w-24"
+          aria-label="Run time limit (seconds)"
+          title="Stop the run after this many seconds (empty = server default)"
+          type="number"
+          step="1"
+          min="1"
+          placeholder="max s"
+          value={runMaxSeconds}
+          onChange={(e) => setRunMaxSeconds(e.target.value)}
         />
         {runActive ? (
           <Button size="sm" variant="outline" onClick={onCancelRun} loading={cancelling} className={cn("border-destructive/40 text-destructive hover:bg-destructive/10")} title="Stop the run (cooperative cancel)">

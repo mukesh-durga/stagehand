@@ -40,6 +40,12 @@ export interface WorkflowNodeConfig {
   // agent
   prompt?: string;
   modelPolicy?: ModelPolicy;
+  /** Pin an exact model (e.g. an installed Ollama model); overrides modelPolicy. */
+  model?: string;
+  maxTokens?: number;
+  temperature?: number;
+  /** "json" or a JSON Schema: the parsed object is exposed as `json` downstream. */
+  responseFormat?: "json" | Record<string, unknown>;
   routingPolicy?: RoutingPolicyConfig;
   inputTemplate?: string;
   allowedTools?: string[];

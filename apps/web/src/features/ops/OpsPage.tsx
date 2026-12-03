@@ -72,7 +72,7 @@ export function OpsPage() {
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-xl font-semibold">Operations</h1>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           your runs, last {data.window_hours}h · refreshes every 10s

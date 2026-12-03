@@ -183,9 +183,27 @@ export async function waitUntil(check: () => boolean | Promise<boolean>, what: s
 
 const httpOk = (url: string) => async () => (await fetch(url)).ok;
 
+/**
+ * With E2E_REAL_MODEL set (real-model specs), the API reports Ollama in
+ * GET /models, so the builder lists the installed models, and the local LLM
+ * judge is enabled. Workers stay on the mock provider unless a spec starts an
+ * Ollama worker itself, so the rest of the suite is unaffected.
+ */
+function realModelApiEnv(): Record<string, string> {
+  const model = process.env.E2E_REAL_MODEL;
+  if (!model) return {};
+  const strong = process.env.E2E_REAL_TOOL_MODEL ?? "qwen2.5:3b";
+  return {
+    MODEL_PROVIDER: "ollama",
+    CHEAP_MODEL_NAME: model,
+    STRONG_MODEL_NAME: strong,
+    JUDGE_MODEL: process.env.E2E_JUDGE_MODEL ?? strong,
+  };
+}
+
 export async function startApi(): Promise<void> {
   launch("api", python("api"), ["-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", String(API_PORT)],
-         path.join(ROOT, "apps", "api"), stackEnv());
+         path.join(ROOT, "apps", "api"), stackEnv(realModelApiEnv()));
   await waitUntil(httpOk(`${API_URL}/health`), "API /health", 60_000);
 }
 

@@ -1,4 +1,4 @@
-# Release package (Phase 37)
+# Release package (Phase 37, final debugging pass)
 
 | Document | For |
 |---|---|
@@ -11,7 +11,10 @@
 | [../runbooks.md](../runbooks.md) | Operational runbooks |
 | [../security.md](../security.md#remaining-risks-before-a-public-deployment) | Security limitations |
 | [../deployment.md](../deployment.md#prerequisites-added-by-the-runtime-hardening-and-program-ii-releases) | Deployment prerequisites |
-| [evidence/](evidence/) | Upgrade rehearsal results and frontend measurements (JSON) |
+| [REAL_INFERENCE.md](REAL_INFERENCE.md) | What was run on local Ollama models, what it showed, and what it does not show |
+| [evidence/](evidence/) | Upgrade rehearsal results, frontend measurements and real-inference results (JSON) |
+| [screenshots-final/](screenshots-final/) | The final app on real local inference, captured by `apps/web/scripts/capture-evidence.mjs` |
+| [recordings/](recordings/) | Browser recordings (`.webm`): landing animation, a live real-model run, the recovery demo |
 | [screenshots/](screenshots/) | Every page of the redesigned app, captured by `e2e/screenshots.spec.ts` on the isolated E2E stack (synthetic data) |
 | [../demo-walkthrough.md](../demo-walkthrough.md) | A 10-minute tour, with the demo commands |
 | [../../CONTRIBUTING.md](../../CONTRIBUTING.md) | How changes are made and checked |
@@ -27,6 +30,12 @@ scripts/container_smoke_check.sh                     # built images, from .env.e
 cd apps/web && npx playwright test                    # full browser suite (isolated stack, ports 8012/5174)
 PERF=1 npx playwright test e2e/perf.spec.ts           # frontend measurements -> evidence/frontend_perf.json
 SCREENSHOTS=1 npx playwright test e2e/screenshots.spec.ts
+E2E_REAL_MODEL=qwen2.5:0.5b npx playwright test real-model journey   # real Ollama in the browser
+
+# Real local inference against the running dev stack
+scripts/dev_stack.sh start                            # API :8010, 2 Ollama workers, web :5173
+cd apps/worker && .venv/bin/python demos/validate_real_inference.py
+cd apps/web && node scripts/inspect-ui.mjs --out /tmp/ui --email <account> --password <pw>
 ```
 
 All of them use isolated databases and Redis logical DBs, and clean up after
@@ -38,7 +47,7 @@ They touch no other containers.
 Nothing has been pushed. When authorized:
 
 ```bash
-git push -u origin enhancement-iii                       # 38 commits on top of origin/main
+git push -u origin enhancement-iii                       # 39 commits on top of origin/main
 
 # CI runs on push for this branch (.github/workflows/ci.yml)
 gh run list --branch enhancement-iii --workflow ci --limit 1

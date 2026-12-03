@@ -1,4 +1,5 @@
 import { ExternalLink, X } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ import type { TraceEvent } from "@/types";
 
 import { eventBadgeVariant } from "../runs/eventStyle";
 import { StreamStatus } from "../runs/StreamStatus";
+import { formatCost, eventCostKind } from "@/lib/format";
 
 interface LiveTracePanelProps {
   runId: string;
@@ -37,6 +39,14 @@ export function LiveTracePanel({
   onClose,
 }: LiveTracePanelProps) {
   const running = summary.nodes.running;
+  // Follow the newest event while the reader is at the bottom; scrolling up to
+  // read earlier events stops following until they scroll back down.
+  const listRef = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
+  useEffect(() => {
+    const el = listRef.current;
+    if (el && following.current) el.scrollTop = el.scrollHeight;
+  }, [events.length]);
   return (
     <div className="flex h-56 shrink-0 flex-col rounded-lg border border-border bg-card">
       <div className="flex items-center justify-between border-b border-border px-4 py-2">
@@ -84,7 +94,15 @@ export function LiveTracePanel({
         </div>
       </div>
 
-      <div className="flex-1 overflow-auto p-3 font-mono text-xs">
+      <div
+        ref={listRef}
+        data-testid="live-trace-list"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+        }}
+        className="flex-1 overflow-auto p-3 font-mono text-xs"
+      >
         {events.length === 0 ? (
           <span className="text-muted-foreground">Waiting for events…</span>
         ) : (
@@ -122,7 +140,7 @@ export function LiveTracePanel({
                 )}
                 {e.estimated_cost_usd > 0 && (
                   <span className="text-muted-foreground">
-                    ${e.estimated_cost_usd.toFixed(4)}
+                    {formatCost(e.estimated_cost_usd, eventCostKind(e))}
                   </span>
                 )}
                 {e.latency_ms > 0 && (

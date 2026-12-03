@@ -244,12 +244,21 @@ export function BuilderPage() {
     markAllWaiting();
     setRunStatus("queued");
     try {
-      const { runQuery, runMaxCostUsd } = useBuilderStore.getState();
-      const maxCost = Number(runMaxCostUsd);
+      const { runQuery, runMaxCostUsd, runMaxTokens, runMaxSeconds } = useBuilderStore.getState();
+      const positive = (v: string) => {
+        const n = Number(v);
+        return v.trim() !== "" && Number.isFinite(n) && n > 0 ? n : undefined;
+      };
+      const limits = {
+        max_cost_usd: positive(runMaxCostUsd),
+        max_tokens: positive(runMaxTokens) && Math.floor(positive(runMaxTokens)!),
+        max_runtime_seconds: positive(runMaxSeconds) && Math.ceil(positive(runMaxSeconds)!),
+      };
+      const config = Object.fromEntries(Object.entries(limits).filter(([, v]) => v !== undefined));
       const run = await createRun(
         workflowId,
         { query: runQuery.trim() || "manual run from builder" },
-        runMaxCostUsd.trim() !== "" && Number.isFinite(maxCost) && maxCost > 0 ? { max_cost_usd: maxCost } : undefined,
+        Object.keys(config).length ? config : undefined,
       );
       setRunId(run.id);
       setRunStatus((cur) => (cur === "queued" ? run.status : cur));
@@ -450,7 +459,7 @@ export function BuilderPage() {
   }, [setSelectedNodeId]);
 
   return (
-    <div className="flex h-full flex-col gap-3">
+    <div className="flex flex-col gap-3 lg:h-full">
       <BuilderTopBar
         onSave={() => void handleSave()}
         onBack={() => navigate("/workflows")}
@@ -474,10 +483,10 @@ export function BuilderPage() {
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1 gap-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
         <NodeSidebar onAddNode={handleAddNode} />
 
-        <div className="relative min-w-0 flex-1 overflow-hidden rounded-xl border border-border bg-surface-sunken" onDragOver={onDragOver} onDrop={onDrop}>
+        <div className="relative h-[60vh] min-h-[22rem] min-w-0 flex-none overflow-hidden rounded-xl border border-border bg-surface-sunken lg:h-auto lg:min-h-0 lg:flex-1" onDragOver={onDragOver} onDrop={onDrop}>
           {loading ? (
             <div className="flex h-full items-center justify-center text-muted-foreground">
               <Loader2 className="h-5 w-5 animate-spin" />
@@ -500,7 +509,7 @@ export function BuilderPage() {
             >
               <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="hsl(var(--border-strong))" />
               <Controls showInteractive={false} />
-              <MiniMap pannable zoomable nodeStrokeWidth={2} nodeColor="hsl(var(--surface-overlay))" style={{ width: 150, height: 100 }} />
+              <MiniMap className="max-md:!hidden" pannable zoomable nodeStrokeWidth={2} nodeColor="hsl(var(--surface-overlay))" style={{ width: 150, height: 100 }} />
             </ReactFlow>
           )}
           {!loading && nodes.length === 0 && (

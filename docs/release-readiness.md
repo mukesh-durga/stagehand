@@ -76,7 +76,15 @@ Details: [audit](audit/IMPLEMENTATION_AUDIT.md).
   - connector allowlists are hostname-based;
   - no penetration test.
 - **Open engineering findings:**
-  - A-P36-1: leaving a page during a token refresh can sign the user out;
+  - A-P36-1 is **fixed** (final debugging pass, 2026-12-02) on the client
+    only, without weakening reuse detection;
+  - development-tooling advisories (2026-12-02): `npm audit` reports 0 in
+    production dependencies. After `npm audit fix` (semver-compatible only),
+    8 remain in test and build tooling, never shipped to users:
+    - `@playwright/test` 1.52 → 1.65 (browser download over unverified TLS);
+    - `vitest` 2 → 3 (major; tinypool, mocker);
+    - `vite` 5 → 8 (major; esbuild dev server).
+    Upgrade them in their own change and re-run the browser suite;
   - the admission lock ceiling (A-SC-2), profiled in Phase 28: run slots
     bind about 7× earlier on every workload measured, so it was not
     redesigned.

@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import type { TraceEvent } from "@/types";
 
 import { EVENT_GROUPS, eventBadgeVariant } from "./eventStyle";
+import { formatCost, eventCostKind } from "@/lib/format";
 
 /** Rows rendered at once. Long traces page instead of rendering every row. */
 export const TIMELINE_PAGE = 200;
@@ -118,7 +119,7 @@ export const TraceTimeline = memo(function TraceTimeline({
                       </span>
                     )}
                     {e.estimated_cost_usd > 0 && (
-                      <span className="text-muted-foreground">${e.estimated_cost_usd.toFixed(4)}</span>
+                      <span className="text-muted-foreground">{formatCost(e.estimated_cost_usd, eventCostKind(e))}</span>
                     )}
                     {e.latency_ms > 0 && <span className="text-muted-foreground">{e.latency_ms}ms</span>}
                     {e.error_message && <span className="truncate text-destructive">{e.error_message}</span>}

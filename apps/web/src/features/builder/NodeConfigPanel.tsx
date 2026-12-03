@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import type { ModelPolicy, WorkflowNodeConfig } from "@/types";
+import { selectableModels, useModelCatalog } from "@/hooks/useModelCatalog";
+import type { ModelCatalog, ModelPolicy, WorkflowNodeConfig } from "@/types";
 
 import type { BuilderNode } from "./graph";
 import { NODE_META } from "./nodeMeta";
@@ -30,9 +31,10 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 export function NodeConfigPanel({ node, onChange, onDelete }: NodeConfigPanelProps) {
+  const catalog = useModelCatalog();
   if (!node) {
     return (
-      <aside className="flex w-72 shrink-0 flex-col rounded-lg border border-border bg-card p-4">
+      <aside className="hidden w-72 shrink-0 flex-col rounded-lg border border-border bg-card p-4 lg:flex">
         <span className="text-sm text-muted-foreground">
           Select a node to edit its configuration.
         </span>
@@ -48,7 +50,7 @@ export function NodeConfigPanel({ node, onChange, onDelete }: NodeConfigPanelPro
     v === "" ? undefined : Number(v);
 
   return (
-    <aside className="flex w-72 shrink-0 flex-col gap-4 overflow-auto rounded-lg border border-border bg-card p-4">
+    <aside aria-label="Node configuration" className="flex w-full shrink-0 flex-col gap-4 overflow-auto rounded-lg border border-border bg-card p-4 lg:w-72">
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium">{meta.label} node</span>
         <Button size="icon" variant="ghost" onClick={() => onDelete(node.id)} title="Delete node">
@@ -92,17 +94,8 @@ export function NodeConfigPanel({ node, onChange, onDelete }: NodeConfigPanelPro
               placeholder="You are a helpful agent…"
             />
           </Field>
-          <Field label="Model policy">
-            <Select
-              value={config.modelPolicy ?? "adaptive"}
-              onChange={(e) => onChange({ modelPolicy: e.target.value as ModelPolicy })}
-            >
-              <option value="cheap">cheap</option>
-              <option value="strong">strong</option>
-              <option value="adaptive">adaptive</option>
-            </Select>
-          </Field>
-          {(config.modelPolicy ?? "adaptive") === "adaptive" && (
+          <AgentModelFields config={config} onChange={onChange} catalog={catalog} />
+          {!config.model && (config.modelPolicy ?? "adaptive") === "adaptive" && (
             <RoutingPolicyEditor config={config} onChange={onChange} />
           )}
           <AgentToolsEditor config={config} onChange={onChange} />
@@ -123,29 +116,45 @@ export function NodeConfigPanel({ node, onChange, onDelete }: NodeConfigPanelPro
           <Field label="Fallback model">
             <Select
               value={config.fallbackModel ?? ""}
-              onChange={(e) => onChange({ fallbackModel: e.target.value })}
+              onChange={(e) => onChange({ fallbackModel: e.target.value || undefined })}
             >
               <option value="">none</option>
-              <option value="cheap">cheap</option>
-              <option value="strong">strong</option>
+              <option value="cheap">cheap role{roleHint(catalog, "cheap")}</option>
+              <option value="strong">strong role{roleHint(catalog, "strong")}</option>
+              {selectableModels(catalog).map((g) => (
+                <optgroup key={g.provider} label={g.provider}>
+                  {g.models.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
             </Select>
           </Field>
-          <Field label="Mock fail first N calls (testing)">
-            <Input
-              type="number"
-              value={config.failTimes ?? ""}
-              onChange={(e) => onChange({ failTimes: num(e.target.value) })}
-              placeholder="0"
-            />
-          </Field>
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            <input
-              type="checkbox"
-              checked={Boolean(config.forceFailure)}
-              onChange={(e) => onChange({ forceFailure: e.target.checked })}
-            />
-            Force mock failure (testing)
-          </label>
+          {/* These triggers only exist in the deterministic mock provider; on
+              real inference they would silently do nothing, so they are hidden. */}
+          {catalog?.provider_mode === "mock" && (
+            <fieldset className="flex flex-col gap-2 rounded-md border border-dashed border-border p-2">
+              <legend className="px-1 text-xs text-muted-foreground">Mock provider testing</legend>
+              <Field label="Fail the first N calls">
+                <Input
+                  type="number"
+                  value={config.failTimes ?? ""}
+                  onChange={(e) => onChange({ failTimes: num(e.target.value) })}
+                  placeholder="0"
+                />
+              </Field>
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={Boolean(config.forceFailure)}
+                  onChange={(e) => onChange({ forceFailure: e.target.checked })}
+                />
+                Always fail
+              </label>
+            </fieldset>
+          )}
         </>
       )}
 
@@ -264,5 +273,98 @@ export function NodeConfigPanel({ node, onChange, onDelete }: NodeConfigPanelPro
         Node id: <code>{node.id}</code>
       </span>
     </aside>
+  );
+}
+
+function roleHint(catalog: ModelCatalog | null, role: "cheap" | "strong"): string {
+  const name = catalog?.roles[role];
+  return name ? ` (${name})` : "";
+}
+
+/** Which model an agent calls: a policy (roles from GET /models) or an exact model. */
+function AgentModelFields({
+  config,
+  onChange,
+  catalog,
+}: {
+  config: WorkflowNodeConfig;
+  onChange: (patch: Partial<WorkflowNodeConfig>) => void;
+  catalog: ModelCatalog | null;
+}) {
+  const groups = selectableModels(catalog);
+  const pinned = config.model ?? "";
+  const num = (v: string): number | undefined => (v === "" ? undefined : Number(v));
+  return (
+    <>
+      <Field label="Model">
+        <Select
+          value={pinned}
+          onChange={(e) => onChange({ model: e.target.value || undefined })}
+        >
+          <option value="">Choose by policy</option>
+          {groups.map((g) => (
+            <optgroup key={g.provider} label={g.provider === "ollama" ? "Installed on Ollama" : g.provider}>
+              {g.models.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+          {pinned && !groups.some((g) => g.models.includes(pinned)) && (
+            <option value={pinned}>{pinned} (not installed)</option>
+          )}
+        </Select>
+      </Field>
+      {pinned ? (
+        <p className="-mt-2 text-xs text-muted-foreground">
+          Every call goes to <span className="font-mono text-foreground">{pinned}</span>.
+        </p>
+      ) : (
+        <Field label="Model policy">
+          <Select
+            value={config.modelPolicy ?? "adaptive"}
+            onChange={(e) => onChange({ modelPolicy: e.target.value as ModelPolicy })}
+          >
+            <option value="cheap">cheap{roleHint(catalog, "cheap")}</option>
+            <option value="strong">strong{roleHint(catalog, "strong")}</option>
+            <option value="adaptive">adaptive (UCB chooses per call)</option>
+          </Select>
+        </Field>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Max output tokens">
+          <Input
+            type="number"
+            min={1}
+            value={config.maxTokens ?? ""}
+            onChange={(e) => onChange({ maxTokens: num(e.target.value) })}
+            placeholder="512"
+          />
+        </Field>
+        <Field label="Temperature">
+          <Input
+            type="number"
+            min={0}
+            max={2}
+            step={0.1}
+            value={config.temperature ?? ""}
+            onChange={(e) => onChange({ temperature: num(e.target.value) })}
+            placeholder="0.2"
+          />
+        </Field>
+      </div>
+      <label className="flex items-center gap-2 text-xs text-muted-foreground">
+        <input
+          type="checkbox"
+          checked={config.responseFormat !== undefined}
+          disabled={typeof config.responseFormat === "object"}
+          onChange={(e) => onChange({ responseFormat: e.target.checked ? "json" : undefined })}
+        />
+        {typeof config.responseFormat === "object"
+          ? "Structured output (JSON Schema from the template)"
+          : "Structured output (JSON)"}
+      </label>
+    </>
   );
 }

@@ -6,6 +6,7 @@
  * Everything here is pure and synchronous, so the run page and the builder share
  * it and it is unit tested without a browser.
  */
+import { costKindOf, type CostKind } from "@/lib/format";
 import type { TraceEvent, WorkflowRun } from "@/types";
 
 type Meta = Record<string, unknown>;
@@ -157,6 +158,9 @@ export interface NodeRunState {
   inputTokens: number;
   outputTokens: number;
   costUsd: number;
+  /** Where the cost came from: local inference is free, mock costs are simulated. */
+  costKind: CostKind;
+  costSources: string[];
   retries: number;
   lastRetryReason?: string;
   fallbackModel?: string;
@@ -174,7 +178,7 @@ export type NodeStates = Readonly<Record<string, NodeRunState>>;
 function blank(nodeId: string): NodeRunState {
   return {
     nodeId, phase: "running", starts: 0, models: [], modelCalls: 0, inputTokens: 0, outputTokens: 0,
-    costUsd: 0, retries: 0, agentSteps: [], toolCalls: [],
+    costUsd: 0, costKind: "none", costSources: [], retries: 0, agentSteps: [], toolCalls: [],
   };
 }
 
@@ -254,6 +258,10 @@ export function reduceNodeStates(prev: NodeStates, batch: readonly TraceEvent[])
         s.inputTokens += e.input_tokens;
         s.outputTokens += e.output_tokens;
         s.costUsd += e.estimated_cost_usd;
+        if (typeof m.cost_source === "string" && !s.costSources.includes(m.cost_source)) {
+          s.costSources.push(m.cost_source);
+          s.costKind = costKindOf(s.costSources);
+        }
         break;
       case "routing_decision":
         s.routing = {
@@ -341,6 +349,7 @@ export interface ExecutionSummary {
   inputTokens: number;
   outputTokens: number;
   costUsd: number;
+  costKind: CostKind;
   byModel: { model: string; calls: number; tokens: number; costUsd: number }[];
   slowest: { nodeId: string; ms: number }[];
 }
@@ -389,8 +398,10 @@ export function executionSummary(
   let inputTokens = 0;
   let outputTokens = 0;
   let costUsd = 0;
+  const sources: unknown[] = [];
   for (const e of events) {
     if (e.event_type !== "model_completed") continue;
+    sources.push(e.metadata_json?.cost_source);
     inputTokens += e.input_tokens;
     outputTokens += e.output_tokens;
     costUsd += e.estimated_cost_usd;
@@ -423,6 +434,7 @@ export function executionSummary(
     inputTokens: run?.total_input_tokens ?? inputTokens,
     outputTokens: run?.total_output_tokens ?? outputTokens,
     costUsd: run?.estimated_cost_usd ?? costUsd,
+    costKind: costKindOf(sources),
     byModel: [...byModel.values()].sort((a, b) => b.calls - a.calls),
     slowest: slowest.slice(0, 3),
   };

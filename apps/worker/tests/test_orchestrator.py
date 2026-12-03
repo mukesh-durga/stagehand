@@ -156,6 +156,8 @@ def test_tool_graph_fails_on_permanent_tool_error(db_session: Session, make_run)
     execute_run(db_session, run, emitter=emitter)
     assert run.status == "failed"
     assert run.termination_reason == "node_failed"
+    # An expected node failure names the node instead of "Unexpected error".
+    assert run.error_message.startswith("Node 't1' failed:")
     types = [e.event_type for e in emitter.events]
     # Division by zero is permanent: failed once, never retried.
     assert "tool_failed" in types

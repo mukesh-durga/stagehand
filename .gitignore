@@ -63,3 +63,4 @@ logs/
 apps/web/e2e/.stack/
 apps/web/e2e/.results/
 apps/web/e2e/.report/
+.run/

@@ -1,11 +1,28 @@
 # Runtime hardening, enhancement programs II and III (release candidate)
 
-**Base:** `main` @ 591f9d1. **Head:** `enhancement-iii`. **Commits:** 38, one
+**Base:** `main` @ 591f9d1. **Head:** `enhancement-iii`. **Commits:** 39, one
 scoped commit per phase:
 
 - Program I, Phases 1–13: 14 commits;
 - Program II, Phases 14–26: 13 commits;
-- Program III, Phases 27–37: 11 commits.
+- Program III, Phases 27–37: 11 commits;
+- final debugging and real-inference validation: 1 commit.
+
+## Final debugging pass in one paragraph
+
+The whole system was run on local Ollama models. The last commit adds no
+new feature program; it fixes what that turned up:
+- A-P36-1, on the client only, without weakening refresh-token reuse
+  detection;
+- router branches that could not be wired after being renamed;
+- agents that could not be pinned to an installed model;
+- a builder that was unusable on phones;
+- an unreachable API that signed users out of the UI;
+- local inference shown as metered spending.
+
+Ten real-inference scenarios, two real-model browser tests and a 23-step
+new-developer journey pass. Details: `docs/release/REAL_INFERENCE.md` and
+audit A-P38-1…10.
 
 ## Program III in one paragraph
 
@@ -150,9 +167,8 @@ production capacity; see
   integration is claimed.
 - Exactly-once holds only within Postgres. External systems get "at most
   one effect" only if they honour idempotency keys or request deadlines.
-- Open findings:
-  - **A-P36-1:** leaving a page during a token refresh can sign the user
-    out;
+- Open findings (A-P36-1 was fixed in the final debugging pass, without
+  weakening reuse detection):
   - **A-SC-2:** the global admission lock caps run creation at about
     205 runs/s. It was profiled and not redesigned, because run slots bind
     about 7× earlier on every workload measured.
@@ -166,7 +182,8 @@ production capacity; see
 - [ ] CI green on GitHub Actions
 - [ ] Reviewer read MIGRATION.md and agrees with the sign-in reset and
       claim step
-- [ ] Decision on the A-P36-1 trade-off (re-issue tokens inside the grace
-      window vs strict reuse detection) before a public deployment
+- [ ] Reviewer ran `scripts/dev_stack.sh start` and
+      `demos/validate_real_inference.py` against local Ollama, or read
+      `docs/release/REAL_INFERENCE.md`
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)

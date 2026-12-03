@@ -1,15 +1,84 @@
 # Release notes: runtime hardening, enhancement programs II and III
 
-Branch `enhancement-iii`, 38 commits on top of `main` @ 591f9d1:
+Branch `enhancement-iii`, 39 commits on top of `main` @ 591f9d1:
 
 - Program I (14 commits): runtime hardening, Phases 1–13;
 - Program II (13 commits): Phases 14–26;
-- Program III (11 commits): Phases 27–37. Phase 37 is this release
-  preparation.
+- Program III (11 commits): Phases 27–37;
+- final debugging and real-inference validation (1 commit), described
+  first below.
 
 **Status: release candidate.** It is verified locally, as listed under each
 program's "Verification". It has **not** been deployed, run on GitHub
 Actions, penetration-tested independently, or used in production.
+
+## Final debugging pass (2026-12-02)
+
+No new feature program: the whole system was run on real local inference,
+walked through as a new developer, and inspected page by page. Defects are
+A-P38-1…10 in [the audit](../audit/IMPLEMENTATION_AUDIT.md).
+
+- **Real inference, end to end.**
+  - `scripts/dev_stack.sh` starts the API (port 8010), two Ollama workers
+    and the web app (5173) on Stagehand-specific ports.
+  - `demos/validate_real_inference.py` passed 10 scenarios on
+    `qwen2.5:0.5b`, `qwen2.5:3b` and `llama3.2:3b`; see
+    [REAL_INFERENCE.md](REAL_INFERENCE.md).
+  - Two real-model browser tests and the 23-step journey pass.
+- **A-P36-1 fixed without weakening authentication.** Refreshes are sent
+  with `keepalive`, coordinated across tabs with a Web Lock, and guarded
+  against sign-out. Server-side reuse detection is unchanged.
+  `e2e/auth-refresh.spec.ts` reproduces the race with a database row lock,
+  and fails without the fix.
+- **Builder.**
+  - Renamed router branches can be wired (A-P38-1).
+  - Agents can be pinned to an installed model (A-P38-2).
+  - Token and time limits sit in the run bar.
+  - Structured output, max tokens and temperature fields.
+  - Mock-only controls appear only on the mock provider.
+  - The builder works on phones (A-P38-3).
+- **Honest numbers.** Local inference reads "free · local"; mock costs read
+  "simulated" (A-P38-5).
+- **Failures shown clearly.**
+  - An unreachable API keeps the session and retries (A-P38-4).
+  - Expected node failures name the node (A-P38-7).
+  - A dropped live stream reconnects without losing or duplicating events
+    (`e2e/resilience.spec.ts`).
+- **Smaller fixes:**
+  - fixed-width trace timestamps (A-P38-6);
+  - a more patient model catalog probe (A-P38-8);
+  - runs list with names and reasons;
+  - a not-found page;
+  - the live trace follows the newest event;
+  - layout and accessibility fixes found by `scripts/inspect-ui.mjs`
+    (A-P38-9, A-P38-10).
+- **Verification (final tree, 2026-12-03):**
+
+  | Check | Result |
+  |---|---|
+  | Local CI: lint, API, worker, web, both container images | pass. API: 349; worker: 458 (+1 opt-in skipped); web: 75 unit tests, typecheck, build |
+  | Browser suite (mock provider, isolated stack) | 32 passed; 5 opt-in skipped (perf, screenshots, 3 real-model) |
+  | Real-model browser tests (Ollama) | 3 passed: journey, real-model run, real-model tool call |
+  | Real-inference scenarios (`validate_real_inference.py`) | 10/10 |
+  | Reference workflows A, B, C | pass (see REAL_INFERENCE.md) |
+  | Clean install (`WORKTREE=1`) | pass: graceful shutdown on attempt 1; recovery on attempt 2 |
+  | Container smoke | pass: 15 trace events in ClickHouse |
+  | Upgrade rehearsals from `main` and Program I | pass |
+  | Migration heads | single head `0019_webhooks` (no schema change in this pass) |
+  | Secret scan | no secrets (only the deliberate fakes in `test_redaction.py`) |
+  | `npm audit` | 0 in production dependencies; 8 in test and build tooling (see release-readiness) |
+
+  Visual inspection: every page at 1600, 1280 and 390 px by
+  `scripts/inspect-ui.mjs`, with no overflow, clipped text or console
+  errors after the fixes. Main bundle: 286.6 kB (90.8 kB gzipped), up from
+  283.9 kB.
+- **Open from this pass:** A-P38-11, an unclean ClickHouse restart during
+  local CI. The cause is not proven and no data was lost.
+- **Evidence:**
+  - [screenshots-final/](screenshots-final/) and
+    [recordings/](recordings/), captured from the running app by
+    `apps/web/scripts/capture-evidence.mjs`;
+  - [evidence/real_inference.json](evidence/real_inference.json).
 
 ## Program III (Phases 27–37)
 
@@ -285,9 +354,11 @@ from one laptop, and **none is a production capacity figure**.
 
 - **Not deployed, and CI has not run on GitHub** (pushing needs
   authorization). No independent penetration test.
-- **Open: A-P36-1.** Leaving a page while a session restore is in flight can
-  sign the user out. It needs a navigation within milliseconds of a page
-  load. The fix is a trade-off against refresh-token reuse detection.
+- **Fixed in the final debugging pass: A-P36-1.** Leaving a page while a
+  session restore is in flight no longer signs the user out. The fix is on
+  the client: `keepalive` refreshes, a cross-tab Web Lock, and a sign-out
+  generation. Server-side reuse detection is unchanged. See
+  "Final debugging pass" below.
 - **Connectors only talk to local mock systems.** No commercial product
   integration exists or is claimed.
 - **The global admission lock caps run creation** at about 205 runs/s on

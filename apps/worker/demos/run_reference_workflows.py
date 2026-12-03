@@ -8,6 +8,7 @@ at a controlled point. All inputs are synthetic. Results:
 Usage (from apps/worker; infra up, `ollama serve` running):
   .venv/bin/python demos/run_reference_workflows.py --cheap qwen2.5:0.5b --strong qwen2.5:3b
   .venv/bin/python demos/run_reference_workflows.py --only C   # mock provider; no Ollama needed
+  ... --out /tmp/check.json   # validate without replacing the dated recording
 """
 
 from __future__ import annotations
@@ -255,6 +256,8 @@ def main() -> None:
     ap.add_argument("--cheap", help="cheap Ollama model (needed for A and B)")
     ap.add_argument("--strong", help="strong Ollama model (needed for A and B)")
     ap.add_argument("--only", nargs="*", choices=["A", "B", "C"], default=["A", "B", "C"])
+    ap.add_argument("--out", help="write results here instead of demos/results/reference_runs.json "
+                                  "(validation runs that must not replace the dated recording)")
     args = ap.parse_args()
     uses_llm = bool({"A", "B"} & set(args.only))
     if uses_llm and not (args.cheap and args.strong):
@@ -301,8 +304,8 @@ def main() -> None:
     finally:
         api_proc.terminate()
         api_proc.wait(timeout=10)
-    RESULTS.mkdir(parents=True, exist_ok=True)
-    path = RESULTS / "reference_runs.json"
+    path = Path(args.out) if args.out else RESULTS / "reference_runs.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
     merged = json.loads(path.read_text()) if path.exists() else {}
     merged.update(report)  # partial re-runs (--only) replace just their sections
     path.write_text(json.dumps(merged, indent=2, default=str) + "\n")

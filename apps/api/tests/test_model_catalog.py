@@ -68,3 +68,21 @@ def test_unreachable_ollama_is_reported_not_raised(client: TestClient, monkeypat
     body = client.get("/models").json()
     ollama = next(p for p in body["providers"] if p["name"] == "ollama")
     assert ollama["available"] is False and ollama["detail"].startswith("not reachable")
+
+
+def test_a_failed_probe_is_retried_soon_but_a_success_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ollama answers slowly while loading a model; one failed probe must not
+    hide the installed models for the full cache window (final debugging pass)."""
+    calls: list[str] = []
+    results = iter([(False, [], "not reachable (TimeoutError)"), (True, ["qwen2.5:3b"], "1 model installed")])
+    monkeypatch.setattr(model_catalog, "_probe_ollama", lambda url: calls.append(url) or next(results))
+    clock = [100.0]
+    monkeypatch.setattr(model_catalog.time, "monotonic", lambda: clock[0])
+    assert model_catalog.ollama_status("http://o")[0] is False
+    clock[0] += 1.0
+    assert model_catalog.ollama_status("http://o")[0] is False  # within the failure window: cached
+    clock[0] += model_catalog._FAILURE_CACHE_S
+    assert model_catalog.ollama_status("http://o")[1] == ["qwen2.5:3b"]  # retried
+    clock[0] += model_catalog._CACHE_S - 1
+    assert model_catalog.ollama_status("http://o")[0] is True
+    assert len(calls) == 2

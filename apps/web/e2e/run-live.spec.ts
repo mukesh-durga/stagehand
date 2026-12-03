@@ -36,6 +36,9 @@ test("@smoke run from the builder: live trace, parallel branches, and the run pa
     await expect(nodeStatus(page, id)).toHaveAttribute("data-status", "completed");
   }
   await expect(page.getByText("run_completed")).toBeVisible();
+  // The live panel follows the newest event: the end of the run is in view
+  // without scrolling (it used to stay at the first six events).
+  await expect(page.getByTestId("live-trace-list").getByText("run_completed")).toBeInViewport();
 
   // The run page explains the outcome and measures the overlap.
   await page.getByRole("link", { name: /open run details/i }).click();

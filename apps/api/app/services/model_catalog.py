@@ -17,8 +17,11 @@ from typing import Any
 
 from app.config import get_settings
 
-_PROBE_TIMEOUT_S = 1.0
+# Ollama answers /api/tags slowly while it loads a model into memory; 1 s
+# reported a running Ollama as unreachable and the builder listed no models.
+_PROBE_TIMEOUT_S = 3.0
 _CACHE_S = 15.0
+_FAILURE_CACHE_S = 3.0  # retry a failed probe soon instead of hiding models for 15 s
 _cache: dict[str, Any] = {}
 _lock = threading.Lock()
 
@@ -38,7 +41,7 @@ def ollama_status(base_url: str) -> tuple[bool, list[str], str]:
     now = time.monotonic()
     with _lock:
         hit = _cache.get(base_url)
-        if hit and now - hit[0] < _CACHE_S:
+        if hit and now - hit[0] < (_CACHE_S if hit[1][0] else _FAILURE_CACHE_S):
             return hit[1]
     result = _probe_ollama(base_url)
     with _lock:

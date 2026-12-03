@@ -11,6 +11,19 @@
  * - After a reload, or when the access token expires, `refreshAccessToken()`
  *   rotates the refresh cookie. Concurrent callers share one request; a 409
  *   (another tab just rotated the cookie) is retried.
+ *
+ * Refresh is coordinated so rotation never strands a session (audit A-P36-1):
+ * - `keepalive`: a reload or full navigation used to abort the request after
+ *   the server had rotated the token but before the browser stored the new
+ *   cookie. The next page presented the old token, got 409s and was signed
+ *   out (and, after the grace window, would have tripped reuse detection). A
+ *   keepalive request outlives the page, so the rotated cookie is stored.
+ * - Web Locks: tabs refresh one at a time, so they never present the same
+ *   token concurrently; a tab that waited uses the cookie the other stored.
+ * - Generation: a refresh that started before sign-out cannot restore the
+ *   session when it completes.
+ * - Another tab signing out (or in as someone else) drops this tab's token.
+ * The server is unchanged: reuse detection and revocation are as strict as before.
  */
 import { API_BASE_URL } from "@/lib/config";
 import type { AuthUser, TokenResponse } from "@/types";
@@ -22,6 +35,20 @@ export const SIGNED_OUT_EVENT = "stagehand:signed-out";
 
 let accessToken: string | null = null;
 let inflight: Promise<string | null> | null = null;
+// Bumped by every sign-out; a refresh only applies if no sign-out happened meanwhile.
+let generation = 0;
+/**
+ * Why the last refresh did not return a token. "unreachable" (network error,
+ * 5xx, or another tab still rotating) keeps the session: the server never
+ * said it ended, so the app should wait and retry rather than ask the user to
+ * sign in again (which would orphan the live session).
+ */
+export type RefreshFailure = "unreachable" | "rejected" | null;
+let lastFailure: RefreshFailure = null;
+export function lastRefreshFailure(): RefreshFailure {
+  return lastFailure;
+}
+const REFRESH_LOCK = "stagehand-auth-refresh";
 
 function storage(): Storage | null {
   try {
@@ -75,6 +102,7 @@ export function setSession(res: TokenResponse): void {
 
 export function clearSession(): void {
   const had = hasSession();
+  generation += 1;
   accessToken = null;
   try {
     storage()?.removeItem(USER_KEY);
@@ -87,18 +115,22 @@ export function clearSession(): void {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function doRefresh(): Promise<string | null> {
+async function doRefresh(gen: number): Promise<string | null> {
   const csrf = getCsrf();
   if (!csrf) return null;
   for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (gen !== generation) return null; // signed out while waiting
     let res: Response;
     try {
       res = await fetch(`${API_BASE_URL}/auth/refresh`, {
         method: "POST",
         credentials: "include",
+        // Completes even if this page unloads, so the rotated cookie is stored.
+        keepalive: true,
         headers: { Accept: "application/json", "X-CSRF-Token": csrf },
       });
     } catch {
+      lastFailure = "unreachable";
       return null; // offline: keep the session hint, the caller decides
     }
     if (res.status === 409) {
@@ -106,24 +138,54 @@ async function doRefresh(): Promise<string | null> {
       continue;
     }
     if (!res.ok) {
-      if (res.status === 401 || res.status === 403) clearSession();
+      const rejected = res.status === 401 || res.status === 403;
+      lastFailure = rejected ? "rejected" : "unreachable";
+      if (rejected && gen === generation) clearSession();
       return null;
     }
     const body = (await res.json()) as TokenResponse;
+    if (gen !== generation) return null; // signed out mid-flight: do not resurrect
+    lastFailure = null;
     setSession(body);
     return body.access_token;
   }
+  lastFailure = "unreachable"; // still 409 after retries: another tab is mid-rotation
   return null;
 }
 
-/** Rotate the refresh cookie for a new access token (single flight). */
+/** Run `fn` while holding the cross-tab refresh lock (Web Locks), if available. */
+function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
+  if (!locks?.request) return fn();
+  return locks.request(REFRESH_LOCK, fn) as Promise<T>;
+}
+
+/** Rotate the refresh cookie for a new access token (single flight, across tabs). */
 export function refreshAccessToken(): Promise<string | null> {
   if (!inflight) {
-    inflight = doRefresh().finally(() => {
+    const gen = generation;
+    inflight = withRefreshLock(() => doRefresh(gen)).finally(() => {
       inflight = null;
     });
   }
   return inflight;
+}
+
+// Another tab signed out, or signed in as someone else: this tab's access token
+// belongs to a session it no longer shares.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key !== USER_KEY && e.key !== null) return;
+    if (e.newValue === null) {
+      if (accessToken !== null || e.oldValue !== null) {
+        generation += 1;
+        accessToken = null;
+        window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+      }
+    } else if (e.oldValue !== e.newValue) {
+      accessToken = null; // the next request restores from the shared cookie
+    }
+  });
 }
 
 export async function ensureAccessToken(): Promise<string | null> {
@@ -132,6 +194,9 @@ export async function ensureAccessToken(): Promise<string | null> {
 
 /** End the session on the server (revokes it), then locally. */
 export async function logout(): Promise<void> {
+  // Let a refresh in flight settle first, so the cookie sent below is the
+  // current one; the generation bump below stops it from restoring the session.
+  if (inflight) await Promise.race([inflight.catch(() => null), sleep(3000)]);
   const csrf = getCsrf();
   const headers: Record<string, string> = {};
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;

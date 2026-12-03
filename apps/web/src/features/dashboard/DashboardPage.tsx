@@ -16,6 +16,7 @@ import { Tabs } from "@/components/ui/tabs";
 import { usePolling } from "@/hooks/usePolling";
 import { getOpsOverview, getUsageSummary, listRuns, listWorkflows, serviceHealth } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
+import { useModelCatalog } from "@/hooks/useModelCatalog";
 import { cn } from "@/lib/utils";
 import { useAppStore } from "@/stores/appStore";
 import type { WorkflowRun } from "@/types";
@@ -83,9 +84,23 @@ function Onboarding() {
 }
 
 /** The runtime command center (Phase 31). Live data only; admin-only panels are hidden for other users. */
+/** Local inference is free and simulated (mock) cost is labelled; never shown as API spend. */
+function costTile(data: { total_estimated_cost_usd: number; total_tokens: number } | null | undefined, provider: string | undefined) {
+  if (!data) return { label: "Estimated cost", value: null, hint: undefined };
+  const tokens = `${data.total_tokens.toLocaleString()} tokens · all time`;
+  if (provider === "ollama" && data.total_estimated_cost_usd === 0) {
+    return { label: "Model cost", value: "Free", hint: `local inference (Ollama) · ${tokens}` };
+  }
+  if (provider === "mock") {
+    return { label: "Simulated cost", value: usd(data.total_estimated_cost_usd), hint: `mock provider · ${tokens}` };
+  }
+  return { label: "Estimated cost", value: usd(data.total_estimated_cost_usd), hint: tokens };
+}
+
 export function DashboardPage() {
   const user = getCurrentUser();
   const isAdmin = user?.role === "admin";
+  const catalog = useModelCatalog();
   const [hours, setHours] = useState("24");
   const backendStatus = useAppStore((s) => s.backendStatus);
   const dbStatus = useAppStore((s) => s.dbStatus);
@@ -141,7 +156,7 @@ export function DashboardPage() {
           { label: "Success rate", value: success == null ? (o ? "—" : null) : `${success.toFixed(1)}%`, spark: trend.map((t) => (t.completed + t.not_completed ? (100 * t.completed) / (t.completed + t.not_completed) : 0)), color: SERIES[1], tone: success != null && success < 90 ? "warning" as const : "default" as const },
           { label: "p95 end-to-end", value: o ? ms(o.runs.e2e_p95_ms) : null, hint: o ? `p50 ${ms(o.runs.e2e_p50_ms)}` : undefined },
           { label: "Recovered runs", value: o ? String(o.runs.recovered) : null, hint: "completed after a worker was replaced", tone: "violet" as const },
-          { label: "Estimated cost", value: usage.data ? usd(usage.data.total_estimated_cost_usd) : null, hint: usage.data ? `${usage.data.total_tokens.toLocaleString()} tokens · all time` : undefined },
+          costTile(usage.data, catalog?.provider_mode),
         ].map((k) => (
           <Card key={k.label} className="flex flex-col gap-2 p-4">
             {k.value === null ? <><Skeleton className="h-3 w-20" /><Skeleton className="h-7 w-24" /></> : <Stat label={k.label} value={k.value} hint={k.hint} tone={k.tone} />}
@@ -307,12 +322,12 @@ function HealthRow({ backend, db, infra, error, compact = false }: {
         <h2 className="text-sm font-medium">Runtime health</h2>
         <span className="font-mono text-2xs text-subtle">live</span>
       </div>
-      <ul className={cn("grid gap-2", compact ? "grid-cols-2" : "grid-cols-2 md:grid-cols-4")}>
+      <ul className={cn("grid gap-2", compact ? "grid-cols-[repeat(auto-fill,minmax(11rem,1fr))]" : "grid-cols-2 md:grid-cols-4")}>
         {items.map(([name, s]) => (
-          <li key={name} className="flex items-center gap-2 rounded-lg border border-border bg-surface-sunken/60 px-3 py-2">
+          <li key={name} className="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-surface-sunken/60 px-3 py-2">
             <StatusDot state={st(s)} />
-            <span className="flex-1 text-xs text-muted-foreground">{name}</span>
-            <span className="text-xs text-foreground">{label(s)}</span>
+            <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{name}</span>
+            <span className="shrink-0 text-xs text-foreground">{label(s)}</span>
           </li>
         ))}
       </ul>

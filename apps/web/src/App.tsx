@@ -6,7 +6,8 @@ import { LoadingBlock } from "@/components/ui/loading";
 import { LandingPage } from "@/features/public/LandingPage";
 import { SignInPage } from "@/features/public/SignInPage";
 import { SignUpPage } from "@/features/public/SignUpPage";
-import { SIGNED_OUT_EVENT, getToken, hasSession, refreshAccessToken } from "@/lib/auth";
+import { SIGNED_OUT_EVENT, getToken, hasSession, lastRefreshFailure, refreshAccessToken } from "@/lib/auth";
+import { NotFoundPage } from "@/features/NotFoundPage";
 
 /**
  * Code splitting (Phase 36). The landing and auth pages are in the entry
@@ -46,18 +47,28 @@ function PageSuspense() {
  * to /signin.
  */
 function RequireAuth() {
-  const [state, setState] = useState<"checking" | "ok" | "out">(() =>
+  const [state, setState] = useState<"checking" | "ok" | "out" | "unreachable">(() =>
     getToken() ? "ok" : hasSession() ? "checking" : "out",
   );
   useEffect(() => {
     if (state !== "checking") return;
     let live = true;
     void refreshAccessToken().then((token) => {
-      if (live) setState(token ? "ok" : "out");
+      if (!live) return;
+      if (token) setState("ok");
+      // The API could not be reached: the session may be fine. Wait and retry
+      // instead of sending the user to sign in (and orphaning the session).
+      else if (hasSession() && lastRefreshFailure() === "unreachable") setState("unreachable");
+      else setState("out");
     });
     return () => {
       live = false;
     };
+  }, [state]);
+  useEffect(() => {
+    if (state !== "unreachable") return;
+    const retry = window.setTimeout(() => setState("checking"), 5000);
+    return () => window.clearTimeout(retry);
   }, [state]);
   useEffect(() => {
     const onSignedOut = () => setState("out");
@@ -66,6 +77,23 @@ function RequireAuth() {
   }, []);
   if (state === "checking") {
     return <div className="p-6 text-sm text-muted-foreground">Restoring your session…</div>;
+  }
+  if (state === "unreachable") {
+    return (
+      <div role="alert" data-testid="api-unreachable" className="mx-auto mt-24 flex max-w-md flex-col items-center gap-3 p-6 text-center">
+        <h1 className="text-lg font-semibold">Can’t reach the Stagehand API</h1>
+        <p className="text-sm text-muted-foreground">
+          Your session is kept. Retrying every 5 seconds; check that the API is running.
+        </p>
+        <button
+          type="button"
+          onClick={() => setState("checking")}
+          className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-raised"
+        >
+          Retry now
+        </button>
+      </div>
+    );
   }
   return state === "ok" ? <Outlet /> : <Navigate to="/signin" replace />;
 }
@@ -98,7 +126,7 @@ export function App() {
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/demos" element={<DemosPage />} />
           <Route path="/design-system" element={<DesignSystemPage />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Route>
       </Route>

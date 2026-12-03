@@ -12,6 +12,7 @@ import type { ModelCatalog, RoutingStat } from "@/types";
 
 import { EVIDENCE } from "./evidence";
 import { UcbExplainer } from "./UcbExplainer";
+import { usd } from "@/lib/format";
 
 const PROVIDER_NAMES: Record<string, string> = { ollama: "Ollama", openai: "OpenAI", anthropic: "Anthropic", mock: "Mock provider" };
 const pct = (v: number | null | undefined) => (v == null ? "—" : `${Math.round(v * 100)}%`);
@@ -370,7 +371,7 @@ export function RoutingPage() {
                         <TD className="text-right tabular-nums">{s.failures ?? 0} / {s.unavailable ?? 0}</TD>
                         <TD className="text-right tabular-nums">{s.average_reward.toFixed(3)}</TD>
                         <TD className="text-right tabular-nums">{Math.round(s.average_latency_ms)} ms</TD>
-                        <TD className="text-right tabular-nums">${s.average_cost_usd.toFixed(6)}</TD>
+                        <TD className="text-right tabular-nums">{usd(s.average_cost_usd)}</TD>
                         <TD className="text-right tabular-nums">{s.average_quality_score.toFixed(3)}</TD>
                       </TR>
                     ))}

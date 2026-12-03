@@ -12,6 +12,8 @@ import {
   getUsageSummary,
 } from "@/lib/api";
 import type { BillingStatus, UsageEvent, UsageSummary } from "@/types";
+import { usd } from "@/lib/format";
+import { useModelCatalog } from "@/hooks/useModelCatalog";
 
 function MetricCard({ title, value }: { title: string; value: React.ReactNode }) {
   return (
@@ -25,6 +27,7 @@ function MetricCard({ title, value }: { title: string; value: React.ReactNode })
 }
 
 export function UsagePage() {
+  const catalog = useModelCatalog();
   const [summary, setSummary] = useState<UsageSummary | null>(null);
   const [events, setEvents] = useState<UsageEvent[]>([]);
   const [billing, setBilling] = useState<BillingStatus | null>(null);
@@ -73,7 +76,7 @@ export function UsagePage() {
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">Usage</h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -110,8 +113,12 @@ export function UsagePage() {
             <MetricCard title="Tool calls" value={summary.total_tool_calls} />
             <MetricCard title="Total tokens" value={summary.total_tokens} />
             <MetricCard
-              title="Est. cost"
-              value={`$${summary.total_estimated_cost_usd.toFixed(6)}`}
+              title={catalog?.provider_mode === "ollama" && summary.total_estimated_cost_usd === 0
+                ? "Model cost (local)"
+                : catalog?.provider_mode === "mock" ? "Simulated cost" : "Est. cost"}
+              value={catalog?.provider_mode === "ollama" && summary.total_estimated_cost_usd === 0
+                ? "Free"
+                : usd(summary.total_estimated_cost_usd)}
             />
           </div>
 
@@ -141,7 +148,7 @@ export function UsagePage() {
               <CardContent className="flex flex-wrap gap-2 text-xs">
                 {Object.entries(summary.cost_by_model).map(([m, c]) => (
                   <span key={m} className="rounded bg-secondary px-2 py-1">
-                    <span className="text-violet-400">{m}</span>: ${c.toFixed(6)}
+                    <span className="text-violet-400">{m}</span>: {usd(c)}
                   </span>
                 ))}
               </CardContent>
@@ -176,7 +183,7 @@ export function UsagePage() {
                         <td className="py-1 pr-3">{e.model_name || e.tool_name || "—"}</td>
                         <td className="py-1 pr-3">{e.total_tokens || "—"}</td>
                         <td className="py-1 pr-3">
-                          {e.estimated_cost_usd ? `$${e.estimated_cost_usd.toFixed(6)}` : "—"}
+                          {e.estimated_cost_usd ? usd(e.estimated_cost_usd) : "—"}
                         </td>
                         <td className="py-1 pr-3 text-muted-foreground">
                           {new Date(e.created_at).toLocaleString()}

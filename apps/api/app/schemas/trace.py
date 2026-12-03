@@ -1,9 +1,9 @@
 """Pydantic schema for trace events (API read path)."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_serializer
 
 
 class TraceEventResponse(BaseModel):
@@ -24,3 +24,14 @@ class TraceEventResponse(BaseModel):
     retry_count: int = 0
     error_message: str = ""
     metadata_json: dict[str, Any] = Field(default_factory=dict)
+
+    @field_serializer("timestamp")
+    def _fixed_width_timestamp(self, value: datetime) -> str:
+        """Always ``YYYY-MM-DDTHH:MM:SS.ffffffZ``.
+
+        Pydantic drops the fraction when it is zero (``...:07Z``), so a client
+        sorting the strings put that event after ``...:06.988000Z`` events.
+        """
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=timezone.utc)
+        return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")

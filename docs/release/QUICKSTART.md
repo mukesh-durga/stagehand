@@ -77,6 +77,21 @@ The model is the deterministic mock provider, so the outputs are canned
 text. Press `Ctrl/⌘ K` anywhere for the command palette, and `?` in the
 builder for its shortcuts.
 
+## One command for the whole stack on local models
+
+Once steps 1–4 have installed everything, run:
+
+```bash
+scripts/dev_stack.sh start     # API :8010, 2 workers on Ollama, web :5173 (starts `ollama serve` if needed)
+scripts/dev_stack.sh status
+scripts/dev_stack.sh stop      # stops only what it started; never Docker or Ollama
+```
+
+It uses ports 8010 and 5173, so it does not collide with other local
+projects on 8000. Override them with `STAGEHAND_API_PORT` and
+`STAGEHAND_WEB_PORT`, and the models with `STAGEHAND_CHEAP_MODEL`,
+`STAGEHAND_STRONG_MODEL` and `STAGEHAND_JUDGE_MODEL`.
+
 ## Optional: real local models (free)
 
 ```bash

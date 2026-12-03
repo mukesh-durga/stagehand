@@ -12,6 +12,9 @@ interface BuilderState {
   runQuery: string;
   /** Optional cost limit for the next run, in USD ("" = server default). */
   runMaxCostUsd: string;
+  /** Run limits for this run (empty = server default); see RunConfig. */
+  runMaxTokens: string;
+  runMaxSeconds: string;
 
   setSelectedNodeId: (id: string | null) => void;
   setWorkflowName: (name: string) => void;
@@ -20,6 +23,8 @@ interface BuilderState {
   setValidationErrors: (errors: string[]) => void;
   setRunQuery: (q: string) => void;
   setRunMaxCostUsd: (v: string) => void;
+  setRunMaxTokens: (v: string) => void;
+  setRunMaxSeconds: (v: string) => void;
   reset: () => void;
 }
 
@@ -31,6 +36,8 @@ const initial = {
   validationErrors: [] as string[],
   runQuery: "",
   runMaxCostUsd: "",
+  runMaxTokens: "",
+  runMaxSeconds: "",
 };
 
 export const useBuilderStore = create<BuilderState>((set) => ({
@@ -42,5 +49,7 @@ export const useBuilderStore = create<BuilderState>((set) => ({
   setValidationErrors: (validationErrors) => set({ validationErrors }),
   setRunQuery: (runQuery) => set({ runQuery }),
   setRunMaxCostUsd: (runMaxCostUsd) => set({ runMaxCostUsd }),
+  setRunMaxTokens: (runMaxTokens) => set({ runMaxTokens }),
+  setRunMaxSeconds: (runMaxSeconds) => set({ runMaxSeconds }),
   reset: () => set({ ...initial }),
 }));

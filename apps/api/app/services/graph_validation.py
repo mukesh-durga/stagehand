@@ -5,6 +5,7 @@ yields HTTP 422. This module covers semantic rules and yields HTTP 400 via
 ``GraphValidationError``.
 """
 
+import re
 import uuid
 
 from app.schemas.workflow import NodeType, WorkflowGraph
@@ -94,6 +95,9 @@ def _check_tools(nodes: list, owner_id: uuid.UUID | None = None) -> None:
             raise GraphValidationError(f"Node '{n.id}' allows unknown tools: {unknown}")
 
 
+# Model names as providers spell them (qwen2.5:3b, gpt-4o-mini, org/model:tag).
+_MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}")
+
 _AGENT_BOUNDS = {"maxIterations": (1, 12), "maxToolCalls": (1, 20), "agentTimeoutMs": (1000, 600_000),
                  "maxAgentTokens": (1, 1_000_000)}
 
@@ -107,6 +111,13 @@ def _check_agents(nodes: list) -> None:
         if n.type != NodeType.agent:
             continue
         cfg = n.config or {}
+        for key in ("model", "fallbackModel"):
+            value = cfg.get(key)
+            if value in (None, ""):
+                continue
+            if not isinstance(value, str) or not _MODEL_NAME.fullmatch(value):
+                raise GraphValidationError(
+                    f"Agent '{n.id}': {key} must be a model name such as 'qwen2.5:3b'.")
         if cfg.get("routingPolicy") is not None:
             _check_routing_policy(n.id, cfg["routingPolicy"])
         mode = cfg.get("executionMode") or "single"

@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { branchEvaluations, type NodeRunState, type ToolCall } from "@/lib/runTrace";
 import { cn } from "@/lib/utils";
+import { formatCost } from "@/lib/format";
 
 const TOOL_TONE: Record<ToolCall["status"], string> = {
   running: "text-accent-foreground",
@@ -54,7 +55,7 @@ export function NodeDetailPanel({ state, onClose }: { state: NodeRunState; onClo
         {s.retries > 0 && <Row label="retries">{s.retries}{s.lastRetryReason ? ` · ${s.lastRetryReason}` : ""}</Row>}
         {s.modelCalls > 0 && (
           <Row label="usage">
-            {s.inputTokens}/{s.outputTokens} tok · ${s.costUsd.toFixed(6)}
+            {s.inputTokens}/{s.outputTokens} tok · {formatCost(s.costUsd, s.costKind)}
           </Row>
         )}
         {s.skipReason && <Row label="skipped">{s.skipReason}</Row>}

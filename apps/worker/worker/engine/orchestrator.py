@@ -673,11 +673,18 @@ def _run_owned(
             return RunOutcome(run, "lease_lost")
         logger.warning("run %s failed: %s", run.id, exc)
     except Exception as exc:  # noqa: BLE001 - never let the worker crash on a job
-        reason = "node_failed" if context is not None and context.failed_node_id else "error"
-        if not _fail(store, lease, run, ledger, context, checkpoints,
-                     f"Unexpected error: {exc}", reason, started_at, emitter):
+        failed_node = context.failed_node_id if context is not None else None
+        # A node that failed after its retries and fallback (provider error,
+        # configured timeout) is an expected outcome: name the node. Anything
+        # else is a bug and keeps the stack trace.
+        reason = "node_failed" if failed_node else "error"
+        message = f"Node '{failed_node}' failed: {exc}" if failed_node else f"Unexpected error: {exc}"
+        if not _fail(store, lease, run, ledger, context, checkpoints, message, reason, started_at, emitter):
             return RunOutcome(run, "lease_lost")
-        logger.exception("run %s failed unexpectedly", run.id)
+        if failed_node:
+            logger.warning("run %s failed at node %s: %s", run.id, failed_node, exc)
+        else:
+            logger.exception("run %s failed unexpectedly", run.id)
 
     # Usage is written in the terminal transaction (_usage_writer). This
     # idempotent fallback only matters if that savepoint failed.

@@ -24,6 +24,20 @@ npx playwright show-report e2e/.report                   # after a run
   Playwright's own Chromium instead, run `npx playwright install chromium`
   and set `E2E_BROWSER_CHANNEL=`.
 
+### Added in the final debugging pass
+
+| Spec | What it proves |
+|---|---|
+| `auth-refresh.spec.ts` | Session survives navigation or reload during a refresh (A-P36-1; the race is forced with a row lock on `auth_sessions` in `stagehand_e2e`); concurrent tabs; cross-tab sign-out; a reused rotated token still revokes the session |
+| `resilience.spec.ts` | An unreachable API on reload keeps the session and recovers; a live WebSocket dropped mid-run (`page.routeWebSocket`) reconnects with every event exactly once |
+| `journey.spec.ts` | The 23-step new-developer journey on a real local model (opt-in: `E2E_REAL_MODEL`) |
+| `real-model.spec.ts` | Adds a dynamic tool call by an agent pinned to an installed model |
+
+With `E2E_REAL_MODEL` set, the suite's API also reports Ollama in
+`GET /models` and enables the local judge, so the builder lists the
+installed models. Workers stay on the mock provider unless a spec starts an
+Ollama worker.
+
 ## Isolation
 
 The global setup (`e2e/global-setup.ts` → `e2e/stack.ts`) builds a stack that

@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { timestampMicros, type NodeStates } from "@/lib/runTrace";
 import type { TraceEvent } from "@/types";
+import { formatCost, eventCostKind } from "@/lib/format";
 
 /** Rows shown per table; the timeline has everything. */
 const MAX_ROWS = 150;
@@ -74,7 +75,7 @@ export const CallsPanel = memo(function CallsPanel({ events, states, runStart, o
                           </div>
                         </TD>
                         <TD className="text-right font-mono text-xs tabular-nums">{e.input_tokens}/{e.output_tokens}</TD>
-                        <TD className="text-right font-mono text-xs tabular-nums">${e.estimated_cost_usd.toFixed(6)}</TD>
+                        <TD className="text-right font-mono text-xs tabular-nums">{formatCost(e.estimated_cost_usd, eventCostKind(e))}</TD>
                         <TD className="text-right font-mono text-xs tabular-nums">{e.latency_ms ? ms(e.latency_ms) : "—"}</TD>
                       </TR>
                     );

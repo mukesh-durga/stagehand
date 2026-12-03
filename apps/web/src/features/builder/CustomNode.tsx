@@ -1,6 +1,6 @@
-import { Handle, Position, type NodeProps } from "@xyflow/react";
+import { Handle, Position, useUpdateNodeInternals, type NodeProps } from "@xyflow/react";
 import { RotateCcw, Wrench } from "lucide-react";
-import { memo } from "react";
+import { memo, useEffect } from "react";
 
 import { STATE_TONES, StatusDot, type ExecState } from "@/components/ui/status";
 import { cn } from "@/lib/utils";
@@ -28,8 +28,11 @@ function visualState(phase: string | undefined, retries: number, starts: number)
 function summary(type: WorkflowNodeType, c: Record<string, unknown>): string | null {
   if (type === "agent") {
     const tools = Array.isArray(c.allowedTools) ? c.allowedTools.length : 0;
-    const policy = String(c.modelPolicy ?? "adaptive");
-    return `${policy}${tools ? ` · ${tools} tool${tools > 1 ? "s" : ""}` : ""}${c.agentMode === "dynamic" || c.maxSteps ? " · loop" : ""}`;
+    // A pinned model (`model`) overrides the policy, so show what will be called.
+    const model = typeof c.model === "string" && c.model ? c.model : String(c.modelPolicy ?? "adaptive");
+    // Only executionMode "tools" runs the agent loop (worker/engine/agent_loop.py).
+    const loop = c.executionMode === "tools";
+    return `${model}${tools ? ` · ${tools} tool${tools > 1 ? "s" : ""}` : ""}${loop ? " · loop" : ""}`;
   }
   if (type === "tool") return c.toolName ? String(c.toolName) : "choose a tool";
   if (type === "input") return c.inputKey ? `key: ${String(c.inputKey)}` : "run input";
@@ -37,7 +40,7 @@ function summary(type: WorkflowNodeType, c: Record<string, unknown>): string | n
   return null;
 }
 
-export const CustomNode = memo(function CustomNode({ type, data, selected }: NodeProps<BuilderNode>) {
+export const CustomNode = memo(function CustomNode({ id, type, data, selected }: NodeProps<BuilderNode>) {
   const nodeType = type as WorkflowNodeType;
   const meta = NODE_META[nodeType];
   const Icon = meta.icon;
@@ -46,6 +49,14 @@ export const CustomNode = memo(function CustomNode({ type, data, selected }: Nod
   const showTarget = nodeType !== "input";
   const showSource = nodeType !== "output";
   const branches = nodeType === "router" ? (data.config.branches ?? []) : [];
+  // React Flow measures handle positions per handle id. Renaming or adding a
+  // branch can leave the node's size unchanged, so without this the renamed
+  // handle has no measured bounds and cannot start a connection.
+  const updateNodeInternals = useUpdateNodeInternals();
+  const handleKey = branches.map((b) => b.id).join("\u0000");
+  useEffect(() => {
+    updateNodeInternals(id);
+  }, [handleKey, id, updateNodeInternals]);
   const run = data.run;
   const vis = visualState(data.runStatus, run?.retries ?? 0, run?.starts ?? 0);
   const tone = vis ? STATE_TONES[vis.state] : null;

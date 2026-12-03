@@ -1,5 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ExecutionSummary } from "@/lib/runTrace";
+import { formatCost } from "@/lib/format";
 
 const ms = (v: number | null) => (v == null ? "—" : v >= 10_000 ? `${(v / 1000).toFixed(1)} s` : `${Math.round(v)} ms`);
 
@@ -55,7 +56,7 @@ export function ExecutionSummaryCard({ summary }: { summary: ExecutionSummary })
         <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted-foreground">
           <span>Nodes: {nodeParts.length ? nodeParts.join(", ") : "none yet"}</span>
           <span>
-            Tokens: {summary.inputTokens} in / {summary.outputTokens} out · ${summary.costUsd.toFixed(6)}
+            Tokens: {summary.inputTokens} in / {summary.outputTokens} out · {formatCost(summary.costUsd, summary.costKind)}
           </span>
           {summary.byModel.length > 0 && (
             <span>

@@ -22,8 +22,8 @@ export function NodeSidebar({ onAddNode }: NodeSidebarProps) {
   };
 
   return (
-    <aside aria-label="Node palette" className="flex w-56 shrink-0 flex-col gap-1 overflow-y-auto rounded-xl border border-border bg-surface p-2">
-      <span className="eyebrow px-2 pb-1 pt-1.5">Nodes</span>
+    <aside aria-label="Node palette" className="flex shrink-0 gap-1 overflow-x-auto rounded-xl border border-border bg-surface p-2 lg:w-56 lg:flex-col lg:overflow-y-auto lg:overflow-x-visible">
+      <span className="eyebrow hidden px-2 pb-1 pt-1.5 lg:block">Nodes</span>
       {NODE_TYPES_ORDER.map((type, i) => {
         const meta = NODE_META[type];
         const Icon = meta.icon;
@@ -36,7 +36,7 @@ export function NodeSidebar({ onAddNode }: NodeSidebarProps) {
             onDragStart={(e) => onDragStart(e, type)}
             onClick={() => onAddNode(type)}
             className={cn(
-              "group flex items-start gap-2.5 rounded-lg border border-transparent px-2 py-2 text-left",
+              "group flex shrink-0 items-center gap-2 rounded-lg border border-transparent px-2 py-1.5 text-left lg:items-start lg:gap-2.5 lg:py-2",
               "transition-colors duration-fast hover:border-border hover:bg-surface-raised",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet/60",
               "cursor-grab active:cursor-grabbing",
@@ -48,15 +48,15 @@ export function NodeSidebar({ onAddNode }: NodeSidebarProps) {
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
                 {meta.label}
-                <Kbd className="ml-auto opacity-0 transition-opacity group-hover:opacity-100">{i + 1}</Kbd>
+                <Kbd className="ml-auto opacity-0 transition-opacity group-hover:opacity-100 max-lg:hidden">{i + 1}</Kbd>
               </span>
-              <span className="text-xs leading-snug text-subtle">{meta.description}</span>
+              <span className="hidden text-xs leading-snug text-subtle lg:block">{meta.description}</span>
             </span>
-            <GripVertical className="mt-1 size-3.5 shrink-0 text-subtle opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true" />
+            <GripVertical className="mt-1 hidden size-3.5 shrink-0 text-subtle opacity-0 transition-opacity group-hover:opacity-100 lg:block" aria-hidden="true" />
           </button>
         );
       })}
-      <p className="mt-auto px-2 pb-1 pt-3 text-2xs leading-relaxed text-subtle">
+      <p className="mt-auto hidden px-2 pb-1 pt-3 text-2xs leading-relaxed text-subtle lg:block">
         Drag onto the canvas, or press <Kbd>1</Kbd>–<Kbd>5</Kbd>. Connect handles to wire nodes.
       </p>
     </aside>

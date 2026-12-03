@@ -51,6 +51,7 @@ function BranchRow({
           value={branch.id}
           onChange={(e) => onChange({ ...branch, id: e.target.value.replace(/[^\w-]/g, "") })}
           placeholder="branch id"
+          aria-label="Branch id"
           className="h-7 text-xs"
         />
         <Button size="icon" variant="ghost" onClick={onRemove} title="Remove branch">
@@ -167,6 +168,7 @@ export function RouterEditor({
         <>
           <Label>Default branch (when nothing matches)</Label>
           <Select
+            aria-label="Default branch (when nothing matches)"
             value={config.default ?? ""}
             onChange={(e) => onChange({ default: e.target.value || null })}
           >
@@ -179,6 +181,7 @@ export function RouterEditor({
           </Select>
           <Label>Mode</Label>
           <Select
+            aria-label="Router mode"
             value={config.mode ?? "first_match"}
             onChange={(e) => onChange({ mode: e.target.value as WorkflowNodeConfig["mode"] })}
           >

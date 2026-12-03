@@ -10,6 +10,7 @@ import { ApiError, diffRuns } from "@/lib/api";
 import type { RunDiffResponse } from "@/types";
 
 import { RunStatusBadge } from "./RunStatusBadge";
+import { usd } from "@/lib/format";
 
 /**
  * One compared measure. `better` says which direction is an improvement
@@ -46,6 +47,9 @@ function ChangeCard({
 
 const delta = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 const yesNo = (b: boolean) => (b ? "changed" : "same");
+
+/** Cost difference between runs: "$0" when equal (e.g. both local). */
+const signedUsd = (v: number) => (v < 0 ? `−${usd(-v)}` : v > 0 ? `+${usd(v)}` : "$0");
 
 export function RunDiffPage() {
   const { runId, otherRunId } = useParams<{ runId: string; otherRunId: string }>();
@@ -171,7 +175,7 @@ export function RunDiffPage() {
         />
         <ChangeCard
           title="Cost Δ"
-          value={`$${summary.cost_delta.toFixed(6)}`}
+          value={signedUsd(summary.cost_delta)}
           changed={summary.cost_delta !== 0}
           better={summary.cost_delta < 0}
         />
@@ -221,7 +225,7 @@ export function RunDiffPage() {
                     {n.output_tokens_a} / {n.output_tokens_b}
                   </td>
                   <td className={cn("py-1 pr-3", n.cost_delta !== 0 && "text-accent-foreground")}>
-                    ${n.cost_delta.toFixed(6)}
+                    {signedUsd(n.cost_delta)}
                   </td>
                   <td className="py-1 pr-3">
                     {n.retry_count_a} / {n.retry_count_b}

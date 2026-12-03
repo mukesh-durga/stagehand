@@ -1,0 +1,1601 @@
+{
+  "recorded_at": "2026-12-03T00:10:27+00:00",
+  "api": "http://localhost:8010",
+  "account": "real-inference-94e520a1@example.com",
+  "provider": "ollama",
+  "roles": {
+    "cheap": "qwen2.5:0.5b",
+    "strong": "qwen2.5:3b",
+    "eval": "llama3.2:3b",
+    "judge": "llama3.2:3b"
+  },
+  "installed_models": [
+    "llama3.2:3b",
+    "nomic-embed-text:latest",
+    "qwen2.5-coder:7b-instruct",
+    "qwen2.5:0.5b",
+    "qwen2.5:3b"
+  ],
+  "scenarios": {
+    "basic": {
+      "checks": [
+        {
+          "check": "qwen2.5:0.5b: completed",
+          "ok": true
+        },
+        {
+          "check": "qwen2.5:0.5b: the trace names the model",
+          "ok": true,
+          "detail": "qwen2.5:0.5b"
+        },
+        {
+          "check": "qwen2.5:0.5b: real token counts",
+          "ok": true
+        },
+        {
+          "check": "qwen2.5:0.5b: free local inference costs $0",
+          "ok": true,
+          "detail": [
+            {
+              "node": "agent",
+              "model": "qwen2.5:0.5b",
+              "input_tokens": 32,
+              "output_tokens": 21,
+              "latency_ms": 152,
+              "cost_usd": 0.0,
+              "cost_source": "local_compute"
+            }
+          ]
+        },
+        {
+          "check": "qwen2.5:3b: completed",
+          "ok": true
+        },
+        {
+          "check": "qwen2.5:3b: the trace names the model",
+          "ok": true,
+          "detail": "qwen2.5:3b"
+        },
+        {
+          "check": "qwen2.5:3b: real token counts",
+          "ok": true
+        },
+        {
+          "check": "qwen2.5:3b: free local inference costs $0",
+          "ok": true,
+          "detail": [
+            {
+              "node": "agent",
+              "model": "qwen2.5:3b",
+              "input_tokens": 32,
+              "output_tokens": 19,
+              "latency_ms": 419,
+              "cost_usd": 0.0,
+              "cost_source": "local_compute"
+            }
+          ]
+        },
+        {
+          "check": "llama3.2:3b: completed",
+          "ok": true
+        },
+        {
+          "check": "llama3.2:3b: the trace names the model",
+          "ok": true,
+          "detail": "llama3.2:3b"
+        },
+        {
+          "check": "llama3.2:3b: real token counts",
+          "ok": true
+        },
+        {
+          "check": "llama3.2:3b: free local inference costs $0",
+          "ok": true,
+          "detail": [
+            {
+              "node": "agent",
+              "model": "llama3.2:3b",
+              "input_tokens": 44,
+              "output_tokens": 36,
+              "latency_ms": 2649,
+              "cost_usd": 0.0,
+              "cost_source": "local_compute"
+            }
+          ]
+        }
+      ],
+      "passed": true,
+      "runs": [
+        {
+          "model": "qwen2.5:0.5b",
+          "run": {
+            "id": "aa1d4c28-4b96-458e-934f-d9f5665e1546",
+            "status": "completed",
+            "termination_reason": "completed",
+            "error_message": null,
+            "total_latency_ms": 180,
+            "total_input_tokens": 32,
+            "total_output_tokens": 21,
+            "estimated_cost_usd": 0.0,
+            "attempt_count": 1
+          },
+          "calls": [
+            {
+              "node": "agent",
+              "model": "qwen2.5:0.5b",
+              "input_tokens": 32,
+              "output_tokens": 21,
+              "latency_ms": 152,
+              "cost_usd": 0.0,
+              "cost_source": "local_compute"
+            }
+          ],
+          "output_excerpt": "{\"text\": \"A directed acyclic graph is a type of graph in which there are no cycles and no loops.\", \"type\": \"agent_output\", \"input\": {\"question\": \"What is a directed acyclic graph?\"}, \"model\": \"qwen2.5:0.5b\", \"node_id\": \"agent\"}"
+        },
+        {
+          "model": "qwen2.5:3b",
+          "run": {
+            "id": "e746ede5-fbb3-4aba-9175-414e84f1a27d",
+            "status": "completed",
+            "termination_reason": "completed",
+            "error_message": null,
+            "total_latency_ms": 431,
+            "total_input_tokens": 32,
+            "total_output_tokens": 19,
+            "estimated_cost_usd": 0.0,
+            "attempt_count": 1
+          },
+          "calls": [
+            {
+              "node": "agent",
+              "model": "qwen2.5:3b",
+              "input_tokens": 32,
+              "output_tokens": 19,
+              "latency_ms": 419,
+              "cost_usd": 0.0,
+              "cost_source": "local_compute"
+            }
+          ],
+          "output_excerpt": "{\"text\": \"A directed acyclic graph is a graph that contains directed edges and has no directed cycles.\", \"type\": \"agent_output\", \"input\": {\"question\": \"What is a directed acyclic graph?\"}, \"model\": \"qwen2.5:3b\", \"node_id\": \"agent\"}"
+        },
+        {
+          "model": "llama3.2:3b",
+          "run": {
+            "id": "3071bbb0-c133-4c16-b3a4-eb8c6faca30a",
+            "status": "completed",
+            "termination_reason": "completed",
+            "error_message": null,
+            "total_latency_ms": 2677,
+            "total_input_tokens": 44,
+            "total_output_tokens": 36,
+            "estimated_cost_usd": 0.0,
+            "attempt_count": 1
+          },
+          "calls": [
+            {
+              "node": "agent",
+              "model": "llama3.2:3b",
+              "input_tokens": 44,
+              "output_tokens": 36,
+              "latency_ms": 2649,
+              "cost_usd": 0.0,
+              "cost_source": "local_compute"
+            }
+          ],
+          "output_excerpt": "{\"text\": \"A directed acyclic graph (DAG) is a type of graph data structure where edges have direction and no cycles exist, allowing for efficient topological sorting and other applications.\", \"type\": \"agent_output\", \"input\": {\"question\": \"What is a directed acyclic graph?\"}, \"model\": \"llama3.2:3b\", "
+        }
+      ],
+      "seconds": 4.3
+    },
+    "tools": {
+      "checks": [
+        {
+          "check": "completed",
+          "ok": true
+        },
+        {
+          "check": "the model requested the calculator",
+          "ok": true,
+          "detail": [
+            "calculator"
+          ]
+        },
+        {
+          "check": "the tool's result is correct for the requested expression",
+          "ok": true,
+          "detail": [
+            {
+              "requested": "1234 * 678",
+              "result": 836652.0
+            }
+          ]
+        },
+        {
+          "check": "the final answer uses the tool's result",
+          "ok": true,
+          "detail": "{\"text\": \"The result of the expression 1234 * 678 is 836652.0. Let's proceed with the next calculation.\" \"type\": \"agent_output\" \"agent\": {\"mode\": \"native\" \"tokens\": 494 \"resumed\": false \"iterations\": "
+        }
+      ],
+      "passed": true,
+      "run": {
+        "id": "b6b5dd80-d096-432c-a4f2-cab79ff0cea9",
+        "status": "completed",
+        "termination_reason": "completed",
+        "error_message": null,
+        "total_latency_ms": 3272,
+        "total_input_tokens": 432,
+        "total_output_tokens": 62,
+        "estimated_cost_usd": 0.0,
+        "attempt_count": 1
+      },
+      "calls": [
+        {
+          "node": "agent",
+          "model": "qwen2.5:3b",
+          "input_tokens": 181,
+          "output_tokens": 27,
+          "latency_ms": 2566,
+          "cost_usd": 0.0,
+          "cost_source": "local_compute"
+        },
+        {
+          "node": "agent",
+          "model": "qwen2.5:3b",
+          "input_tokens": 251,
+          "output_tokens": 35,
+          "latency_ms": 715,
+          "cost_usd": 0.0,
+          "cost_source": "local_compute"
+        }
+      ],
+      "events": [
+        "run_started",
+        "node_started",
+        "node_completed",
+        "node_started",
+        "model_called",
+        "model_completed",
+        "agent_step",
+        "tool_called",
+        "tool_completed",
+        "model_called",
+        "model_completed",
+        "agent_step",
+        "node_completed",
+        "node_started",
+        "node_completed",
+        "run_completed"
+      ],
+      "tool_results": [
+        {
+          "requested": "1234 * 678",
+          "result": 836652.0
+        }
+      ],
+      "observation": "model requested ['1234 * 678'] for input '1234 * 5678' (model error, not platform)",
+      "seconds": 3.7
+    },
+    "structured_router": {
+      "checks": [
+        {
+          "check": "positive: completed",
+          "ok": true
+        },
+        {
+          "check": "positive: the classifier returned valid JSON",
+          "ok": true,
+          "detail": [
+            {
+              "json": {
+                "sentiment": "positive"
+              },
+              "text": "{\"sentiment\": \"positive\"}",
+              "type": "agent_output",
+              "input": {
+                "review": "Absolutely love it, works perfectly and arrived early."
+              },
+              "model": "qwen2.5:3b",
+              "node_id": "classify"
+            }
+          ]
+        },
+        {
+          "check": "positive: took thanks",
+          "ok": true,
+          "detail": {
+            "in": "node_completed",
+            "classify": "node_completed",
+            "route": "node_completed",
+            "apology": "node_skipped",
+            "thanks": "node_completed",
+            "out": "node_completed"
+          }
+        },
+        {
+          "check": "positive: skipped apology",
+          "ok": true,
+          "detail": {
+            "in": "node_completed",
+            "classify": "node_completed",
+            "route": "node_completed",
+            "apology": "node_skipped",
+            "thanks": "node_completed",
+            "out": "node_completed"
+          }
+        },
+        {
+          "check": "negative: completed",
+          "ok": true
+        },
+        {
+          "check": "negative: the classifier returned valid JSON",
+          "ok": true,
+          "detail": [
+            {
+              "json": {
+                "sentiment": "negative"
+              },
+              "text": "{\"sentiment\": \"negative\"}",
+              "type": "agent_output",
+              "input": {
+                "review": "Broke after two days and support never answered."
+              },
+              "model": "qwen2.5:3b",
+              "node_id": "classify"
+            }
+          ]
+        },
+        {
+          "check": "negative: took apology",
+          "ok": true,
+          "detail": {
+            "in": "node_completed",
+            "classify": "node_completed",
+            "route": "node_completed",
+            "thanks": "node_skipped",
+            "apology": "node_completed",
+            "out": "node_completed"
+          }
+        },
+        {
+          "check": "negative: skipped thanks",
+          "ok": true,
+          "detail": {
+            "in": "node_completed",
+            "classify": "node_completed",
+            "route": "node_completed",
+            "thanks": "node_skipped",
+            "apology": "node_completed",
+            "out": "node_completed"
+          }
+        }
+      ],
+      "passed": true,
+      "runs": [
+        {
+          "input": "Absolutely love it, works perfectly and arrived early.",
+          "run": {
+            "id": "9882578d-0500-46ab-888b-5f7d84f1b6e6",
+            "status": "completed",
+            "termination_reason": "completed",
+            "error_message": null,
+            "total_latency_ms": 1148,
+            "total_input_tokens": 127,
+            "total_output_tokens": 16,
+            "estimated_cost_usd": 0.0,
+            "attempt_count": 1
+          },
+          "nodes": {
+            "in": "node_completed",
+            "classify": "node_completed",
+            "route": "node_completed",
+            "apology": "node_skipped",
+            "thanks": "node_completed",
+            "out": "node_completed"
+          }
+        },
+        {
+          "input": "Broke after two days and support never answered.",
+          "run": {
+            "id": "1ddfecbd-e4c7-4a86-bff5-ae7e154a6ba1",
+            "status": "completed",
+            "termination_reason": "completed",
+            "error_message": null,
+            "total_latency_ms": 244,
+            "total_input_tokens": 127,
+            "total_output_tokens": 17,
+            "estimated_cost_usd": 0.0,
+            "attempt_count": 1
+          },
+          "nodes": {
+            "in": "node_completed",
+            "classify": "node_completed",
+            "route": "node_completed",
+            "thanks": "node_skipped",
+            "apology": "node_completed",
+            "out": "node_completed"
+          }
+        }
+      ],
+      "seconds": 2.2
+    },
+    "parallel": {
+      "checks": [
+        {
+          "check": "completed",
+          "ok": true
+        },
+        {
+          "check": "all three branches ran",
+          "ok": true
+        },
+        {
+          "check": "the branches overlapped in time",
+          "ok": true,
+          "detail": {
+            "starts": {
+              "in": "2026-12-03T00:10:37.405000Z",
+              "latency": "2026-12-03T00:10:37.410000Z",
+              "cost": "2026-12-03T00:10:37.413000Z",
+              "quality": "2026-12-03T00:10:37.417000Z",
+              "out": "2026-12-03T00:10:38.165000Z"
+            },
+            "ends": {
+              "in": "2026-12-03T00:10:37.406000Z",
+              "latency": "2026-12-03T00:10:37.708000Z",
+              "cost": "2026-12-03T00:10:37.909000Z",
+              "quality": "2026-12-03T00:10:38.165000Z",
+              "out": "2026-12-03T00:10:38.165000Z"
+            }
+          }
+        }
+      ],
+      "passed": true,
+      "run": {
+        "id": "21411f70-d12a-4c5c-a4b3-7d53a8fce92b",
+        "status": "completed",
+        "termination_reason": "completed",
+        "error_message": null,
+        "total_latency_ms": 676,
+        "total_input_tokens": 90,
+        "total_output_tokens": 105,
+        "estimated_cost_usd": 0.0,
+        "attempt_count": 1
+      },
+      "calls": [
+        {
+          "node": "latency",
+          "model": "qwen2.5:0.5b",
+          "input_tokens": 30,
+          "output_tokens": 39,
+          "latency_ms": 284,
+          "cost_usd": 0.0,
+          "cost_source": "local_compute"
+        },
+        {
+          "node": "cost",
+          "model": "qwen2.5:0.5b",
+          "input_tokens": 30,
+          "output_tokens": 26,
+          "latency_ms": 468,
+          "cost_usd": 0.0,
+          "cost_source": "local_compute"
+        },
+        {
+          "node": "quality",
+          "model": "qwen2.5:0.5b",
+          "input_tokens": 30,
+          "output_tokens": 40,
+          "latency_ms": 444,
+          "cost_usd": 0.0,
+          "cost_source": "local_compute"
+        }
+      ],
+      "seconds": 1.2
+    },
+    "adaptive": {
+      "checks": [
+        {
+          "check": "every run completed",
+          "ok": true
+        },
+        {
+          "check": "every run traced a routing decision",
+          "ok": true
+        },
+        {
+          "check": "both models were explored",
+          "ok": true,
+          "detail": [
+            "qwen2.5:0.5b",
+            "qwen2.5:3b"
+          ]
+        }
+      ],
+      "passed": true,
+      "choices": [
+        {
+          "run": "23d1d6dc-9a8d-43cc-8f50-b3330dd2195c",
+          "status": "completed",
+          "decision": {
+            "route_key": "9afe337b-d9aa-463c-bb47-584fbab75048:b9ff9748-1d43-41b2-b479-ac7e90e9264b:agent",
+            "policy": "ucb1",
+            "selected_model": "qwen2.5:0.5b",
+            "candidate_models": [
+              "qwen2.5:0.5b",
+              "qwen2.5:3b"
+            ],
+            "ucb_scores": {},
+            "reason": "exploration: 'qwen2.5:0.5b' untried",
+            "exploration_weight": 0.5,
+            "policy_params": {
+              "exploration": 0.5
+            },
+            "arms": {
+              "qwen2.5:0.5b": {
+                "n": 0.0,
+                "mean": 0.0,
+                "pending": 0,
+                "unavailable": false
+              },
+              "qwen2.5:3b": {
+                "n": 0.0,
+                "mean": 0.0,
+                "pending": 0,
+                "unavailable": false
+              }
+            },
+            "seq": 5,
+            "fencing_token": 1
+          },
+          "model": "qwen2.5:0.5b"
+        },
+        {
+          "run": "5c38e3ee-811a-4d4f-9704-63ccc7ef6457",
+          "status": "completed",
+          "decision": {
+            "route_key": "9afe337b-d9aa-463c-bb47-584fbab75048:b9ff9748-1d43-41b2-b479-ac7e90e9264b:agent",
+            "policy": "ucb1",
+            "selected_model": "qwen2.5:3b",
+            "candidate_models": [
+              "qwen2.5:0.5b",
+              "qwen2.5:3b"
+            ],
+            "ucb_scores": {},
+            "reason": "exploration: 'qwen2.5:3b' untried",
+            "exploration_weight": 0.5,
+            "policy_params": {
+              "exploration": 0.5
+            },
+            "arms": {
+              "qwen2.5:0.5b": {
+                "n": 0.0,
+                "mean": 0.0,
+                "pending": 1,
+                "unavailable": false
+              },
+              "qwen2.5:3b": {
+                "n": 0.0,
+                "mean": 0.0,
+                "pending": 0,
+                "unavailable": false
+              }
+            },
+            "seq": 5,
+            "fencing_token": 1
+          },
+          "model": "qwen2.5:3b"
+        },
+        {
+          "run": "da7e3517-979d-4a09-914a-e53988673605",
+          "status": "completed",
+          "decision": {
+            "route_key": "9afe337b-d9aa-463c-bb47-584fbab75048:b9ff9748-1d43-41b2-b479-ac7e90e9264b:agent",
+            "policy": "ucb1",
+            "selected_model": "qwen2.5:0.5b",
+            "candidate_models": [
+              "qwen2.5:0.5b",
+              "qwen2.5:3b"
+            ],
+            "ucb_scores": {
+              "qwen2.5:0.5b": 1.524074,
+              "qwen2.5:3b": 1.524074
+            },
+            "reason": "UCB (exploit): highest exploration-adjusted reward",
+            "exploration_weight": 0.5,
+            "policy_params": {
+              "exploration": 0.5
+            },
+            "arms": {
+              "qwen2.5:0.5b": {
+                "n": 0.0,
+                "mean": 0.0,
+                "pending": 1,
+                "unavailable": false
+              },
+              "qwen2.5:3b": {
+                "n": 0.0,
+                "mean": 0.0,
+                "pending": 1,
+                "unavailable": false
+              }
+            },
+            "seq": 5,
+            "fencing_token": 1
+          },
+          "model": "qwen2.5:0.5b"
+        },
+        {
+          "run": "b7d50026-a41b-4550-ae56-614af366ee6b",
+          "status": "completed",
+          "decision": {
+            "route_key": "9afe337b-d9aa-463c-bb47-584fbab75048:b9ff9748-1d43-41b2-b479-ac7e90e9264b:agent",
+            "policy": "ucb1",
+            "selected_model": "qwen2.5:3b",
+            "candidate_models": [
+              "qwen2.5:0.5b",
+              "qwen2.5:3b"
+            ],
+            "ucb_scores": {
+              "qwen2.5:0.5b": 1.416277,
+              "qwen2.5:3b": 1.588705
+            },
+            "reason": "UCB (explore): highest exploration-adjusted reward",
+            "exploration_weight": 0.5,
+            "policy_params": {
+              "exploration": 0.5
+            },
+            "arms": {
+              "qwen2.5:0.5b": {
+                "n": 0.0,
+                "mean": 0.0,
+                "pending": 2,
+                "unavailable": false
+              },
+              "qwen2.5:3b": {
+                "n": 0.0,
+                "mean": 0.0,
+                "pending": 1,
+                "unavailable": false
+              }
+            },
+            "seq": 5,
+            "fencing_token": 1
+          },
+          "model": "qwen2.5:3b"
+        },
+        {
+          "run": "042ca622-e904-472a-b617-d180e22a89da",
+          "status": "completed",
+          "decision": {
+            "route_key": "9afe337b-d9aa-463c-bb47-584fbab75048:b9ff9748-1d43-41b2-b479-ac7e90e9264b:agent",
+            "policy": "ucb1",
+            "selected_model": "qwen2.5:0.5b",
+            "candidate_models": [
+              "qwen2.5:0.5b",
+              "qwen2.5:3b"
+            ],
+            "ucb_scores": {
+              "qwen2.5:0.5b": 1.448531,
+              "qwen2.5:3b": 1.448531
+            },
+            "reason": "UCB (exploit): highest exploration-adjusted reward",
+            "exploration_weight": 0.5,
+            "policy_params": {
+              "exploration": 0.5
+            },
+            "arms": {
+              "qwen2.5:0.5b": {
+                "n": 0.0,
+                "mean": 0.0,
+                "pending": 2,
+                "unavailable": false
+              },
+              "qwen2.5:3b": {
+                "n": 0.0,
+                "mean": 0.0,
+                "pending": 2,
+                "unavailable": false
+              }
+            },
+            "seq": 5,
+            "fencing_token": 1
+          },
+          "model": "qwen2.5:0.5b"
+        },
+        {
+          "run": "22bf480d-9b02-485c-815e-92fdd52248ea",
+          "status": "completed",
+          "decision": {
+            "route_key": "9afe337b-d9aa-463c-bb47-584fbab75048:b9ff9748-1d43-41b2-b479-ac7e90e9264b:agent",
+            "policy": "ucb1",
+            "selected_model": "qwen2.5:3b",
+            "candidate_models": [
+              "qwen2.5:0.5b",
+              "qwen2.5:3b"
+            ],
+            "ucb_scores": {
+              "qwen2.5:0.5b": 1.386411,
+              "qwen2.5:3b": 1.473255
+            },
+            "reason": "UCB (explore): highest exploration-adjusted reward",
+            "exploration_weight": 0.5,
+            "policy_params": {
+              "exploration": 0.5
+            },
+            "arms": {
+              "qwen2.5:0.5b": {
+                "n": 0.0,
+                "mean": 0.0,
+                "pending": 3,
+                "unavailable": false
+              },
+              "qwen2.5:3b": {
+                "n": 0.0,
+                "mean": 0.0,
+                "pending": 2,
+                "unavailable": false
+              }
+            },
+            "seq": 5,
+            "fencing_token": 1
+          },
+          "model": "qwen2.5:3b"
+        }
+      ],
+      "note": "Choice quality is not claimed here; see docs/routing.md for the measured comparison.",
+      "seconds": 4.6
+    },
+    "limits": {
+      "checks": [
+        {
+          "check": "iteration limit: the run stopped",
+          "ok": true,
+          "detail": {
+            "id": "10c2f1f0-255a-433f-98cc-dea1236a5c9b",
+            "status": "failed",
+            "termination_reason": "agent_limit",
+            "error_message": "agent agent: still requesting tools after 1 model calls",
+            "total_latency_ms": 1158,
+            "total_input_tokens": 179,
+            "total_output_tokens": 34,
+            "estimated_cost_usd": 0.0,
+            "attempt_count": 1
+          }
+        },
+        {
+          "check": "iteration limit: the trace explains it",
+          "ok": true,
+          "detail": [
+            "run_started",
+            "node_started",
+            "node_completed",
+            "node_started",
+            "model_called",
+            "model_completed",
+            "node_failed",
+            "run_failed"
+          ]
+        },
+        {
+          "check": "token budget: stopped by the budget",
+          "ok": true,
+          "detail": {
+            "id": "219a879a-ceca-4e79-8785-8d3e628cf21b",
+            "status": "failed",
+            "termination_reason": "budget_exceeded",
+            "error_message": "Run tokens budget exceeded: requested 237 tokens, available 120 of 120 tokens.",
+            "total_latency_ms": 104,
+            "total_input_tokens": 0,
+            "total_output_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "attempt_count": 1
+          }
+        },
+        {
+          "check": "runtime limit: stopped by the deadline",
+          "ok": true,
+          "detail": {
+            "id": "b337bcfe-a698-49a0-acb2-81d135b367e8",
+            "status": "failed",
+            "termination_reason": "max_runtime_exceeded",
+            "error_message": "Run exceeded max runtime (1s).",
+            "total_latency_ms": 994,
+            "total_input_tokens": 0,
+            "total_output_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "attempt_count": 1
+          }
+        }
+      ],
+      "passed": true,
+      "iteration_limit": {
+        "id": "10c2f1f0-255a-433f-98cc-dea1236a5c9b",
+        "status": "failed",
+        "termination_reason": "agent_limit",
+        "error_message": "agent agent: still requesting tools after 1 model calls",
+        "total_latency_ms": 1158,
+        "total_input_tokens": 179,
+        "total_output_tokens": 34,
+        "estimated_cost_usd": 0.0,
+        "attempt_count": 1
+      },
+      "token_budget": {
+        "id": "219a879a-ceca-4e79-8785-8d3e628cf21b",
+        "status": "failed",
+        "termination_reason": "budget_exceeded",
+        "error_message": "Run tokens budget exceeded: requested 237 tokens, available 120 of 120 tokens.",
+        "total_latency_ms": 104,
+        "total_input_tokens": 0,
+        "total_output_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "attempt_count": 1
+      },
+      "runtime_limit": {
+        "id": "b337bcfe-a698-49a0-acb2-81d135b367e8",
+        "status": "failed",
+        "termination_reason": "max_runtime_exceeded",
+        "error_message": "Run exceeded max runtime (1s).",
+        "total_latency_ms": 994,
+        "total_input_tokens": 0,
+        "total_output_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "attempt_count": 1
+      },
+      "seconds": 3.8
+    },
+    "cancel": {
+      "checks": [
+        {
+          "check": "cancelled",
+          "ok": true,
+          "detail": {
+            "id": "25752ce3-c949-4442-a39f-1dbeb7fa12c8",
+            "status": "cancelled",
+            "termination_reason": "cancelled",
+            "error_message": "cancelled by user",
+            "total_latency_ms": 4267,
+            "total_input_tokens": 0,
+            "total_output_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "attempt_count": 1
+          }
+        },
+        {
+          "check": "the next node never started",
+          "ok": true
+        },
+        {
+          "check": "cancellation took under 10 s",
+          "ok": true,
+          "detail": 0.7
+        },
+        {
+          "check": "the trace records the cancellation",
+          "ok": true,
+          "detail": [
+            "run_started",
+            "node_started",
+            "node_completed",
+            "node_started",
+            "model_called",
+            "node_failed",
+            "run_cancelled"
+          ]
+        }
+      ],
+      "passed": true,
+      "run": {
+        "id": "25752ce3-c949-4442-a39f-1dbeb7fa12c8",
+        "status": "cancelled",
+        "termination_reason": "cancelled",
+        "error_message": "cancelled by user",
+        "total_latency_ms": 4267,
+        "total_input_tokens": 0,
+        "total_output_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "attempt_count": 1
+      },
+      "seconds_to_cancel": 0.7,
+      "events": [
+        "run_started",
+        "node_started",
+        "node_completed",
+        "node_started",
+        "model_called",
+        "node_failed",
+        "run_cancelled"
+      ],
+      "seconds": 6.0
+    },
+    "retry_fallback": {
+      "checks": [
+        {
+          "check": "completed on the fallback",
+          "ok": true,
+          "detail": {
+            "id": "4c6c0d40-a389-407f-8efe-15cd0a8a43c8",
+            "status": "completed",
+            "termination_reason": "completed",
+            "error_message": null,
+            "total_latency_ms": 129,
+            "total_input_tokens": 28,
+            "total_output_tokens": 30,
+            "estimated_cost_usd": 0.0,
+            "attempt_count": 1
+          }
+        },
+        {
+          "check": "fallback_used is traced",
+          "ok": true,
+          "detail": [
+            "run_started",
+            "node_started",
+            "node_completed",
+            "node_started",
+            "model_called",
+            "fallback_used",
+            "model_called",
+            "model_completed",
+            "node_completed",
+            "node_started",
+            "node_completed",
+            "run_completed"
+          ]
+        },
+        {
+          "check": "the answer came from the fallback model",
+          "ok": true,
+          "detail": [
+            {
+              "node": "agent",
+              "model": "qwen2.5:0.5b",
+              "input_tokens": 28,
+              "output_tokens": 30,
+              "latency_ms": 214,
+              "cost_usd": 0.0,
+              "cost_source": "local_compute"
+            }
+          ]
+        },
+        {
+          "check": "timeout: retries are scheduled",
+          "ok": true,
+          "detail": [
+            "run_started",
+            "node_started",
+            "node_completed",
+            "node_started",
+            "model_called",
+            "retry_scheduled",
+            "model_called",
+            "retry_scheduled",
+            "model_called",
+            "fallback_used",
+            "model_called",
+            "node_failed",
+            "run_failed"
+          ]
+        },
+        {
+          "check": "timeout: the run ends with a clear outcome",
+          "ok": true,
+          "detail": {
+            "id": "dffc113c-13bb-46af-98e0-b463ed1b9ea7",
+            "status": "failed",
+            "termination_reason": "node_failed",
+            "error_message": "Node 'agent' failed: operation timed out after 1ms",
+            "total_latency_ms": 888,
+            "total_input_tokens": 0,
+            "total_output_tokens": 0,
+            "estimated_cost_usd": 0.0,
+            "attempt_count": 1
+          }
+        }
+      ],
+      "passed": true,
+      "fallback": {
+        "id": "4c6c0d40-a389-407f-8efe-15cd0a8a43c8",
+        "status": "completed",
+        "termination_reason": "completed",
+        "error_message": null,
+        "total_latency_ms": 129,
+        "total_input_tokens": 28,
+        "total_output_tokens": 30,
+        "estimated_cost_usd": 0.0,
+        "attempt_count": 1
+      },
+      "fallback_events": [
+        "run_started",
+        "node_started",
+        "node_completed",
+        "node_started",
+        "model_called",
+        "fallback_used",
+        "model_called",
+        "model_completed",
+        "node_completed",
+        "node_started",
+        "node_completed",
+        "run_completed"
+      ],
+      "retry": {
+        "id": "dffc113c-13bb-46af-98e0-b463ed1b9ea7",
+        "status": "failed",
+        "termination_reason": "node_failed",
+        "error_message": "Node 'agent' failed: operation timed out after 1ms",
+        "total_latency_ms": 888,
+        "total_input_tokens": 0,
+        "total_output_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "attempt_count": 1
+      },
+      "retry_events": [
+        "run_started",
+        "node_started",
+        "node_completed",
+        "node_started",
+        "model_called",
+        "retry_scheduled",
+        "model_called",
+        "retry_scheduled",
+        "model_called",
+        "fallback_used",
+        "model_called",
+        "node_failed",
+        "run_failed"
+      ],
+      "seconds": 1.8
+    },
+    "replay_diff_eval": {
+      "checks": [
+        {
+          "check": "replay completed",
+          "ok": true,
+          "detail": {
+            "id": "09f920dd-72f4-4862-bb12-35b1732aa854",
+            "status": "completed",
+            "termination_reason": "completed",
+            "error_message": null,
+            "total_latency_ms": 1544,
+            "total_input_tokens": 432,
+            "total_output_tokens": 62,
+            "estimated_cost_usd": 0.0,
+            "attempt_count": 1
+          }
+        },
+        {
+          "check": "replay is linked to the original",
+          "ok": true
+        },
+        {
+          "check": "diff compares nodes",
+          "ok": true,
+          "detail": [
+            "run_a",
+            "run_b",
+            "summary",
+            "node_diffs",
+            "event_diffs",
+            "output_diff"
+          ]
+        },
+        {
+          "check": "eval stored a success score",
+          "ok": true,
+          "detail": {
+            "status": 201,
+            "result": [
+              {
+                "id": "17bd87d9-ccd3-4555-b49e-76c99dee0df8",
+                "run_id": "b6b5dd80-d096-432c-a4f2-cab79ff0cea9",
+                "workflow_id": "d60e9934-456f-4aac-b997-f3dd2d3ceb28",
+                "workflow_version_id": "fbb6bd6b-b05d-41de-976c-6f1977978ea7",
+                "eval_type": "latency",
+                "success_score": 1.0,
+                "tool_correctness_score": null,
+                "format_score": null,
+                "quality_score": null,
+                "cost_score": null,
+                "latency_score": 1.0,
+                "passed": true,
+                "feedback": "3272 ms vs limit 5000 ms",
+                "metadata_json": {
+                  "limit_ms": 5000,
+                  "actual_ms": 3272
+                },
+                "created_at": "2026-12-03T00:10:57.272513Z"
+              },
+              {
+                "id": "ff0c039d-b101-42f6-a161-d6560589bab3",
+                "run_id": "b6b5dd80-d096-432c-a4f2-cab79ff0cea9",
+                "workflow_id": "d60e9934-456f-4aac-b997-f3dd2d3ceb28",
+                "workflow_version_id": "fbb6bd6b-b05d-41de-976c-6f1977978ea7",
+                "eval_type": "cost",
+                "success_score": 1.0,
+                "tool_correctness_score": null,
+                "format_score": null,
+                "quality_score": null,
+                "cost_score": 1.0,
+                "latency_score": null,
+                "passed": true,
+                "feedback": "$0.0 vs limit $0.05",
+                "metadata_json": {
+                  "limit_usd": 0.05,
+                  "actual_usd": 0.0
+                },
+                "created_at": "2026-12-03T00:10:57.272513Z"
+              },
+              {
+                "id": "46eb6517-ac05-4d34-980f-ec38f27045dc",
+                "run_id": "b6b5dd80-d096-432c-a4f2-cab79ff0cea9",
+                "workflow_id": "d60e9934-456f-4aac-b997-f3dd2d3ceb28",
+                "workflow_version_id": "fbb6bd6b-b05d-41de-976c-6f1977978ea7",
+                "eval_type": "keyword_coverage",
+                "success_score": 0.0,
+                "tool_correctness_score": null,
+                "format_score": 1.0,
+                "quality_score": 0.0,
+                "cost_score": null,
+                "latency_score": null,
+                "passed": false,
+                "feedback": "0/1 keywords; 16 words",
+                "metadata_json": {
+                  "found": [],
+                  "words": 16,
+                  "missing": [
+                    "7006652"
+                  ]
+                },
+                "created_at": "2026-12-03T00:10:57.272513Z"
+              },
+              {
+                "id": "67e99055-73a2-4891-971e-098cca6e39d7",
+                "run_id": "b6b5dd80-d096-432c-a4f2-cab79ff0cea9",
+                "workflow_id": "d60e9934-456f-4aac-b997-f3dd2d3ceb28",
+                "workflow_version_id": "fbb6bd6b-b05d-41de-976c-6f1977978ea7",
+                "eval_type": "llm_as_judge",
+                "success_score": 0.0,
+                "tool_correctness_score": null,
+                "format_score": null,
+                "quality_score": 0.0,
+                "cost_score": null,
+                "latency_score": null,
+                "passed": false,
+                "feedback": "The answer is incorrect because the multiplication is by 5678, not 678.",
+                "metadata_json": {
+                  "judge": "ollama",
+                  "model": "llama3.2:3b",
+                  "rubric": "1-5 correctness/completeness, normalized (s-1)/4",
+                  "scores": [
+                    1,
+                    1
+                  ],
+                  "spread": 0,
+                  "criteria": ""
+                },
+                "created_at": "2026-12-03T00:10:57.272513Z"
+              }
+            ]
+          }
+        },
+        {
+          "check": "the LLM judge ran locally",
+          "ok": true
+        }
+      ],
+      "passed": true,
+      "original": "b6b5dd80-d096-432c-a4f2-cab79ff0cea9",
+      "replay": {
+        "id": "09f920dd-72f4-4862-bb12-35b1732aa854",
+        "status": "completed",
+        "termination_reason": "completed",
+        "error_message": null,
+        "total_latency_ms": 1544,
+        "total_input_tokens": 432,
+        "total_output_tokens": 62,
+        "estimated_cost_usd": 0.0,
+        "attempt_count": 1
+      },
+      "diff_keys": [
+        "run_a",
+        "run_b",
+        "summary",
+        "node_diffs",
+        "event_diffs",
+        "output_diff"
+      ],
+      "evals": {
+        "b6b5dd80-d096-432c-a4f2-cab79ff0cea9": {
+          "status": 201,
+          "result": [
+            {
+              "id": "17bd87d9-ccd3-4555-b49e-76c99dee0df8",
+              "run_id": "b6b5dd80-d096-432c-a4f2-cab79ff0cea9",
+              "workflow_id": "d60e9934-456f-4aac-b997-f3dd2d3ceb28",
+              "workflow_version_id": "fbb6bd6b-b05d-41de-976c-6f1977978ea7",
+              "eval_type": "latency",
+              "success_score": 1.0,
+              "tool_correctness_score": null,
+              "format_score": null,
+              "quality_score": null,
+              "cost_score": null,
+              "latency_score": 1.0,
+              "passed": true,
+              "feedback": "3272 ms vs limit 5000 ms",
+              "metadata_json": {
+                "limit_ms": 5000,
+                "actual_ms": 3272
+              },
+              "created_at": "2026-12-03T00:10:57.272513Z"
+            },
+            {
+              "id": "ff0c039d-b101-42f6-a161-d6560589bab3",
+              "run_id": "b6b5dd80-d096-432c-a4f2-cab79ff0cea9",
+              "workflow_id": "d60e9934-456f-4aac-b997-f3dd2d3ceb28",
+              "workflow_version_id": "fbb6bd6b-b05d-41de-976c-6f1977978ea7",
+              "eval_type": "cost",
+              "success_score": 1.0,
+              "tool_correctness_score": null,
+              "format_score": null,
+              "quality_score": null,
+              "cost_score": 1.0,
+              "latency_score": null,
+              "passed": true,
+              "feedback": "$0.0 vs limit $0.05",
+              "metadata_json": {
+                "limit_usd": 0.05,
+                "actual_usd": 0.0
+              },
+              "created_at": "2026-12-03T00:10:57.272513Z"
+            },
+            {
+              "id": "46eb6517-ac05-4d34-980f-ec38f27045dc",
+              "run_id": "b6b5dd80-d096-432c-a4f2-cab79ff0cea9",
+              "workflow_id": "d60e9934-456f-4aac-b997-f3dd2d3ceb28",
+              "workflow_version_id": "fbb6bd6b-b05d-41de-976c-6f1977978ea7",
+              "eval_type": "keyword_coverage",
+              "success_score": 0.0,
+              "tool_correctness_score": null,
+              "format_score": 1.0,
+              "quality_score": 0.0,
+              "cost_score": null,
+              "latency_score": null,
+              "passed": false,
+              "feedback": "0/1 keywords; 16 words",
+              "metadata_json": {
+                "found": [],
+                "words": 16,
+                "missing": [
+                  "7006652"
+                ]
+              },
+              "created_at": "2026-12-03T00:10:57.272513Z"
+            },
+            {
+              "id": "67e99055-73a2-4891-971e-098cca6e39d7",
+              "run_id": "b6b5dd80-d096-432c-a4f2-cab79ff0cea9",
+              "workflow_id": "d60e9934-456f-4aac-b997-f3dd2d3ceb28",
+              "workflow_version_id": "fbb6bd6b-b05d-41de-976c-6f1977978ea7",
+              "eval_type": "llm_as_judge",
+              "success_score": 0.0,
+              "tool_correctness_score": null,
+              "format_score": null,
+              "quality_score": 0.0,
+              "cost_score": null,
+              "latency_score": null,
+              "passed": false,
+              "feedback": "The answer is incorrect because the multiplication is by 5678, not 678.",
+              "metadata_json": {
+                "judge": "ollama",
+                "model": "llama3.2:3b",
+                "rubric": "1-5 correctness/completeness, normalized (s-1)/4",
+                "scores": [
+                  1,
+                  1
+                ],
+                "spread": 0,
+                "criteria": ""
+              },
+              "created_at": "2026-12-03T00:10:57.272513Z"
+            }
+          ]
+        },
+        "09f920dd-72f4-4862-bb12-35b1732aa854": {
+          "status": 201,
+          "result": [
+            {
+              "id": "25c90e3b-ea51-4c3a-ab0f-79c7536c0ef4",
+              "run_id": "09f920dd-72f4-4862-bb12-35b1732aa854",
+              "workflow_id": "d60e9934-456f-4aac-b997-f3dd2d3ceb28",
+              "workflow_version_id": "fbb6bd6b-b05d-41de-976c-6f1977978ea7",
+              "eval_type": "latency",
+              "success_score": 1.0,
+              "tool_correctness_score": null,
+              "format_score": null,
+              "quality_score": null,
+              "cost_score": null,
+              "latency_score": 1.0,
+              "passed": true,
+              "feedback": "1544 ms vs limit 5000 ms",
+              "metadata_json": {
+                "limit_ms": 5000,
+                "actual_ms": 1544
+              },
+              "created_at": "2026-12-03T00:10:59.203761Z"
+            },
+            {
+              "id": "bde56638-4e5e-42ff-836c-eb247186802f",
+              "run_id": "09f920dd-72f4-4862-bb12-35b1732aa854",
+              "workflow_id": "d60e9934-456f-4aac-b997-f3dd2d3ceb28",
+              "workflow_version_id": "fbb6bd6b-b05d-41de-976c-6f1977978ea7",
+              "eval_type": "cost",
+              "success_score": 1.0,
+              "tool_correctness_score": null,
+              "format_score": null,
+              "quality_score": null,
+              "cost_score": 1.0,
+              "latency_score": null,
+              "passed": true,
+              "feedback": "$0.0 vs limit $0.05",
+              "metadata_json": {
+                "limit_usd": 0.05,
+                "actual_usd": 0.0
+              },
+              "created_at": "2026-12-03T00:10:59.203761Z"
+            },
+            {
+              "id": "4095e9fc-2d2d-4117-84bc-fe26c3e03d7e",
+              "run_id": "09f920dd-72f4-4862-bb12-35b1732aa854",
+              "workflow_id": "d60e9934-456f-4aac-b997-f3dd2d3ceb28",
+              "workflow_version_id": "fbb6bd6b-b05d-41de-976c-6f1977978ea7",
+              "eval_type": "keyword_coverage",
+              "success_score": 0.0,
+              "tool_correctness_score": null,
+              "format_score": 1.0,
+              "quality_score": 0.0,
+              "cost_score": null,
+              "latency_score": null,
+              "passed": false,
+              "feedback": "0/1 keywords; 16 words",
+              "metadata_json": {
+                "found": [],
+                "words": 16,
+                "missing": [
+                  "7006652"
+                ]
+              },
+              "created_at": "2026-12-03T00:10:59.203761Z"
+            },
+            {
+              "id": "412a3842-f789-4830-a877-0ad4c2363938",
+              "run_id": "09f920dd-72f4-4862-bb12-35b1732aa854",
+              "workflow_id": "d60e9934-456f-4aac-b997-f3dd2d3ceb28",
+              "workflow_version_id": "fbb6bd6b-b05d-41de-976c-6f1977978ea7",
+              "eval_type": "llm_as_judge",
+              "success_score": 0.0,
+              "tool_correctness_score": null,
+              "format_score": null,
+              "quality_score": 0.0,
+              "cost_score": null,
+              "latency_score": null,
+              "passed": false,
+              "feedback": "The answer is incorrect because the multiplication is by 5678, not 678.",
+              "metadata_json": {
+                "judge": "ollama",
+                "model": "llama3.2:3b",
+                "rubric": "1-5 correctness/completeness, normalized (s-1)/4",
+                "scores": [
+                  1,
+                  1
+                ],
+                "spread": 0,
+                "criteria": ""
+              },
+              "created_at": "2026-12-03T00:10:59.203761Z"
+            }
+          ]
+        }
+      },
+      "seconds": 5.9
+    },
+    "reconciliation": {
+      "checks": [
+        {
+          "check": "the run stops for reconciliation",
+          "ok": true,
+          "detail": {
+            "id": "fb87da7d-a537-43f8-a327-b82f913c6184",
+            "status": "needs_reconciliation",
+            "termination_reason": "needs_reconciliation",
+            "error_message": "mock_send_notification: outcome unknown (lost response); not retried automatically",
+            "total_latency_ms": 31,
+            "total_input_tokens": 32,
+            "total_output_tokens": 11,
+            "estimated_cost_usd": 0.0,
+            "attempt_count": 1
+          }
+        },
+        {
+          "check": "one receipt needs an operator",
+          "ok": true,
+          "detail": [
+            {
+              "id": "98d9aded-b7c6-4790-9c85-9fc750cdedd3",
+              "run_id": "fb87da7d-a537-43f8-a327-b82f913c6184",
+              "node_id": "notify",
+              "tool_name": "mock_send_notification",
+              "idempotency_key": "stagehand:fb87da7d-a537-43f8-a327-b82f913c6184:notify:0",
+              "input_fingerprint": "f3798820879f1319528b3118a1bf56bc9d46564b76a123b320d9183725b90d32",
+              "input": {
+                "message": "Please check the disk space on DB-1.",
+                "simulate": "lost_response",
+                "recipient": "oncall@example.com"
+              },
+              "state": "unknown",
+              "result": null,
+              "external_receipt_id": null,
+              "attempts": [
+                {
+                  "at": "2026-12-03T00:11:00.804880+00:00",
+                  "status": "started",
+                  "worker_id": "c2891172",
+                  "deadline_ms": 1796256665804,
+                  "fencing_token": 1
+                },
+                {
+                  "at": "2026-12-03T00:11:00.815366+00:00",
+                  "error": "connection reset after send (simulated lost response)",
+                  "status": "unknown",
+                  "worker_id": "c2891172",
+                  "fencing_token": 1
+                }
+              ],
+              "error_message": "connection reset after send (simulated lost response)",
+              "reconciliation_state": "required",
+              "resolution": null,
+              "resolution_note": null,
+              "resolved_by": null,
+              "resolved_at": null,
+              "created_at": "2026-12-03T00:11:00.906084Z",
+              "updated_at": "2026-12-03T00:11:00.924669Z"
+            }
+          ]
+        },
+        {
+          "check": "resolved and resumed: completed",
+          "ok": true,
+          "detail": {
+            "id": "fb87da7d-a537-43f8-a327-b82f913c6184",
+            "status": "completed",
+            "termination_reason": "completed",
+            "error_message": null,
+            "total_latency_ms": 536,
+            "total_input_tokens": 32,
+            "total_output_tokens": 11,
+            "estimated_cost_usd": 0.0,
+            "attempt_count": 2
+          }
+        },
+        {
+          "check": "the notification was not sent twice",
+          "ok": true,
+          "detail": [
+            {
+              "id": "98d9aded-b7c6-4790-9c85-9fc750cdedd3",
+              "run_id": "fb87da7d-a537-43f8-a327-b82f913c6184",
+              "node_id": "notify",
+              "tool_name": "mock_send_notification",
+              "idempotency_key": "stagehand:fb87da7d-a537-43f8-a327-b82f913c6184:notify:0",
+              "input_fingerprint": "f3798820879f1319528b3118a1bf56bc9d46564b76a123b320d9183725b90d32",
+              "input": {
+                "message": "Please check the disk space on DB-1.",
+                "simulate": "lost_response",
+                "recipient": "oncall@example.com"
+              },
+              "state": "succeeded",
+              "result": {
+                "recipient": "oncall@example.com",
+                "notification_id": "ntf-validated-1"
+              },
+              "external_receipt_id": null,
+              "attempts": [
+                {
+                  "at": "2026-12-03T00:11:00.804880+00:00",
+                  "status": "started",
+                  "worker_id": "c2891172",
+                  "deadline_ms": 1796256665804,
+                  "fencing_token": 1
+                },
+                {
+                  "at": "2026-12-03T00:11:00.815366+00:00",
+                  "error": "connection reset after send (simulated lost response)",
+                  "status": "unknown",
+                  "worker_id": "c2891172",
+                  "fencing_token": 1
+                },
+                {
+                  "at": "2026-12-03T00:11:01.260100+00:00",
+                  "by": "real-inference-94e520a1@example.com",
+                  "status": "resolved_succeeded"
+                }
+              ],
+              "error_message": "connection reset after send (simulated lost response)",
+              "reconciliation_state": "resolved",
+              "resolution": "succeeded",
+              "resolution_note": "found in the mock notification log",
+              "resolved_by": "real-inference-94e520a1@example.com",
+              "resolved_at": "2026-12-03T00:11:01.260100Z",
+              "created_at": "2026-12-03T00:11:00.906084Z",
+              "updated_at": "2026-12-03T00:11:01.355933Z"
+            }
+          ]
+        }
+      ],
+      "passed": true,
+      "run": {
+        "id": "fb87da7d-a537-43f8-a327-b82f913c6184",
+        "status": "completed",
+        "termination_reason": "completed",
+        "error_message": null,
+        "total_latency_ms": 536,
+        "total_input_tokens": 32,
+        "total_output_tokens": 11,
+        "estimated_cost_usd": 0.0,
+        "attempt_count": 2
+      },
+      "receipts": [
+        {
+          "id": "98d9aded-b7c6-4790-9c85-9fc750cdedd3",
+          "run_id": "fb87da7d-a537-43f8-a327-b82f913c6184",
+          "node_id": "notify",
+          "tool_name": "mock_send_notification",
+          "idempotency_key": "stagehand:fb87da7d-a537-43f8-a327-b82f913c6184:notify:0",
+          "input_fingerprint": "f3798820879f1319528b3118a1bf56bc9d46564b76a123b320d9183725b90d32",
+          "input": {
+            "message": "Please check the disk space on DB-1.",
+            "simulate": "lost_response",
+            "recipient": "oncall@example.com"
+          },
+          "state": "succeeded",
+          "result": {
+            "recipient": "oncall@example.com",
+            "notification_id": "ntf-validated-1"
+          },
+          "external_receipt_id": null,
+          "attempts": [
+            {
+              "at": "2026-12-03T00:11:00.804880+00:00",
+              "status": "started",
+              "worker_id": "c2891172",
+              "deadline_ms": 1796256665804,
+              "fencing_token": 1
+            },
+            {
+              "at": "2026-12-03T00:11:00.815366+00:00",
+              "error": "connection reset after send (simulated lost response)",
+              "status": "unknown",
+              "worker_id": "c2891172",
+              "fencing_token": 1
+            },
+            {
+              "at": "2026-12-03T00:11:01.260100+00:00",
+              "by": "real-inference-94e520a1@example.com",
+              "status": "resolved_succeeded"
+            }
+          ],
+          "error_message": "connection reset after send (simulated lost response)",
+          "reconciliation_state": "resolved",
+          "resolution": "succeeded",
+          "resolution_note": "found in the mock notification log",
+          "resolved_by": "real-inference-94e520a1@example.com",
+          "resolved_at": "2026-12-03T00:11:01.260100Z",
+          "created_at": "2026-12-03T00:11:00.906084Z",
+          "updated_at": "2026-12-03T00:11:01.355933Z"
+        }
+      ],
+      "seconds": 1.2
+    }
+  },
+  "passed": true
+}

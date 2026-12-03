@@ -181,3 +181,22 @@ def test_side_effect_tool_requires_durable_context():
     node = {"id": "t1", "type": "tool", "config": {"toolName": "mock_create_ticket", "title": "x"}}
     with pytest.raises(ToolExecutionError, match="requires durable execution"):
         ToolNode().execute(node, ctx, ctx.input)
+
+
+def test_agent_pinned_model_overrides_the_policy():
+    """`model` names the exact model to call (e.g. an installed Ollama model)."""
+    ctx = _context()
+    node = {"id": "ag1", "type": "agent",
+            "config": {"modelPolicy": "adaptive", "model": "llama3.2:3b", "prompt": "P"}}
+    out = AgentNode().execute(node, ctx, ctx.input)
+    calls = [e for e in ctx.emitter.events if e.event_type == "model_called"]
+    assert [e.model_name for e in calls] == ["llama3.2:3b"]
+    assert out["model"] == "llama3.2:3b"
+    # A pinned model is not an adaptive choice: no routing decision is recorded.
+    assert "routing_decision" not in _types(ctx)
+
+
+def test_agent_blank_pinned_model_falls_back_to_the_policy():
+    ctx = _context()
+    node = {"id": "ag1", "type": "agent", "config": {"modelPolicy": "strong", "model": "  "}}
+    assert AgentNode().execute(node, ctx, ctx.input)["model"] == "mock-strong"

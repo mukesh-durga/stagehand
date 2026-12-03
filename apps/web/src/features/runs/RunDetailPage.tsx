@@ -10,6 +10,7 @@ import {
   cancelRun,
   getRun,
   getRunNodes,
+  getWorkflow,
   getRunReplays,
   getRunToolReceipts,
   replayRun,
@@ -33,6 +34,7 @@ import { StreamStatus } from "./StreamStatus";
 import { TraceEventDetail } from "./TraceEventDetail";
 import { TraceTimeline } from "./TraceTimeline";
 import { useRunTrace } from "./useRunTrace";
+import { formatCost } from "@/lib/format";
 
 function JsonBlock({ data }: { data: unknown }) {
   return (
@@ -130,6 +132,18 @@ export function RunDetailPage() {
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
   const [replaying, setReplaying] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [workflowName, setWorkflowName] = useState<string | null>(null);
+  const workflowId = run?.workflow_id;
+  useEffect(() => {
+    if (!workflowId) return;
+    let live = true;
+    getWorkflow(workflowId)
+      .then((w) => live && setWorkflowName(w.name))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [workflowId]);
 
   /** Run record, checkpoints, receipts: cheap, re-read while live. */
   const refreshRun = useCallback(async () => {
@@ -289,7 +303,10 @@ export function RunDetailPage() {
           </Button>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-lg font-semibold tracking-tight">Run</h1>
+              <h1 className="min-w-0 truncate text-lg font-semibold tracking-tight">
+                {workflowName ?? "Run"}
+                <span className="ml-2 font-mono text-sm font-normal text-subtle">run {run.id.slice(0, 8)}</span>
+              </h1>
               <span data-testid="run-status" data-status={run.status}>
                 <RunStatusBadge status={run.status} />
               </span>
@@ -365,7 +382,8 @@ export function RunDetailPage() {
         <Stat label="Duration" value={fmtDuration(run.total_latency_ms)} />
         <Stat label="Tokens" value={fmtInt((run.total_input_tokens ?? 0) + (run.total_output_tokens ?? 0))}
               hint={`${fmtInt(run.total_input_tokens)} in · ${fmtInt(run.total_output_tokens)} out`} />
-        <Stat label="Est. cost" value={run.estimated_cost_usd != null ? `$${run.estimated_cost_usd.toFixed(6)}` : "—"} />
+        <Stat label="Cost" value={summary.costKind === "local" && !run.estimated_cost_usd ? "Free" : formatCost(run.estimated_cost_usd, summary.costKind)}
+              hint={summary.costKind === "local" ? "local inference, no API charge" : summary.costKind === "simulated" ? "mock provider" : run.estimated_cost_usd != null ? "estimated" : undefined} />
         <Stat label="Model calls" value={fmtInt(summary.modelCalls)} hint={summary.byModel.map((m) => m.model).slice(0, 2).join(", ") || undefined} />
         <Stat label="Tool calls" value={fmtInt(summary.toolCalls)} hint={summary.receiptsReused ? `${summary.receiptsReused} from receipts` : undefined} />
         <Stat label="Retries" value={fmtInt(summary.retries)} tone={summary.retries > 0 ? "warning" : "default"}
