@@ -59,7 +59,7 @@
 | 63 dependencies | done: pip-audit clean (API, worker), npm prod 0; dev 8→0 (vite 7.3.8, vitest 4.1.12, playwright 1.65.2); CSP fixes (relative /api base, blob: media); container rebuild deferred with commands | 77c2b8f |
 | 64 perf/test isolation | done (887c479 + follow-up): Files paging defect fixed; explicit e2e category scripts; vite-node pinned; E2E_REAL_MODEL conflict fixed (analysis.spec judge-aware); isolation re-checked (stagehand_e2e, Redis DB 13 on stagehand-redis, ports 8012/5174); lazy thumbnails; bundle re-measured. Browser: 7 passed, 1 skipped (real-multimodal, opt-in); analysis with E2E_REAL_MODEL 1 passed | see git log |
 | 65 final verification | done: docs/upgrade/VERIFICATION-OVERNIGHT.md (API 428, worker 586+6 skipped, web 90, browser 38+6 skipped, a11y 0/34 after fix, smoke inference) | see git log |
-| 66 upgrade preparation | runbook docs/deployment/upgrade-runbook.md (live site inventory read-only: old build, Render hosted demo, Upstash Redis gone) | |
+| 66 upgrade preparation | done: docs/deployment/upgrade-runbook.md (live inventory read-only: pre-CSP build, Render hosted demo, 27 s cold start, Upstash Redis host gone) | see git log |
 | 67 repository presentation | pending | |
 | 68 handoff and freeze | pending | |
 
