@@ -127,7 +127,7 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 | 49 | API and frontend (artifacts, nodes, providers, quotas, usage) | done (API 413; web 84 unit, e2e multimodal 4/4, smoke 14/14) | see git log |
 | 50 | Security and reliability validation | done (API 415, worker 532+5 skip; docs/multimodal/security.md) | see git log |
 | 51 | Final verification | done (API 415, worker 532+5, web 84, e2e smoke 14 + multimodal 4 + real-model multimodal 1; prod build) | see git log |
-| 52 | Deployment preparation and cost analysis (no deploy) | | |
+| 52 | Deployment preparation and cost analysis (no deploy) | done (images built; OCR and whisper verified in the container; $0 plan = Vercel Hobby + Oracle Always Free VM) | see git log |
 
 ## Phase 41 notes
 
@@ -275,21 +275,20 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 
 ## Exact next task
 
-Phase 52: deployment preparation (no deploy). Done in the working tree:
-- worker image with Tesseract and whisper.cpp v1.9.5;
-- shared `artifacts` volume;
-- API container has the private key blanked;
-- `scripts/fetch_whisper_model.sh`.
+All phases are complete. What remains is the final report and the positioning
+update (README "distributed multimodal AI agent runtime"). The positioning is
+justified by the Phase 48 and 51 real runs.
 
-Remaining:
-- `docker build` both images and run a container media check;
-- an optional `ollama` compose service (internal only, not published);
-- `.env.freetier.example`;
-- `docs/deployment/self-hosting.md` and `docs/deployment/free-tier.md`, with
-  the cost analysis (research notes in the session: Oracle A1 is reportedly
-  now 2 OCPU / 12 GB; Render has no free workers; Upstash is 500K
-  commands/month, too low for stream polling; Hetzner CAX21 is about
-  €10.49 + VAT).
+Phase 52 notes:
+- Worker image: Tesseract and whisper.cpp v1.9.5.
+- compose: shared `artifacts` volume; the API has the private key blanked;
+  internal-only `ollama` service (profile `ollama`).
+- `docker-compose.freetier.yml` (no ClickHouse; traces in Postgres) and
+  `.env.freetier.example` (49 keys, all checked against the settings).
+- `scripts/fetch_whisper_model.sh` (checksum-verified).
+- Docs: `docs/deployment/self-hosting.md` and `docs/deployment/free-tier.md`.
+- The test images `stagehand-{api,worker}:mm-check` were removed after
+  verification.
 
 Phase 51 notes:
 - `apps/web/e2e/real-multimodal.spec.ts` (E2E_REAL_MULTIMODAL=1) ran

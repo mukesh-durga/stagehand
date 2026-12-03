@@ -28,7 +28,9 @@ COPY start.sh ./start.sh
 # Run as a non-root user.
 RUN chmod +x ./start.sh \
     && useradd --create-home --uid 10001 appuser \
-    && chown -R appuser:appuser /app
+    && chown -R appuser:appuser /app \
+    && mkdir -p /data/artifacts && chown appuser:appuser /data/artifacts
+# Same uid in the API and worker images: they share the artifacts volume.
 USER appuser
 
 EXPOSE 8000

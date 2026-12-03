@@ -7,6 +7,9 @@ changing how local development works.
 
 No secrets live in this repo. Every cloud secret is set in the provider dashboard.
 
+- Self-hosting with Docker Compose (including Ollama and the multimodal tools): [deployment/self-hosting.md](deployment/self-hosting.md).
+- The $0 free-tier plan and cost analysis (one VM; no deployment performed): [deployment/free-tier.md](deployment/free-tier.md).
+
 ---
 
 ## A. Architecture

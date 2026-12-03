@@ -78,6 +78,13 @@ services:
       REDIS_URL: redis://redis:6379/0
       CLICKHOUSE_HOST: clickhouse
       CLICKHOUSE_PORT: "8123"
+      ARTIFACT_STORE_DIR: /data/artifacts
+      # The API seals provider keys with the public key and must never be able
+      # to open them: the private key is for workers only, even if .env has it.
+      CREDENTIAL_PRIVATE_KEY: ""
+      CREDENTIAL_PRIVATE_KEY_PREVIOUS: ""
+    volumes:
+      - artifacts:/data/artifacts  # uploads, shared with the worker
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -106,6 +113,12 @@ services:
       CLICKHOUSE_PORT: "8123"
       # Ollama on the host, if MODEL_PROVIDER=ollama.
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL_CONTAINER:-http://host.docker.internal:11434}
+      ARTIFACT_STORE_DIR: /data/artifacts
+      WHISPER_MODEL_PATH: /models/whisper/ggml-base.bin
+    volumes:
+      - artifacts:/data/artifacts
+      # scripts/fetch_whisper_model.sh puts ggml-base.bin here (read-only in the container).
+      - ./var/models:/models:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -115,9 +128,30 @@ services:
     deploy:
       replicas: 1
       resources:
-        limits: { cpus: "1.0", memory: 512M }
+        # OCR, PDF rendering and whisper.cpp run inside the worker (models run in Ollama).
+        limits: { cpus: "2.0", memory: 1536M }
+
+  # ---- Local models (opt-in): docker compose --profile app --profile ollama up -d ----
+  # Internal only: no published port, so the model server is never reachable
+  # from outside the compose network. Set OLLAMA_BASE_URL_CONTAINER=http://ollama:11434.
+  ollama:
+    profiles: ["ollama"]
+    image: ollama/ollama:0.40.18
+    environment:
+      OLLAMA_MAX_LOADED_MODELS: "1"   # one model resident at a time (small hosts)
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_KEEP_ALIVE: "5m"
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
 volumes:
+  artifacts:
+  ollama-models:
   pgdata:
   redis-data:
   clickhouse-data:

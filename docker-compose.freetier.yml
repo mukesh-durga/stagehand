@@ -1,0 +1,44 @@
+# Free-tier profile: the whole stack on ONE small VM (e.g. 2 vCPU / 12 GB ARM),
+# local models only, no ClickHouse (traces are stored in Postgres).
+#
+#   cp .env.freetier.example .env     # then fill in the secrets
+#   docker compose -f docker-compose.yml -f docker-compose.freetier.yml \
+#     --profile app --profile ollama up -d --build
+#
+# See docs/deployment/free-tier.md. Nothing here is a paid service.
+services:
+  clickhouse:
+    profiles: ["clickhouse"]  # not started in this profile
+
+  api:
+    depends_on: !override
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      TRACE_STORAGE: postgres
+      CLICKHOUSE_ENABLED: "false"
+
+  worker:
+    depends_on: !override
+      api: { condition: service_healthy }
+      ollama: { condition: service_healthy }
+    environment:
+      TRACE_STORAGE: postgres
+      CLICKHOUSE_ENABLED: "false"
+      OLLAMA_BASE_URL: http://ollama:11434
+
+  ollama:
+    deploy:
+      resources:
+        # qwen2.5vl:3b (the largest model used) needs about 3.5 GB when loaded.
+        limits: { memory: 6G }
+
+  postgres:
+    deploy:
+      resources:
+        limits: { memory: 768M }
+
+  redis:
+    deploy:
+      resources:
+        limits: { memory: 256M }
