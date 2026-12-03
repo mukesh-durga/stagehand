@@ -1,15 +1,14 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { memo, useEffect, useMemo, useState } from "react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { agentSummary } from "@/lib/traceSummary";
+import { Card } from "@/components/ui/card";
+import { timestampMicros } from "@/lib/runTrace";
 import { cn } from "@/lib/utils";
 import type { TraceEvent } from "@/types";
 
-import { EVENT_GROUPS, eventBadgeVariant } from "./eventStyle";
-import { formatCost, eventCostKind } from "@/lib/format";
+import { EventLine } from "./EventLine";
+import { EVENT_GROUPS } from "./eventStyle";
 
 /** Rows rendered at once. Long traces page instead of rendering every row. */
 export const TIMELINE_PAGE = 200;
@@ -58,30 +57,27 @@ export const TraceTimeline = memo(function TraceTimeline({
     setFollow(p === pages - 1);
   };
 
+  const originUs = events.length ? timestampMicros(events[0].timestamp) : undefined;
+
   return (
-    <Card className="min-w-0 flex-1" data-testid="trace-timeline">
-      <CardHeader>
+    <Card className="min-w-0 flex-1 overflow-hidden" data-testid="trace-timeline">
+      <div className="flex flex-col gap-2 border-b border-border px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle>
+          <h3 className="text-sm font-medium text-foreground">
             Trace timeline ({filtered.length === events.length ? events.length : `${filtered.length} of ${events.length}`})
-          </CardTitle>
-          <div className="flex flex-wrap items-center gap-1 text-xs">
-            {Object.keys(EVENT_GROUPS).map((g) => (
-              <button
-                key={g}
-                onClick={() => setGroup(g)}
-                className={cn(
-                  "rounded-md border border-border px-2 py-0.5",
-                  group === g ? "bg-secondary text-foreground" : "text-muted-foreground hover:bg-secondary",
-                )}
-              >
-                {g}
-              </button>
-            ))}
+          </h3>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div className="segmented" role="group" aria-label="Event filter">
+              {Object.keys(EVENT_GROUPS).map((g) => (
+                <button key={g} type="button" aria-pressed={group === g} onClick={() => setGroup(g)}>
+                  {g}
+                </button>
+              ))}
+            </div>
             {nodeFilter && (
               <button
                 onClick={onClearNodeFilter}
-                className="rounded-md border border-violet/40 px-2 py-0.5 text-accent-foreground"
+                className="rounded-md border border-violet/40 bg-violet/10 px-2 py-1 text-xs text-accent-foreground transition-colors hover:bg-violet/20"
                 title="Clear node filter"
               >
                 node: {nodeFilter} ×
@@ -90,50 +86,33 @@ export const TraceTimeline = memo(function TraceTimeline({
           </div>
         </div>
         {header}
-      </CardHeader>
-      <CardContent>
+      </div>
+      <div className="p-2">
         {rows.length === 0 ? (
-          <span className="text-sm text-muted-foreground">No trace events{group !== "all" || nodeFilter ? " match" : ""}.</span>
+          <span className="block px-2 py-3 text-sm text-muted-foreground">No trace events{group !== "all" || nodeFilter ? " match" : ""}.</span>
         ) : (
-          <ul className="flex flex-col gap-1 font-mono text-xs">
-            {rows.map((e) => {
-              const summary = agentSummary(e);
-              return (
-                // Live: rows mount as events arrive over the WebSocket and slide in (CSS only; reduced motion disables it).
-                <li key={e.event_id} className={live ? "animate-event-in" : undefined}>
-                  <button
-                    onClick={() => onSelect(e)}
-                    className={cn(
-                      "flex w-full items-center gap-2 rounded-md px-2 py-1 text-left transition-colors duration-fast hover:bg-surface-raised",
-                      selected?.event_id === e.event_id && "bg-surface-raised ring-1 ring-inset ring-violet/30",
-                    )}
-                  >
-                    <Badge variant={eventBadgeVariant(e.event_type)}>{e.event_type}</Badge>
-                    {e.node_id && <span className="text-muted-foreground">{e.node_id}</span>}
-                    {e.model_name && <span className="text-accent-foreground">{e.model_name}</span>}
-                    {e.tool_name && <span className="text-amber-300">{e.tool_name}</span>}
-                    {summary && <span className="text-cyan">{summary}</span>}
-                    {e.input_tokens + e.output_tokens > 0 && (
-                      <span className="text-muted-foreground">
-                        {e.input_tokens}/{e.output_tokens} tok
-                      </span>
-                    )}
-                    {e.estimated_cost_usd > 0 && (
-                      <span className="text-muted-foreground">{formatCost(e.estimated_cost_usd, eventCostKind(e))}</span>
-                    )}
-                    {e.latency_ms > 0 && <span className="text-muted-foreground">{e.latency_ms}ms</span>}
-                    {e.error_message && <span className="truncate text-destructive">{e.error_message}</span>}
-                    <span className="ml-auto shrink-0 text-muted-foreground">
-                      {new Date(e.timestamp).toLocaleTimeString()}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
+          <ul className="flex flex-col font-mono text-xs">
+            {rows.map((e) => (
+              // Live: rows mount as events arrive over the WebSocket and slide in (CSS only; reduced motion disables it).
+              <li key={e.event_id} className={live ? "animate-event-in" : undefined}>
+                <button
+                  onClick={() => onSelect(e)}
+                  className={cn(
+                    "flex w-full items-center gap-2.5 rounded-md px-2 py-[5px] text-left transition-colors duration-fast hover:bg-white/[0.04]",
+                    selected?.event_id === e.event_id && "bg-white/[0.06] ring-1 ring-inset ring-violet/35",
+                  )}
+                >
+                  <EventLine e={e} originUs={originUs} />
+                  <span className="ml-auto shrink-0 pl-2 text-subtle">
+                    {new Date(e.timestamp).toLocaleTimeString()}
+                  </span>
+                </button>
+              </li>
+            ))}
           </ul>
         )}
         {pages > 1 && (
-          <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+          <div className="mt-2 flex items-center gap-2 border-t border-border px-2 pt-2 text-xs text-muted-foreground">
             <Button size="sm" variant="outline" disabled={current === 0} onClick={() => go(current - 1)}>
               <ChevronLeft className="h-3.5 w-3.5" />
             </Button>
@@ -152,7 +131,7 @@ export const TraceTimeline = memo(function TraceTimeline({
             </Button>
           </div>
         )}
-      </CardContent>
+      </div>
     </Card>
   );
 });

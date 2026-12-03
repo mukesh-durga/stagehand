@@ -122,7 +122,7 @@ export function ReceiptsPanel({
             <li key={r.id} className="rounded-md border border-border p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-xs">{r.node_id}</span>
-                <span className="text-xs text-amber-400">{r.tool_name}</span>
+                <span className="text-xs text-warning">{r.tool_name}</span>
                 <Badge variant={stateVariant(r)}>
                   {r.reconciliation_state === "required" ? "outcome unknown" : r.state}
                 </Badge>

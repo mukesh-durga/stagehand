@@ -5,14 +5,11 @@ import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { ExecutionSummary } from "@/lib/runTrace";
-import { agentSummary } from "@/lib/traceSummary";
-import { cn } from "@/lib/utils";
 import type { StreamState } from "@/lib/ws";
 import type { TraceEvent } from "@/types";
 
-import { eventBadgeVariant } from "../runs/eventStyle";
+import { EventLine } from "../runs/EventLine";
 import { StreamStatus } from "../runs/StreamStatus";
-import { formatCost, eventCostKind } from "@/lib/format";
 
 interface LiveTracePanelProps {
   runId: string;
@@ -48,10 +45,10 @@ export function LiveTracePanel({
     if (el && following.current) el.scrollTop = el.scrollHeight;
   }, [events.length]);
   return (
-    <div className="flex h-56 shrink-0 flex-col rounded-lg border border-border bg-card">
+    <div className="panel flex h-56 shrink-0 animate-fade-up flex-col">
       <div className="flex items-center justify-between border-b border-border px-4 py-2">
         <div className="flex items-center gap-3 text-sm">
-          <span className="font-medium">Live run</span>
+          <span className="index-label"><b>Live run</b></span>
           <code className="text-xs text-muted-foreground">{runId}</code>
           <Badge
             variant={
@@ -112,44 +109,11 @@ export function LiveTracePanel({
               Showing the newest {events.length} of {totalEvents} events; the run page has all of them.
             </div>
           )}
-          <ul className="flex flex-col gap-1">
+          <ul className="flex flex-col">
             {events.map((e) => (
-              <li key={e.event_id} className="flex items-center gap-2">
-                <Badge variant={eventBadgeVariant(e.event_type)}>{e.event_type}</Badge>
-                {e.node_id && <span className="text-muted-foreground">{e.node_id}</span>}
-                {e.model_name && <span className="text-violet-400">{e.model_name}</span>}
-                {e.tool_name && <span className="text-amber-400">{e.tool_name}</span>}
-                {agentSummary(e) && <span className="text-sky-400">{agentSummary(e)}</span>}
-                {typeof e.metadata_json?.attempt === "number" && (
-                  <span className="text-muted-foreground">
-                    attempt {e.metadata_json.attempt}
-                  </span>
-                )}
-                <span
-                  className={cn(
-                    e.status === "success" && "text-success",
-                    e.status === "failed" && "text-destructive",
-                  )}
-                >
-                  {e.status}
-                </span>
-                {e.input_tokens + e.output_tokens > 0 && (
-                  <span className="text-muted-foreground">
-                    {e.input_tokens}/{e.output_tokens} tok
-                  </span>
-                )}
-                {e.estimated_cost_usd > 0 && (
-                  <span className="text-muted-foreground">
-                    {formatCost(e.estimated_cost_usd, eventCostKind(e))}
-                  </span>
-                )}
-                {e.latency_ms > 0 && (
-                  <span className="text-muted-foreground">{e.latency_ms}ms</span>
-                )}
-                {e.error_message && (
-                  <span className="text-destructive">{e.error_message}</span>
-                )}
-                <span className="ml-auto text-muted-foreground">
+              <li key={e.event_id} className="flex animate-event-in items-center gap-2.5 rounded-md px-1 py-[3px]">
+                <EventLine e={e} showStatus />
+                <span className="ml-auto shrink-0 pl-2 text-subtle">
                   {new Date(e.timestamp).toLocaleTimeString()}
                 </span>
               </li>

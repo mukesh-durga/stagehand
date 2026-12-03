@@ -1,3 +1,4 @@
+import { JsonView } from "@/components/ui/json";
 import { AlertCircle, ArrowLeft, Ban, GitCompare, Loader2, RefreshCw, Repeat, Workflow } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -36,13 +37,7 @@ import { TraceTimeline } from "./TraceTimeline";
 import { useRunTrace } from "./useRunTrace";
 import { formatCost } from "@/lib/format";
 
-function JsonBlock({ data }: { data: unknown }) {
-  return (
-    <pre className="max-h-72 overflow-auto rounded-lg border border-border bg-surface-sunken p-3 font-mono text-xs leading-relaxed text-muted-foreground">
-      {JSON.stringify(data ?? {}, null, 2)}
-    </pre>
-  );
-}
+const JsonBlock = JsonView;
 
 /** Debugger sections, in page order; the nav scrolls to them and tracks the one in view. */
 const SECTIONS = [
@@ -59,7 +54,7 @@ const SECTIONS = [
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
     <section id={`run-${id}`} aria-label={title} className="flex scroll-mt-28 flex-col gap-3">
-      <h2 className="eyebrow">{title}</h2>
+      <h2 className="index-label"><b>{title}</b></h2>
       {children}
     </section>
   );
@@ -123,6 +118,7 @@ export function RunDetailPage() {
   const [run, setRun] = useState<WorkflowRun | null>(null);
   const [replays, setReplays] = useState<WorkflowRun[]>([]);
   const [nodes, setNodes] = useState<NodeExecution[]>([]);
+  const nodeTypes = useMemo(() => new Map(nodes.map((n) => [n.node_id, n.node_type])), [nodes]);
   const [receipts, setReceipts] = useState<ToolReceipt[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -303,7 +299,7 @@ export function RunDetailPage() {
           </Button>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="min-w-0 truncate text-lg font-semibold tracking-tight">
+              <h1 className="min-w-0 truncate text-[1.45rem] font-semibold leading-tight tracking-[-0.025em]">
                 {workflowName ?? "Run"}
                 <span className="ml-2 font-mono text-sm font-normal text-subtle">run {run.id.slice(0, 8)}</span>
               </h1>
@@ -378,7 +374,7 @@ export function RunDetailPage() {
       </div>
 
       {/* Key numbers */}
-      <Card className="grid grid-cols-2 gap-x-6 gap-y-5 p-5 sm:grid-cols-4 lg:grid-cols-7">
+      <Card className="grid grid-cols-2 overflow-hidden sm:grid-cols-4 lg:grid-cols-7 [&>div]:border-b [&>div]:border-r [&>div]:border-border [&>div]:p-4 lg:[&>div]:border-b-0 lg:[&>div:last-child]:border-r-0">
         <Stat label="Duration" value={fmtDuration(run.total_latency_ms)} />
         <Stat label="Tokens" value={fmtInt((run.total_input_tokens ?? 0) + (run.total_output_tokens ?? 0))}
               hint={`${fmtInt(run.total_input_tokens)} in · ${fmtInt(run.total_output_tokens)} out`} />
@@ -399,7 +395,7 @@ export function RunDetailPage() {
         </div>
       )}
       {(notice || trace.historyError || trace.historyCapped || trace.missing > 0) && (
-        <div className="flex flex-col gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-500">
+        <div className="flex flex-col gap-1 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-warning">
           {notice && <span>{notice} Showing the last known state.</span>}
           {trace.historyError && (
             <span>
@@ -424,7 +420,7 @@ export function RunDetailPage() {
       )}
 
       {/* Section navigation */}
-      <nav aria-label="Run sections" className="sticky top-0 z-20 -mx-1 overflow-x-auto border-b border-border bg-background/85 px-1 backdrop-blur">
+      <nav aria-label="Run sections" className="sticky top-0 z-20 -mx-1 overflow-x-auto border-b border-border bg-background/80 px-1 backdrop-blur-xl">
         <ul className="flex min-w-max gap-1 py-2">
           {SECTIONS.map(([id, label]) => (
             <li key={id}>
@@ -437,7 +433,7 @@ export function RunDetailPage() {
                 aria-current={activeSection === id ? "true" : undefined}
                 className={
                   "rounded-md px-2.5 py-1 text-xs transition-colors duration-fast " +
-                  (activeSection === id ? "bg-surface-raised text-foreground" : "text-muted-foreground hover:text-foreground")
+                  (activeSection === id ? "bg-white/[0.08] font-medium text-foreground shadow-e1" : "text-muted-foreground hover:text-foreground")
                 }
               >
                 {label}
@@ -458,6 +454,9 @@ export function RunDetailPage() {
             <RunGraph run={run} states={states} selected={selectedNode} onSelect={selectNode} />
             <NodeLanes
               states={states}
+              events={derived.events}
+              nodeTypes={nodeTypes}
+              onSelectEvent={setSelected}
               runStart={runStart}
               now={laneEnd}
               selected={selectedNode}

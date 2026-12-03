@@ -72,7 +72,7 @@ export function AgentToolsEditor({ config, onChange }: Props) {
                 <span>
                   <span className="font-mono">{t.name}</span>
                   {t.side_effect && (
-                    <span className="ml-1 rounded bg-amber-500/15 px-1 text-amber-600">side effect</span>
+                    <span className="ml-1 rounded bg-warning/15 px-1 text-warning">side effect</span>
                   )}
                   <span className="block text-muted-foreground">{t.description}</span>
                 </span>

@@ -72,7 +72,7 @@ export function UcbExplainer({ defaultC }: { defaultC: number }) {
           </div>
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             exploration c
-            <input type="range" min={0.1} max={1.5} step={0.1} value={c} onChange={(e) => setC(Number(e.target.value))} className="w-28 accent-violet-500" />
+            <input type="range" min={0.1} max={1.5} step={0.1} value={c} onChange={(e) => setC(Number(e.target.value))} className="w-28 accent-violet" />
             <span className="w-7 font-mono text-foreground">{c.toFixed(1)}</span>
           </label>
           <Button size="sm" variant="ghost" onClick={() => setSeed((s) => (s * 48271) % 2147483647)}>
@@ -117,7 +117,7 @@ export function UcbExplainer({ defaultC }: { defaultC: number }) {
           <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface-sunken p-4">
             <label className="flex items-center gap-3 text-xs text-muted-foreground">
               step
-              <input type="range" min={0} max={STEPS - 1} value={step.t} onChange={(e) => setT(Number(e.target.value))} className="flex-1 accent-violet-500" aria-label="Inspect step" />
+              <input type="range" min={0} max={STEPS - 1} value={step.t} onChange={(e) => setT(Number(e.target.value))} className="flex-1 accent-violet" aria-label="Inspect step" />
               <span className="w-8 text-right font-mono text-foreground">{step.t + 1}</span>
             </label>
             {ARMS.map((a) => {

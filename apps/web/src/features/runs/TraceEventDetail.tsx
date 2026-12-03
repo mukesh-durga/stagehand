@@ -1,7 +1,11 @@
 import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { JsonView } from "@/components/ui/json";
+import { cn } from "@/lib/utils";
 import type { TraceEvent } from "@/types";
+
+import { eventKind } from "./eventStyle";
 
 interface TraceEventDetailProps {
   event: TraceEvent;
@@ -19,10 +23,14 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export function TraceEventDetail({ event, onClose }: TraceEventDetailProps) {
+  const kind = eventKind(event.event_type);
   return (
-    <aside className="flex w-80 shrink-0 flex-col gap-2 overflow-auto rounded-lg border border-border bg-card p-4">
-      <div className="flex items-center justify-between">
-        <span className="text-sm font-medium">{event.event_type}</span>
+    <aside key={event.event_id} className="panel flex w-full shrink-0 animate-slide-in-right flex-col gap-2 overflow-auto p-4 lg:w-80">
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex min-w-0 items-center gap-2 font-mono text-sm font-medium">
+          <span className={cn(kind.cls, "shrink-0 rounded bg-kind/15 px-1.5 py-px text-[9.5px] tracking-wider text-kind")}>{kind.tag}</span>
+          <span className="truncate">{event.event_type}</span>
+        </span>
         <Button size="icon" variant="ghost" onClick={onClose} title="Close">
           <X className="h-4 w-4" />
         </Button>
@@ -48,9 +56,7 @@ export function TraceEventDetail({ event, onClose }: TraceEventDetailProps) {
 
       <div className="mt-2">
         <span className="text-xs text-muted-foreground">metadata_json</span>
-        <pre className="mt-1 overflow-auto rounded-md bg-background p-2 text-[11px]">
-          {JSON.stringify(event.metadata_json ?? {}, null, 2)}
-        </pre>
+        <JsonView data={event.metadata_json ?? {}} className="mt-1" />
       </div>
     </aside>
   );

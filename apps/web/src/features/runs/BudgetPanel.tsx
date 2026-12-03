@@ -28,7 +28,7 @@ function Bar({ ratio }: { ratio: number }) {
       <div
         className={cn(
           "h-full rounded-full",
-          pct >= 100 ? "bg-destructive" : pct >= 80 ? "bg-amber-500" : "bg-emerald-500",
+          pct >= 100 ? "bg-destructive" : pct >= 80 ? "bg-warning" : "bg-success",
         )}
         style={{ width: `${pct}%` }}
       />
@@ -55,7 +55,7 @@ export function BudgetPanel({ run }: { run: WorkflowRun }) {
             className={cn(
               "w-fit rounded-md px-2 py-1 text-xs font-medium",
               reason === "completed"
-                ? "bg-emerald-500/10 text-emerald-500"
+                ? "bg-success/10 text-success"
                 : "bg-destructive/10 text-destructive",
             )}
           >

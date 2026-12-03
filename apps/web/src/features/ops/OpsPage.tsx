@@ -19,7 +19,7 @@ function Stat({ label, value, tone }: { label: string; value: React.ReactNode; t
         className={cn(
           "text-lg font-semibold",
           tone === "bad" && "text-destructive",
-          tone === "warn" && "text-amber-500",
+          tone === "warn" && "text-warning",
         )}
       >
         {value}
@@ -101,7 +101,7 @@ export function OpsPage() {
               <div
                 className={cn(
                   "h-full rounded-full",
-                  sat >= 0.9 ? "bg-destructive" : sat >= 0.7 ? "bg-amber-500" : "bg-emerald-500",
+                  sat >= 0.9 ? "bg-destructive" : sat >= 0.7 ? "bg-warning" : "bg-success",
                 )}
                 style={{ width: `${Math.min(100, sat * 100)}%` }}
               />
@@ -191,7 +191,7 @@ export function OpsPage() {
                     title={`${new Date(t.hour).toLocaleString()}: ${t.completed} completed, ${t.not_completed} other`}
                   >
                     <div className="bg-destructive/60" style={{ height: `${(t.not_completed / maxTrend) * 80}px` }} />
-                    <div className="bg-emerald-500" style={{ height: `${(t.completed / maxTrend) * 80}px` }} />
+                    <div className="bg-success" style={{ height: `${(t.completed / maxTrend) * 80}px` }} />
                   </div>
                 ))}
               </div>

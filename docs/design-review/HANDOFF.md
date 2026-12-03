@@ -31,21 +31,32 @@ See `reference-analysis.md`. In short:
 | Area | Status |
 |---|---|
 | References inspected, before screenshots | done |
-| Tokens / shared primitives | pending |
-| App shell (sidebar, header, palette) | pending |
-| Landing page | pending |
-| Dashboard | pending |
-| Builder | pending |
-| Run debugger, diff | pending |
+| Tokens / shared primitives | done (commit d4deaf4) |
+| App shell (sidebar, header, palette) | done (d4deaf4) |
+| Landing page | done except product previews: capture `public/previews/{debugger,builder,dashboard}.jpg` (1600x1000) once the app pages are final |
+| Dashboard | done (d4deaf4) |
+| Builder | nodes, edges, palette, inspector, top bar done (d4deaf4); LiveTracePanel badges pending |
+| Run debugger, diff | pending: waterfall timeline with kind badges (ref 24) |
 | Routing / evals | pending |
-| Other pages (runs, workflows, templates, ops, usage, settings, demos, auth) | pending |
-| Motion system | pending |
-| Validation (unit, type, build, e2e, a11y, perf) | pending |
-| Evidence in docs/design-review | pending |
+| Other pages (runs, workflows, templates, ops, usage, settings, demos, auth) | pending (they inherit tokens/panel) |
+| Motion system | packets, reveals, pop-in, sweep done; chart/dialog transitions pending |
+| Validation (unit, type, build, e2e, a11y, perf) | unit 75 pass at d4deaf4; e2e not yet re-run |
+| Evidence in docs/design-review | pending (before shots are in `before/`, untracked PNG: convert to JPEG) |
+
+## Key decisions
+
+- Kind colours: `.kind-*` classes set `--kind`; use `text-kind`, `bg-kind/15`.
+- Edges: `features/builder/FlowEdge.tsx` registered as the `default` edge type.
+- Tools: `apps/web/scripts/shot.mjs <route> <out.png> [--auth] [--full]`;
+  scratch `liverun.mjs` drives a real run in the builder.
+- Dev server must be restarted after `tailwind.config.js` changes
+  (`kill $(cat .run/web.pid)`; `scripts/dev_stack.sh start`).
+- Demo workflows: calculator `3e24aebb-0b38-4ad3-a255-7c82c2d60d57`,
+  triage `29c4c4bd-9c40-43b1-af76-068651251c25`.
 
 ## Modified files
 
-(none yet)
+See `git diff 54d9fb9 --stat`.
 
 ## Known defects
 
@@ -54,4 +65,4 @@ See `reference-analysis.md`. In short:
 
 ## Exact next task
 
-Retune tokens in `apps/web/src/index.css` + `tailwind.config.js`.
+Run debugger: rebuild `features/runs/TraceTimeline.tsx` as a waterfall, then RunDetailPage header.

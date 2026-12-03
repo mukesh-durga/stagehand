@@ -32,7 +32,7 @@ export function StreamStatus({
         "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs",
         state === "live" && "bg-primary/10 text-accent-foreground",
         (state === "connecting" || state === "reconnecting") && "bg-secondary text-muted-foreground",
-        state === "paused" && "bg-amber-500/15 text-amber-500",
+        state === "paused" && "bg-warning/15 text-warning",
         state === "disconnected" && "bg-destructive/10 text-destructive",
       )}
       title={detail}

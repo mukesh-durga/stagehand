@@ -114,7 +114,7 @@ export function SettingsPage() {
               <div className="flex flex-col">
                 <span>
                   {describeAgent(s.user_agent)}
-                  {s.current && <span className="ml-2 text-xs text-emerald-600">this device</span>}
+                  {s.current && <span className="ml-2 text-xs text-success">this device</span>}
                 </span>
                 <span className="text-xs text-muted-foreground">
                   {s.ip ?? "unknown address"} · last active {new Date(s.last_used_at).toLocaleString()}

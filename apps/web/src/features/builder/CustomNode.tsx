@@ -94,14 +94,25 @@ export const CustomNode = memo(function CustomNode({ id, type, data, selected }:
     >
       {showTarget && <Handle type="target" position={Position.Left} className={handle} />}
 
-      {/* typed header: kind, live mark, index */}
-      <div className="flex items-center gap-1.5 rounded-t-xl border-b border-kind/20 bg-kind/[0.11] px-3 py-1">
+      {/* typed header: kind, live status, then latency (after a run) or the node's index */}
+      <div className="flex h-[22px] items-center gap-1.5 rounded-t-xl border-b border-kind/20 bg-kind/[0.11] px-3">
         <span className="font-mono text-[9.5px] font-medium uppercase tracking-[0.14em] text-kind">{meta.label}</span>
-        {state === "completed" && <Check className="size-3 animate-pop-in text-success" strokeWidth={3.5} aria-hidden="true" />}
-        <span className="ml-auto font-mono text-[9.5px] tabular-nums text-kind/70">{String(index + 1).padStart(2, "0")}</span>
+        {vis && tone && (
+          <span
+            data-testid="node-status"
+            data-status={data.runStatus}
+            className={cn("inline-flex animate-fade-in items-center gap-1 font-mono text-[9.5px] font-medium uppercase tracking-wide", tone.text)}
+          >
+            {state === "completed" ? <Check className="size-3 animate-pop-in" strokeWidth={3.5} aria-hidden="true" /> : <StatusDot state={vis.state} className="size-1.5" />}
+            {vis.label}
+          </span>
+        )}
+        <span className="ml-auto font-mono text-[9.5px] tabular-nums text-kind/70">
+          {run?.latencyMs != null && state !== "running" ? ms(run.latencyMs) : String(index + 1).padStart(2, "0")}
+        </span>
       </div>
 
-      <div className="flex items-center gap-2.5 px-3 py-2.5">
+      <div className="flex items-center gap-2.5 px-3 py-2">
         <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset", meta.chip)}>
           <Icon className="size-4" aria-hidden="true" />
         </span>
@@ -111,40 +122,27 @@ export const CustomNode = memo(function CustomNode({ id, type, data, selected }:
         </div>
       </div>
 
-      {(vis || run?.activeTool || (run && run.toolCalls > 0)) && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/80 px-3 py-1.5">
-          {vis && tone && (
-            <span
-              data-testid="node-status"
-              data-status={data.runStatus}
-              className={cn("inline-flex items-center gap-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide", tone.bg, tone.text)}
-            >
-              <StatusDot state={vis.state} className="size-1.5" />
-              {vis.label}
-            </span>
+      {run && (run.retries > 0 || run.fallback || (run.routed && run.model) || run.toolCalls > 0) && (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/80 px-3 py-1">
+          {run.retries > 0 && (
+            <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-warning" title={`${run.retries} retries`}><RotateCcw className={cn("size-2.5", state === "retrying" && "animate-spin-slow")} />{run.retries}</span>
           )}
-          {run && run.retries > 0 && state !== "retrying" && (
-            <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-warning" title={`${run.retries} retries`}><RotateCcw className="size-2.5" />{run.retries}</span>
-          )}
-          {run?.fallback && (
+          {run.fallback && (
             <span className="inline-flex animate-fade-in items-center gap-1 rounded-md bg-warning/12 px-1 font-mono text-[10px] text-warning" title={`fell back to ${run.fallback}`}>
               <ArrowRightLeft className="size-2.5" />{run.fallback}
             </span>
           )}
-          {run?.routed && run.model && !run.fallback && (
+          {run.routed && run.model && !run.fallback && (
             <span className="kind-router inline-flex animate-fade-in items-center gap-1 rounded-md bg-kind/12 px-1 font-mono text-[10px] text-kind" title={`routing policy chose ${run.model}`}>
               <Split className="size-2.5" />{run.model}
             </span>
           )}
-          {run && run.toolCalls > 0 && (
+          {run.toolCalls > 0 && (
             <span className={cn("kind-tool ml-auto inline-flex items-center gap-1 rounded-md px-1 font-mono text-[10px]", run.activeTool ? "bg-kind/15 text-kind" : "text-subtle")}
                   title={run.activeTool ? `calling ${run.activeTool}` : `${run.toolCalls} tool calls`}>
               <Wrench className={cn("size-2.5", run.activeTool && "animate-spin-slow")} />
               {run.activeTool ?? run.toolCalls}
             </span>
-          )}
-          {run?.latencyMs != null && !run.activeTool && !(run.toolCalls > 0) && (
-            <span className="ml-auto font-mono text-[10px] tabular-nums text-subtle">{ms(run.latencyMs)}</span>
           )}
         </div>
       )}

@@ -11,7 +11,7 @@ const TOOL_TONE: Record<ToolCall["status"], string> = {
   reused: "text-success",
   failed: "text-destructive",
   rejected: "text-destructive",
-  needs_reconciliation: "text-amber-500",
+  needs_reconciliation: "text-warning",
 };
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -27,7 +27,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 export function NodeDetailPanel({ state, onClose }: { state: NodeRunState; onClose: () => void }) {
   const s = state;
   return (
-    <aside className="flex w-full shrink-0 flex-col gap-3 overflow-auto rounded-lg border border-border bg-card p-4 lg:w-96"
+    <aside className="panel flex w-full shrink-0 animate-slide-in-right flex-col gap-3 overflow-auto p-4 lg:w-96"
            data-testid="node-detail">
       <div className="flex items-center justify-between">
         <span className="font-mono text-sm font-medium">{s.nodeId}</span>

@@ -148,7 +148,7 @@ export function RunDiffPage() {
       </div>
 
       {summary.workflow_version_changed && (
-        <div className="flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-400">
+        <div className="flex items-center gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
           <AlertTriangle className="h-4 w-4" /> These runs used different workflow versions.
         </div>
       )}

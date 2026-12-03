@@ -37,3 +37,40 @@ export const EVENT_GROUPS: Record<string, (t: string) => boolean> = {
   tools: (t) => t.startsWith("tool_") || t === "agent_step" || t === "agent_resumed",
   control: (t) => t === "branch_selected" || t === "node_skipped" || t.startsWith("run_") || t.startsWith("budget_"),
 };
+
+/**
+ * What kind of thing an event is, for the coloured tag in timelines.
+ * `cls` sets --kind (index.css); `dir` marks a request (out) or a response
+ * (in) so model and tool calls read as pairs.
+ */
+export interface EventKind { tag: string; cls: string; dir?: "out" | "in" }
+
+export function eventKind(t: string): EventKind {
+  switch (t) {
+    case "model_called": return { tag: "MODEL", cls: "kind-agent", dir: "out" };
+    case "model_completed": return { tag: "MODEL", cls: "kind-agent", dir: "in" };
+    case "tool_called": return { tag: "TOOL", cls: "kind-tool", dir: "out" };
+    case "tool_completed": return { tag: "TOOL", cls: "kind-tool", dir: "in" };
+    case "tool_failed": return { tag: "TOOL", cls: "kind-bad", dir: "in" };
+    case "tool_request_rejected": return { tag: "GUARD", cls: "kind-bad" };
+    case "tool_receipt_reused": return { tag: "RECEIPT", cls: "kind-recover" };
+    case "tool_reconciliation_required":
+    case "run_needs_reconciliation": return { tag: "RECON", cls: "kind-warn" };
+    case "routing_decision":
+    case "branch_selected": return { tag: "ROUTE", cls: "kind-router" };
+    case "retry_scheduled": return { tag: "RETRY", cls: "kind-warn" };
+    case "fallback_used": return { tag: "FALLBK", cls: "kind-warn" };
+    case "checkpoint_reused": return { tag: "CKPT", cls: "kind-recover" };
+    case "run_recovered":
+    case "agent_resumed": return { tag: "RECOVER", cls: "kind-recover" };
+    case "run_cancelled": return { tag: "CANCEL", cls: "kind-run" };
+    case "node_skipped": return { tag: "SKIP", cls: "kind-run" };
+    case "budget_warning": return { tag: "BUDGET", cls: "kind-warn" };
+  }
+  if (t.endsWith("_exceeded")) return { tag: "BUDGET", cls: "kind-bad" };
+  if (t.endsWith("_failed")) return { tag: "ERROR", cls: "kind-bad" };
+  if (t.startsWith("agent_")) return { tag: "AGENT", cls: "kind-agent" };
+  if (t.startsWith("node_")) return { tag: "NODE", cls: "kind-output" };
+  if (t.startsWith("run_")) return { tag: "RUN", cls: "kind-run" };
+  return { tag: "EVENT", cls: "kind-run" };
+}

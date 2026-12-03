@@ -62,7 +62,7 @@ export function CheckpointsPanel({
                   <td className="py-1 pr-3" title={n.attempts.map((a) => a.status).join(" → ")}>
                     {n.attempt_count}
                     {n.attempts.some((a) => a.status === "interrupted") && (
-                      <span className="ml-1 text-amber-500">(interrupted)</span>
+                      <span className="ml-1 text-warning">(interrupted)</span>
                     )}
                   </td>
                   <td className="py-1 pr-3">{shortWorker(n.worker_id)}</td>

@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils";
 const ICON = { error: AlertCircle, warning: AlertTriangle, info: Info, success: CheckCircle2 };
 const TONE = {
   error: "text-destructive",
-  warning: "text-amber-500",
-  info: "text-sky-400",
+  warning: "text-warning",
+  info: "text-info",
   success: "text-success",
 };
 

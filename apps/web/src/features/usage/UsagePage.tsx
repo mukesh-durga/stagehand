@@ -148,7 +148,7 @@ export function UsagePage() {
               <CardContent className="flex flex-wrap gap-2 text-xs">
                 {Object.entries(summary.cost_by_model).map(([m, c]) => (
                   <span key={m} className="rounded bg-secondary px-2 py-1">
-                    <span className="text-violet-400">{m}</span>: {usd(c)}
+                    <span className="text-accent-foreground">{m}</span>: {usd(c)}
                   </span>
                 ))}
               </CardContent>

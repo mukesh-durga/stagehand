@@ -192,7 +192,7 @@ export function BuilderTopBar({
 
       {validationErrors.length > 0 && (
         <div role="alert">
-        <ul className="flex animate-fade-up flex-col gap-1 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-red-300">
+        <ul className="flex animate-fade-up flex-col gap-1 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
           {validationErrors.map((err) => (
             <li key={err} className="flex items-center gap-2">
               <AlertCircle className="size-3.5 shrink-0" />
