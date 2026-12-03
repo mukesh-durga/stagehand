@@ -60,8 +60,8 @@
 | 64 perf/test isolation | done (887c479 + follow-up): Files paging defect fixed; explicit e2e category scripts; vite-node pinned; E2E_REAL_MODEL conflict fixed (analysis.spec judge-aware); isolation re-checked (stagehand_e2e, Redis DB 13 on stagehand-redis, ports 8012/5174); lazy thumbnails; bundle re-measured. Browser: 7 passed, 1 skipped (real-multimodal, opt-in); analysis with E2E_REAL_MODEL 1 passed | see git log |
 | 65 final verification | done: docs/upgrade/VERIFICATION-OVERNIGHT.md (API 428, worker 586+6 skipped, web 90, browser 38+6 skipped, a11y 0/34 after fix, smoke inference) | a9ede7e |
 | 66 upgrade preparation | done: docs/deployment/upgrade-runbook.md (live inventory read-only: pre-CSP build, Render hosted demo, 27 s cold start, Upstash Redis host gone) | a5f8ab9 |
-| 67 repository presentation | done: README screenshots, run-it table, security boundaries, labelled multimodal results, current limitations; docs/release/third-party-assets.md (4 third-party references + 3 concept mockups: exclude; commit 42a1268 not pushed) | see git log |
-| 68 handoff and freeze | pending | |
+| 67 repository presentation | done (0b07e34): README screenshots, run-it table, security boundaries, labelled multimodal results, current limitations; docs/release/third-party-assets.md (4 third-party references + 3 concept mockups: exclude; commit 42a1268 not pushed) | 0b07e34 |
+| 68 handoff and freeze | done: docs/upgrade/HANDOFF-OVERNIGHT.md. **Implementation frozen.** Resume point: none; next steps are owner decisions (handoff §16) | see git log |
 
 ## Lock activity log
 
