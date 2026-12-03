@@ -2,14 +2,16 @@
 
 Stagehand is an AI runtime and infrastructure product, and the interface
 should read that way:
-- near-black and graphite surfaces;
-- hairline borders;
-- restrained violet, indigo and cyan accents;
+- ink-blue surfaces (hue 228), not neutral grey;
+- blue-tinted hairline borders;
+- one controlled violet, blue and cyan light per page;
+- one colour per node kind, kept apart from the colours that mean run state;
 - dense but calm typography.
 
-The kit lives in `apps/web/src`. There is a living reference at
-**`/design-system`** in the app: every token, component and state on one
-page.
+The direction ("Deep Field") and the references it was drawn from are in
+`docs/design-review/reference-analysis.md`. The kit lives in `apps/web/src`.
+There is a living reference at **`/design-system`** in the app: every token,
+component and state on one page.
 
 ## Principles
 
@@ -42,31 +44,50 @@ names in `tailwind.config.js`.
 
 | Group | Tokens |
 |---|---|
-| Surfaces | `background` #09090b · `surface-sunken` · `surface` (cards) · `surface-raised` (hover, raised controls) · `surface-overlay` (menus, dialogs, tooltips) |
+| Surfaces | `background` #08090f · `surface-sunken` · `surface` #0e1018 (panels) · `surface-raised` #141721 (hover, raised controls) · `surface-overlay` #1b1d29 (menus, dialogs, tooltips) |
 | Text | `foreground` · `muted-foreground` · `subtle` |
 | Lines | `border` · `border-strong` · `input` · `ring` |
-| Accents | `violet` #8b5cf6 · `indigo` #6366f1 · `cyan` · `primary` (button fill) · `accent-foreground` (violet text) |
+| Accents | `violet` #895af6 · `indigo` · `blue` · `cyan` · `primary` (button fill) · `accent-foreground` (violet text) |
+| Node kinds | `node-input` #21d5ed · `node-agent` #9d76f9 · `node-tool` #f99543 · `node-router` #f4679b · `node-output` #6c99f9 |
 | Status | `success` · `warning` · `destructive` · `info` |
 | Radius | xs 4 · sm 6 · md 8 · lg 10 · xl 14 · 2xl 18 px |
-| Elevation | `shadow-e1` (cards) · `e2` (raised, popovers) · `e3` (dialogs): a 1px top highlight plus a soft dark drop |
+| Elevation | `shadow-panel` (flat panels: a 1px top highlight) · `shadow-e1` · `e2` (raised, popovers) · `e3` (dialogs, the landing preview) |
 | Motion | `duration-fast` 120 · `base` 200 · `slow` 320 · `slower` 560 ms; `ease-out` `cubic-bezier(.16,1,.3,1)` |
-| Type | Inter Variable (UI), JetBrains Mono Variable (ids, numbers, code); sizes `2xs` 11 → `6xl` 64 px, negative tracking on large sizes |
+| Type | Inter Variable (UI), JetBrains Mono Variable (ids, numbers, code, index labels); sizes `2xs` 11 → `6xl` 64 px, negative tracking on large sizes |
+
+### Node kinds and run state
+
+Colour has two jobs and they never overlap.
+
+- **Kind** says what a step is. A `.kind-input`, `.kind-agent`, `.kind-tool`,
+  `.kind-router` or `.kind-output` class sets `--kind`, and children use
+  `text-kind`, `bg-kind/15`, `border-kind/40`. The builder palette, node
+  headers, edges, the minimap, waterfall tags, event tags and the landing
+  illustration all use it.
+- **State** says what happened to it: success green, failure red, warning
+  amber, reused cyan outline, skipped dashed and dimmed. `StatusGlyph` gives
+  each state its own shape as well, so state never depends on colour alone.
 
 ### Contrast
 
 These WCAG 2.x ratios were computed from the token values with the WCAG
 relative-luminance formula, the same check for every pair.
 
-| Text token | on background | worst surface (overlay) |
-|---|---|---|
-| foreground | 18.2 | 15.8 |
-| muted-foreground | 8.0 | 7.0 |
-| subtle | 5.6 | 4.9 |
-| accent-foreground (violet text) | 11.2 | 9.7 |
-| success / warning / destructive / info | 8.9 / 10.3 / 5.4 / 9.0 | ≥ 4.7 |
-| white on `primary` button | 5.4 | — |
+| Text token | on background | on surface | worst surface (overlay) |
+|---|---|---|---|
+| foreground | 18.0 | 17.3 | 15.2 |
+| muted-foreground | 8.9 | 8.5 | 7.5 |
+| subtle | 5.9 | 5.6 | 5.0 |
+| accent-foreground (violet text) | 11.2 | 10.7 | 9.4 |
+| success / warning / destructive / info | 8.9 / 11.7 / 5.4 / 9.0 | 8.6 / 11.2 / 5.2 / 8.6 | 7.5 / 9.9 / 4.6 / 7.6 |
+| node input / agent / tool / router / output | 11.2 / 6.0 / 8.9 / 6.9 / 7.1 | 10.7 / 5.8 / 8.5 / 6.6 / 6.8 | 9.4 / 5.1 / 7.5 / 5.8 / 6.0 |
+| white on `primary` button | 5.4 | — | — |
 
-`violet` itself is 4.0:1 on the overlay surface. Use it for strokes, icons and
+Tags put a kind or status colour on a tint of itself. The lowest of those
+pairs are agent violet on its 15% tint (4.8) and destructive on its 12% tint
+(4.6); both pass AA for normal text.
+
+`violet` itself is 3.9:1 on the overlay surface. Use it for strokes, icons and
 large text; use `accent-foreground` for violet body text.
 
 ## Components (`src/components/ui`)
@@ -76,23 +97,27 @@ large text; use `accent-foreground` for violet body text.
 | `Button` | Variants: `default`/`primary`, `secondary`, `outline`, `ghost`, `danger`, `link`. Sizes: `xs`–`lg`, `icon`. `loading` keeps the width and sets `aria-busy` |
 | `Input`, `Textarea`, `Select`, `Field` | Sunken fields with a violet focus ring. `Field` wires label, hint and error ids; `aria-invalid` styles the error state |
 | `Card` (+ Header/Title/Description/Content/Footer) | Variants: `default`, `raised`, `accent` (gradient border), `ghost` (dashed) |
-| `Badge`, `StatusPill`, `StatusDot` | `StatusPill` maps every runtime state: waiting, queued, running, retrying, completed, recovered, failed, dead-lettered, skipped, cancelled, needs reconciliation, budget exceeded. `toExecState()` converts backend strings |
+| `Badge`, `StatusPill`, `StatusDot`, `StatusGlyph` | `StatusPill` maps every runtime state: waiting, queued, running, retrying, completed, recovered, failed, dead-lettered, skipped, cancelled, needs reconciliation, budget exceeded. `toExecState()` converts backend strings |
 | `Dialog` | `aria-modal`, labelled; focus trapped, Escape and backdrop close, focus returns to the opener |
 | `Menu` | Menu button: arrows, Home/End, Escape returns focus, Tab closes |
 | `Tooltip` | Hover and focus; `aria-describedby`; Escape hides |
 | `Tabs` | Roving tabindex, arrow keys, animated underline |
 | `Table` (`TH`, `TR`, `TD`, …) | Uppercase micro-headers, hover rows, horizontal scroll on small screens |
 | `Kbd`, `Spinner`, `Skeleton`, `LoadingBlock`, `EmptyState`, `ErrorState`, `Stat` | Loading, empty and error patterns, each with an accessible role |
+| `JsonView` | Syntax-coloured JSON with a copy button; scrolls inside its box and takes keyboard focus |
+| `PageHeader` | The page header pattern: an index label ("Observe / Runs"), title, description, actions |
+| CSS classes (`index.css`) | `.panel` (flat surface), `.panel-glass` (floating), `.index-label` (mono section label), `.segmented` (view switch), `.aurora` and `.prism` (the one light per page), `[data-reveal]` (scroll reveal) |
 | `CommandPalette` (layout) | ⌘K / Ctrl+K: a combobox over every page |
 
 ## Charts (`src/components/ui/charts.tsx`)
 
-`LineChart` (crosshair tooltip), `ColumnChart`, `BarList`, `StackedBar` and
+`LineChart` (crosshair tooltip), `ColumnChart`, `BarList`, `StackedBar`,
+`Ring`, `ScatterChart` (groups differ by colour and marker shape) and
 `Sparkline` are hand-written SVG. They follow these specs:
 
 - **Series colours** in fixed order: `#8b5cf6`, `#0ea5c6`, `#ea6c1e`,
-  `#ec4899`, `#3b82f6`. They were validated against the dark surface
-  `#101012` with the dataviz palette validator:
+  `#ec4899`, `#3b82f6`. They were re-validated on 2026-12-02 against the panel surface
+  `#0e1018` with the dataviz palette validator:
   - lightness band 0.48–0.70: pass;
   - chroma ≥ 0.1: pass;
   - worst adjacent CVD ΔE 14.2: pass;

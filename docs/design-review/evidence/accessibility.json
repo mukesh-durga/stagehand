@@ -1,0 +1,218 @@
+{
+  "measuredAt": "2026-12-03T03:28:50.492Z",
+  "tool": "axe-core via @axe-core/playwright, tags wcag2a wcag2aa wcag21a wcag21aa",
+  "pagesChecked": 30,
+  "pagesWithViolations": 0,
+  "results": [
+    {
+      "page": "landing",
+      "viewport": "desktop",
+      "route": "/",
+      "rulesPassed": 31,
+      "violations": []
+    },
+    {
+      "page": "signin",
+      "viewport": "desktop",
+      "route": "/signin",
+      "rulesPassed": 23,
+      "violations": []
+    },
+    {
+      "page": "signup",
+      "viewport": "desktop",
+      "route": "/signup",
+      "rulesPassed": 23,
+      "violations": []
+    },
+    {
+      "page": "dashboard",
+      "viewport": "desktop",
+      "route": "/dashboard",
+      "rulesPassed": 27,
+      "violations": []
+    },
+    {
+      "page": "workflows",
+      "viewport": "desktop",
+      "route": "/workflows",
+      "rulesPassed": 18,
+      "violations": []
+    },
+    {
+      "page": "templates",
+      "viewport": "desktop",
+      "route": "/templates",
+      "rulesPassed": 17,
+      "violations": []
+    },
+    {
+      "page": "builder",
+      "viewport": "desktop",
+      "route": "/workflows/530daad2-a6d3-4422-9036-c134181c5774/builder",
+      "rulesPassed": 24,
+      "violations": []
+    },
+    {
+      "page": "runs",
+      "viewport": "desktop",
+      "route": "/runs",
+      "rulesPassed": 22,
+      "violations": []
+    },
+    {
+      "page": "run-debugger",
+      "viewport": "desktop",
+      "route": "/runs/24c0f035-0644-4e6e-af2d-1c8a53b34229",
+      "rulesPassed": 28,
+      "violations": []
+    },
+    {
+      "page": "run-diff",
+      "viewport": "desktop",
+      "route": "/runs/a0982813-6a94-4bde-bbbe-afd36c09d484/diff/42899c6f-2f70-44e1-af0e-70d895a2859b",
+      "rulesPassed": 26,
+      "violations": []
+    },
+    {
+      "page": "routing",
+      "viewport": "desktop",
+      "route": "/routing",
+      "rulesPassed": 30,
+      "violations": []
+    },
+    {
+      "page": "demos",
+      "viewport": "desktop",
+      "route": "/demos",
+      "rulesPassed": 19,
+      "violations": []
+    },
+    {
+      "page": "ops",
+      "viewport": "desktop",
+      "route": "/ops",
+      "rulesPassed": 21,
+      "violations": []
+    },
+    {
+      "page": "usage",
+      "viewport": "desktop",
+      "route": "/usage",
+      "rulesPassed": 24,
+      "violations": []
+    },
+    {
+      "page": "settings",
+      "viewport": "desktop",
+      "route": "/settings",
+      "rulesPassed": 17,
+      "violations": []
+    },
+    {
+      "page": "landing",
+      "viewport": "mobile",
+      "route": "/",
+      "rulesPassed": 31,
+      "violations": []
+    },
+    {
+      "page": "signin",
+      "viewport": "mobile",
+      "route": "/signin",
+      "rulesPassed": 21,
+      "violations": []
+    },
+    {
+      "page": "signup",
+      "viewport": "mobile",
+      "route": "/signup",
+      "rulesPassed": 21,
+      "violations": []
+    },
+    {
+      "page": "dashboard",
+      "viewport": "mobile",
+      "route": "/dashboard",
+      "rulesPassed": 27,
+      "violations": []
+    },
+    {
+      "page": "workflows",
+      "viewport": "mobile",
+      "route": "/workflows",
+      "rulesPassed": 19,
+      "violations": []
+    },
+    {
+      "page": "templates",
+      "viewport": "mobile",
+      "route": "/templates",
+      "rulesPassed": 17,
+      "violations": []
+    },
+    {
+      "page": "builder",
+      "viewport": "mobile",
+      "route": "/workflows/530daad2-a6d3-4422-9036-c134181c5774/builder",
+      "rulesPassed": 25,
+      "violations": []
+    },
+    {
+      "page": "runs",
+      "viewport": "mobile",
+      "route": "/runs",
+      "rulesPassed": 22,
+      "violations": []
+    },
+    {
+      "page": "run-debugger",
+      "viewport": "mobile",
+      "route": "/runs/24c0f035-0644-4e6e-af2d-1c8a53b34229",
+      "rulesPassed": 27,
+      "violations": []
+    },
+    {
+      "page": "run-diff",
+      "viewport": "mobile",
+      "route": "/runs/a0982813-6a94-4bde-bbbe-afd36c09d484/diff/42899c6f-2f70-44e1-af0e-70d895a2859b",
+      "rulesPassed": 26,
+      "violations": []
+    },
+    {
+      "page": "routing",
+      "viewport": "mobile",
+      "route": "/routing",
+      "rulesPassed": 30,
+      "violations": []
+    },
+    {
+      "page": "demos",
+      "viewport": "mobile",
+      "route": "/demos",
+      "rulesPassed": 19,
+      "violations": []
+    },
+    {
+      "page": "ops",
+      "viewport": "mobile",
+      "route": "/ops",
+      "rulesPassed": 22,
+      "violations": []
+    },
+    {
+      "page": "usage",
+      "viewport": "mobile",
+      "route": "/usage",
+      "rulesPassed": 24,
+      "violations": []
+    },
+    {
+      "page": "settings",
+      "viewport": "mobile",
+      "route": "/settings",
+      "rulesPassed": 17,
+      "violations": []
+    }
+  ]
+}

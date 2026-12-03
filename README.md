@@ -289,7 +289,8 @@ npm run e2e                   # browser suite against an isolated stack (docs/e2
 | `/design-system` | Tokens, components and states (`docs/design-system.md`) |
 
 Start the API and at least one worker (`python -m worker.main`) for runs to
-execute. Screenshots of every page: [docs/release/screenshots/](docs/release/screenshots/).
+execute. Screenshots of every page at three sizes: [docs/design-review/after/](docs/design-review/after/);
+how the interface was designed and checked: [docs/design-review/](docs/design-review/README.md).
 A guided tour: [docs/demo-walkthrough.md](docs/demo-walkthrough.md).
 
 ## Worker (apps/worker)

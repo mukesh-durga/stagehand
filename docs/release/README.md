@@ -13,9 +13,10 @@
 | [../deployment.md](../deployment.md#prerequisites-added-by-the-runtime-hardening-and-program-ii-releases) | Deployment prerequisites |
 | [REAL_INFERENCE.md](REAL_INFERENCE.md) | What was run on local Ollama models, what it showed, and what it does not show |
 | [evidence/](evidence/) | Upgrade rehearsal results, frontend measurements and real-inference results (JSON) |
-| [screenshots-final/](screenshots-final/) | The final app on real local inference, captured by `apps/web/scripts/capture-evidence.mjs` |
+| [../design-review/](../design-review/README.md) | The design refinement done after this package: reference analysis, before-and-after screenshots at three sizes, recordings, accessibility and performance results. **The current interface is shown there**; the screenshots and recordings below predate it |
+| [screenshots-final/](screenshots-final/) | The app before the design refinement, on real local inference, captured by `apps/web/scripts/capture-evidence.mjs` |
 | [recordings/](recordings/) | Browser recordings (`.webm`): landing animation, a live real-model run, the recovery demo |
-| [screenshots/](screenshots/) | Every page of the redesigned app, captured by `e2e/screenshots.spec.ts` on the isolated E2E stack (synthetic data) |
+| [screenshots/](screenshots/) | Every page of the app before the design refinement, captured by `e2e/screenshots.spec.ts` on the isolated E2E stack (synthetic data) |
 | [../demo-walkthrough.md](../demo-walkthrough.md) | A 10-minute tour, with the demo commands |
 | [../../CONTRIBUTING.md](../../CONTRIBUTING.md) | How changes are made and checked |
 

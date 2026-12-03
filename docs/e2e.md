@@ -38,6 +38,26 @@ With `E2E_REAL_MODEL` set, the suite's API also reports Ollama in
 installed models. Workers stay on the mock provider unless a spec starts an
 Ollama worker.
 
+Run the whole suite without `E2E_REAL_MODEL`, and the real-model specs with
+it, as two commands. With the flag set the local judge is enabled, and
+`analysis.spec.ts` asserts the message shown when no judge is configured.
+
+### Added with the design refinement (2026-12-02)
+
+| Where | What it proves |
+|---|---|
+| `redesign.spec.ts`: "the right-click menu adds, duplicates and deletes nodes" | The canvas menu adds a node at the pointer, duplicates and deletes by keyboard, and closes on Escape without changing the graph |
+| `redesign.spec.ts`: accessibility helper | Before axe measures a page, the helper scrolls through it and waits for entrance animations to finish, so contrast is measured on the settled page and the landing page is checked with every section visible. It polls with `page.evaluate`, because the app's Content Security Policy forbids the `eval` that `waitForFunction` needs |
+
+Three scripts work on a running dev stack (not the isolated one) and change
+nothing:
+
+| Script | Output |
+|---|---|
+| `scripts/inspect-ui.mjs` | Screenshots of 16 pages at 1600, 1280 and 390 px, with findings for sideways overflow, clipped text, console errors and failed requests |
+| `scripts/a11y-sweep.mjs` | An axe run on 15 pages at 1600 and 390 px |
+| `scripts/record-evidence.mjs` | Video of the landing page and of a real run in the builder and debugger |
+
 ## Isolation
 
 The global setup (`e2e/global-setup.ts` → `e2e/stack.ts`) builds a stack that

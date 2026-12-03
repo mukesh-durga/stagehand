@@ -1,68 +1,76 @@
 # Design refinement: handoff
 
 Persistent resume point for the premium UI/UX and motion refinement
-(started 2026-12-02 from `enhancement-iii` @ 54d9fb9). Read this first after
-a context compaction; do not restart completed work.
+(2026-12-02, branch `enhancement-iii`, started from `54d9fb9`). Read this
+first after a context compaction; do not restart completed work.
 
-Rules: frontend only; no push/merge/deploy; leave the dev stack and Ollama
-running (`scripts/dev_stack.sh status`); do not touch `docs/design-references/`
-originals; no theatrical imagery; no fictional metrics; adaptive routing
-scored below always-strong online (0.826 vs 0.844) and that stays visible.
-Baseline main bundle: 286.6 kB (90.8 kB gzipped).
+Rules: frontend only (smallest justified backend fix if the UI exposes a real
+defect); no push, merge or deploy; leave the dev stack and Ollama running
+(`scripts/dev_stack.sh status`); do not modify `docs/design-references/`; no
+theatrical imagery; no fictional metrics; adaptive routing scored below
+always-strong online (0.826 against 0.844) and that stays visible.
 
-Demo account: `demo@stagehand.local` / `stagehand-demo-123`.
-Before screenshots: `docs/design-review/before/` (16 pages x 3 sizes).
-Inspection: `node apps/web/scripts/inspect-ui.mjs --out <dir> --email … --password …`.
+Demo account: `demo@stagehand.local` / `stagehand-demo-123` (local only).
+Demo workflows: calculator `3e24aebb-0b38-4ad3-a255-7c82c2d60d57`, triage
+`29c4c4bd-9c40-43b1-af76-068651251c25`.
 
-## Design direction ("Deep Field")
+## Status: complete
 
-See `reference-analysis.md`. In short:
-- Ink-blue surfaces (hue ~228), blue-tinted hairlines, one controlled
-  aurora per page (violet -> blue -> cyan), no glow on every element.
-- Node-type colour code used everywhere (builder, palette, trace, landing):
-  input = teal, agent = violet, tool = amber, router = rose, output = sky.
-- Typed node headers with index numbers (ref 23); waterfall trace with kind
-  badges (ref 24); command-center dashboard with sparkline KPIs, live-run
-  stepper, routing donut (ref 25); Linear-style grouped rows (ref 22);
-  Vercel-style grid frame + prismatic light on the landing page (ref 21).
-
-## Status
-
-| Area | Status |
-|---|---|
-| References inspected, before screenshots | done |
-| Tokens / shared primitives | done (commit d4deaf4) |
-| App shell (sidebar, header, palette) | done (d4deaf4) |
-| Landing page | done except product previews: capture `public/previews/{debugger,builder,dashboard}.jpg` (1600x1000) once the app pages are final |
-| Dashboard | done (d4deaf4) |
-| Builder | nodes, edges, palette, inspector, top bar done (d4deaf4); LiveTracePanel badges pending |
-| Run debugger, diff | pending: waterfall timeline with kind badges (ref 24) |
-| Routing / evals | pending |
-| Other pages (runs, workflows, templates, ops, usage, settings, demos, auth) | pending (they inherit tokens/panel) |
-| Motion system | packets, reveals, pop-in, sweep done; chart/dialog transitions pending |
-| Validation (unit, type, build, e2e, a11y, perf) | unit 75 pass at d4deaf4; e2e not yet re-run |
-| Evidence in docs/design-review | pending (before shots are in `before/`, untracked PNG: convert to JPEG) |
+| Area | Status | Commit |
+|---|---|---|
+| References inspected; before screenshots | done | `before/`, `reference-analysis.md` |
+| Tokens, shared primitives, shell, landing, dashboard, builder | done | d4deaf4 |
+| Backend defect found by the dashboard (ClickHouse sessions) | fixed | 6ed1dd9 |
+| Run debugger: waterfall, tagged events, JSON view | done | bd7c6a0 |
+| Model intelligence: quality against latency chart | done | 575c480 |
+| Workflows, templates, runs, comparison, auth, other pages | done | bb65a67 |
+| Landing: real previews, lazy sections, phone fixes | done | b42d6a7 |
+| Reference images committed unmodified | done | 42a1268 |
+| Builder context menu, 1280 px fixes, chart motion | done | e0c2416 |
+| Accessibility sweep and fixes | done | 4dba370 |
+| Debugger sticky bar, large-trace cost, recordings script | done | 89b0036 |
+| Evidence and documentation | done | the commit after 89b0036 |
 
 ## Key decisions
 
+- Direction "Deep Field": see `reference-analysis.md`.
 - Kind colours: `.kind-*` classes set `--kind`; use `text-kind`, `bg-kind/15`.
-- Edges: `features/builder/FlowEdge.tsx` registered as the `default` edge type.
-- Tools: `apps/web/scripts/shot.mjs <route> <out.png> [--auth] [--full]`;
-  scratch `liverun.mjs` drives a real run in the builder.
-- Dev server must be restarted after `tailwind.config.js` changes
-  (`kill $(cat .run/web.pid)`; `scripts/dev_stack.sh start`).
-- Demo workflows: calculator `3e24aebb-0b38-4ad3-a255-7c82c2d60d57`,
-  triage `29c4c4bd-9c40-43b1-af76-068651251c25`.
+  State colours never signal kind, and the reverse.
+- Edges: `features/builder/FlowEdge.tsx` is the `default` edge type; packets
+  only while the target node is running.
+- Below-the-fold landing sections are a lazy chunk
+  (`features/public/landing/Sections.tsx`) to hold the entry bundle near the
+  286.6 kB baseline (final 289.6 kB).
+- Empty builder inspector is hidden below 1536 px to give the canvas room.
+- Waterfall call rows are off by default above 4,000 events, and spans are
+  only paired while they are shown.
+- The dev server must be restarted after `tailwind.config.js` changes
+  (`kill $(cat .run/web.pid)`; `scripts/dev_stack.sh start`). The API does not
+  reload either.
+- The app shell's `<main>` scrolls, not the document: full-page screenshots
+  of app pages need a tall viewport.
 
-## Modified files
+## Tools
 
-See `git diff 54d9fb9 --stat`.
+- `apps/web/scripts/shot.mjs <route> <out.png> [--auth] [--full] [--w] [--h]`
+- `apps/web/scripts/inspect-ui.mjs --out <dir> --email … --password …`
+- `apps/web/scripts/a11y-sweep.mjs --out <file.json> --email … --password …`
+- `apps/web/scripts/record-evidence.mjs --out <dir> --email … --password … --workflow <id>`
+- `apps/web/scripts/capture-previews.mjs --email … --password … [--run <id>] [--select <node>]`
+  (the landing page's product screenshots)
+
+## Test results
+
+See `validation.md`. Run the full browser suite without `E2E_REAL_MODEL`, and
+the real-model specs with it, as two commands.
 
 ## Known defects
 
-- Dashboard: React "two children with the same key" warning (found in the
-  before inspection; pre-existing).
+None open from this work. Limitations are listed at the end of
+`validation.md`. Audit entries: A-P39-1 to A-P39-4 in
+`docs/audit/IMPLEMENTATION_AUDIT.md`.
 
 ## Exact next task
 
-Run debugger: rebuild `features/runs/TraceTimeline.tsx` as a waterfall, then RunDetailPage header.
+None. If the work is picked up again, candidates are a light theme, a pixel
+visual-regression suite, and a recorded crash-recovery run in the new design.

@@ -1,0 +1,85 @@
+{
+  "generated_at": "2026-12-02T11:52:54.400Z",
+  "host": {
+    "node": "v23.11.0",
+    "platform": "darwin",
+    "arch": "arm64"
+  },
+  "method": "vite-node; median of 5 repetitions; renderToString measures markup generation, not browser layout/paint",
+  "scenarios": [
+    {
+      "events": 19502,
+      "nodes": 500,
+      "parallel_wave": 25,
+      "trace_model_ms": {
+        "bulk_load_and_fold": 18.14,
+        "live_arrival_total": 26.22,
+        "live_frame_p99": 0.876,
+        "frame_size_events": 50,
+        "summary_explanations_gaps": 2.21
+      },
+      "builder_canvas": {
+        "before_per_event_js_ms": 3.1,
+        "after_per_frame_js_ms": 22.75,
+        "before_renders": 19502,
+        "before_canvas_updates": 1000,
+        "after_renders": 391,
+        "after_canvas_updates": 41
+      },
+      "run_page_render": {
+        "before_show_all": {
+          "ms": 247.72,
+          "rows": 19502,
+          "html_kb": 8299
+        },
+        "after_paged": {
+          "ms": 3.32,
+          "rows": 200,
+          "html_kb": 91
+        },
+        "node_lanes": {
+          "ms": 3.17,
+          "lanes": 400,
+          "html_kb": 152
+        }
+      }
+    },
+    {
+      "events": 99502,
+      "nodes": 500,
+      "parallel_wave": 25,
+      "trace_model_ms": {
+        "bulk_load_and_fold": 93.69,
+        "live_arrival_total": 298.98,
+        "live_frame_p99": 0.823,
+        "frame_size_events": 50,
+        "summary_explanations_gaps": 10.22
+      },
+      "builder_canvas": {
+        "before_per_event_js_ms": 5.63,
+        "after_per_frame_js_ms": 110.67,
+        "before_renders": 99502,
+        "before_canvas_updates": 1000,
+        "after_renders": 1991,
+        "after_canvas_updates": 41
+      },
+      "run_page_render": {
+        "before_show_all": {
+          "ms": 1333.49,
+          "rows": 99502,
+          "html_kb": 42930
+        },
+        "after_paged": {
+          "ms": 2.46,
+          "rows": 200,
+          "html_kb": 91
+        },
+        "node_lanes": {
+          "ms": 3.54,
+          "lanes": 400,
+          "html_kb": 152
+        }
+      }
+    }
+  ]
+}

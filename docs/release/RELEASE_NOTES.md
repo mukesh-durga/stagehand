@@ -1,16 +1,49 @@
 # Release notes: runtime hardening, enhancement programs II and III
 
-Branch `enhancement-iii`, 39 commits on top of `main` @ 591f9d1:
+Branch `enhancement-iii`, 50 commits on top of `main` @ 591f9d1:
 
 - Program I (14 commits): runtime hardening, Phases 1–13;
 - Program II (13 commits): Phases 14–26;
 - Program III (11 commits): Phases 27–37;
-- final debugging and real-inference validation (1 commit), described
-  first below.
+- final debugging and real-inference validation (1 commit);
+- design refinement (11 commits), described first below.
 
 **Status: release candidate.** It is verified locally, as listed under each
 program's "Verification". It has **not** been deployed, run on GitHub
 Actions, penetration-tested independently, or used in production.
+
+## Design refinement (2026-12-02)
+
+A frontend redesign built from seven supplied reference images. The engine,
+the API contracts, authentication and tenant isolation are unchanged; one
+backend line changed to fix a defect the new dashboard exposed.
+
+- **Visual identity.** Ink-blue surfaces, one light per page, and one colour
+  per node kind that is kept apart from the colours for run state.
+- **Landing page.** A larger runtime illustration (labelled as one), verified
+  results with their conditions, feature panels with their own diagrams, and
+  screenshots of the real product.
+- **Dashboard.** A command center that draws the latest run as its graph.
+- **Builder.** Typed nodes that show status, latency, the chosen model,
+  fallback and retries; packets on an edge while its target runs; a
+  right-click menu.
+- **Run debugger.** A waterfall with a row per model and tool call, tagged
+  events, and readable JSON.
+- **Model intelligence.** A quality-against-latency chart of every policy.
+  The page still states that no learning policy beat always-strong online.
+- **Fixed:** HTTP 500 when two ClickHouse reads overlapped (A-P39-1);
+  unfocusable scroll regions (A-P39-2); the debugger's section bar (A-P39-3);
+  layout at 1280 px (A-P39-4).
+
+Verification (local, Apple M3 Pro): 79 frontend unit tests, 33 browser tests
+on the isolated stack, 3 browser tests on a real local model, and 350 API
+tests pass; axe reports 0 violations on 30 page and viewport combinations;
+the entry bundle is 289.6 kB (91.4 kB gzipped) against 286.6 kB before.
+Details, before-and-after screenshots, recordings and limitations:
+[docs/design-review/](../design-review/README.md).
+
+The screenshots and recordings elsewhere in this release folder were taken
+before the redesign.
 
 ## Final debugging pass (2026-12-02)
 

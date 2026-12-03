@@ -227,6 +227,18 @@ Found by running the whole system on real local inference (Ollama), walking the 
 | A-P38-10 | Low | **Layout defects found by inspection.** Dashboard health tiles overflowed at 1280 px; "New workflow" was cut off on phones; usage and operations headers were cramped; the router's default-branch and mode selects had no accessible names. | `scripts/inspect-ui.mjs` | **Fixed**: wrapping headers, an auto-fit health grid, `aria-label`s. |
 | A-P38-11 | Low | **ClickHouse restarted uncleanly during local CI** (00:17:20 UTC, 2026-12-03). The server logged nothing from 00:16:30, the next start reported "unclean restart", Docker shows exit 0 with `OOMKilled=false`, and the `unless-stopped` policy brought it back within a second. At the time, local CI was building two container images in the same 2.8 GiB Docker VM. Nothing in this work stops or restarts the container. | `docker inspect`, `clickhouse-server.log` | **Open (cause not proven).** No data was lost: `trace_events` keeps all 10,871 rows and health checks pass. Probably VM memory pressure, but this is not demonstrated. Keep ClickHouse memory (A-P28-5) on the deployment checklist. |
 
+### Design refinement (P39), 2026-12-02
+
+Found while redesigning the frontend and inspecting it in a browser. Only
+A-P39-1 touched the backend.
+
+| ID | Severity | Finding | Found by | Status |
+|---|---|---|---|---|
+| A-P39-1 | Medium | **Two ClickHouse reads at the same moment returned HTTP 500.** The API shares one `clickhouse_connect` client, which by default pins every query to one server session; ClickHouse rejects a second query in a session that is still running one. The dashboard asks for the overview and a run's trace together, so one of them failed, and the 500 had no CORS headers, so the browser reported it as a CORS error. The overview silently lost its model-latency panel. | browser console on the new dashboard | **Fixed**: the client is created with `autogenerate_session_id=False` (`apps/api/app/db/clickhouse.py`). Test: `test_clickhouse_client.py`. Checked with 48 overlapping requests: all 200. |
+| A-P39-2 | Low | **Scrollable tables and code blocks could not be reached by keyboard** on the run, comparison, routing, usage and demo pages (axe `scrollable-region-focusable`), and the usage totals list had a non-`dd` child. | `apps/web/scripts/a11y-sweep.mjs` | **Fixed**: the regions take focus; the list is valid. The sweep reports 0 violations on 30 page and viewport combinations. |
+| A-P39-3 | Low | **The run page's section bar floated below the header**, leaving a strip of scrolling content above it (the scroll container's padding). | recording the debugger | **Fixed**: the bar's sticky offset cancels the padding. |
+| A-P39-4 | Low | **Layout at 1280 px.** The builder's empty inspector took a quarter of the canvas width, the comparison tiles wrapped, and the operations chart drew two page-wide blocks for two hours of data and listed unevaluated routes as zero rewards. | `scripts/inspect-ui.mjs`, review of each screenshot | **Fixed** in the redesign commits. |
+
 ## Scenario verdicts
 
 These are the scenarios the program asked about specifically.

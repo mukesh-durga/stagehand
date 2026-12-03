@@ -1,0 +1,77 @@
+{
+  "measuredAt": "2026-12-03T03:08:21.557Z",
+  "build": "vite production build via vite preview",
+  "throttling": "none",
+  "loads": [
+    {
+      "route": "/",
+      "fcpMs": 364,
+      "lcpMs": 364,
+      "domContentLoadedMs": 139,
+      "loadMs": 139,
+      "jsKb": 99,
+      "cssKb": 17,
+      "longTasks": 0,
+      "longTaskMs": 0
+    },
+    {
+      "route": "/signin",
+      "fcpMs": 108,
+      "lcpMs": 108,
+      "domContentLoadedMs": 38,
+      "loadMs": 40,
+      "jsKb": 89,
+      "cssKb": 17,
+      "longTasks": 0,
+      "longTaskMs": 0
+    },
+    {
+      "route": "/dashboard",
+      "fcpMs": 56,
+      "lcpMs": 88,
+      "domContentLoadedMs": 20,
+      "loadMs": 21,
+      "jsKb": 6,
+      "cssKb": 1,
+      "longTasks": 0,
+      "longTaskMs": 0
+    },
+    {
+      "route": "/runs/4fd9ebc2-ce96-49cd-aa2c-643e366223cf",
+      "fcpMs": 60,
+      "lcpMs": 636,
+      "domContentLoadedMs": 29,
+      "loadMs": 29,
+      "jsKb": 26,
+      "cssKb": 1,
+      "longTasks": 0,
+      "longTaskMs": 0
+    },
+    {
+      "route": "/workflows/4762836d-2131-4fe1-a9b9-daf7ce221738/builder",
+      "fcpMs": 44,
+      "lcpMs": 132,
+      "domContentLoadedMs": 19,
+      "loadMs": 20,
+      "jsKb": 22,
+      "cssKb": 1,
+      "longTasks": 0,
+      "longTaskMs": 0
+    }
+  ],
+  "heroAnimation": {
+    "frames": 180,
+    "p50Ms": 16.7,
+    "p95Ms": 16.8,
+    "maxMs": 17,
+    "over33ms": 0
+  },
+  "canvasPan100Nodes": {
+    "frames": 151,
+    "p50Ms": 16.7,
+    "p95Ms": 16.8,
+    "maxMs": 17,
+    "over33ms": 0
+  },
+  "selectNodeToInspectorMs": 83
+}
