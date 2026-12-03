@@ -10,9 +10,18 @@ import type { TraceEvent } from "@/types";
  * VITE_API_BASE_URL by swapping the http(s) scheme for ws(s) — so https:// API
  * URLs correctly yield wss:// in production while local http stays ws.
  */
-export const WS_BASE_URL =
-  (import.meta.env.VITE_WS_BASE_URL as string | undefined) ??
-  API_BASE_URL.replace(/^http/, "ws");
+export const WS_BASE_URL = wsBase(
+  (import.meta.env.VITE_WS_BASE_URL as string | undefined) ?? API_BASE_URL.replace(/^http/, "ws"),
+);
+
+/** A relative base (e.g. "/api" behind a same-origin proxy) becomes an absolute
+ * ws(s):// URL on this page's host. Behind a proxy that cannot carry WebSockets
+ * (a Vercel rewrite), set VITE_WS_BASE_URL to the API's wss:// URL instead. */
+export function wsBase(base: string, loc: { protocol: string; host: string } | undefined =
+  typeof window === "undefined" ? undefined : window.location): string {
+  if (!base.startsWith("/") || !loc) return base;
+  return `${loc.protocol === "https:" ? "wss" : "ws"}://${loc.host}${base}`;
+}
 
 /** Build the ws(s):// URL for a run's trace stream. */
 export function runTraceSocketUrl(runId: string): string {

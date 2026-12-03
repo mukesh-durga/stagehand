@@ -31,7 +31,6 @@ from app.services.exceptions import (
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 REFRESH_COOKIE = "stagehand_refresh"
-_COOKIE_PATH = "/auth"
 
 
 def _client(request: Request) -> auth_service.ClientInfo:
@@ -41,14 +40,14 @@ def _client(request: Request) -> auth_service.ClientInfo:
 def _set_refresh_cookie(response: Response, token: str) -> None:
     settings = get_settings()
     response.set_cookie(
-        REFRESH_COOKIE, token, max_age=settings.session_days * 86400, path=_COOKIE_PATH,
+        REFRESH_COOKIE, token, max_age=settings.session_days * 86400, path=settings.cookie_path,
         httponly=True, secure=settings.secure_cookies, samesite=settings.cookie_samesite,
     )
 
 
 def _clear_refresh_cookie(response: Response) -> None:
     settings = get_settings()
-    response.delete_cookie(REFRESH_COOKIE, path=_COOKIE_PATH, httponly=True,
+    response.delete_cookie(REFRESH_COOKIE, path=settings.cookie_path, httponly=True,
                            secure=settings.secure_cookies, samesite=settings.cookie_samesite)
 
 
@@ -72,6 +71,8 @@ def signup(payload: UserCreate, request: Request, response: Response,
            db: Session = Depends(get_db)) -> TokenResponse:
     try:
         return _respond(response, auth_service.signup(db, payload, _client(request)))
+    except auth_service.SignupNotAllowedError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from None
     except EmailAlreadyExistsError:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT,
                             detail="An account with this email already exists")

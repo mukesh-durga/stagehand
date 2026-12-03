@@ -205,3 +205,14 @@ describe("connectRunTrace", () => {
     expect(states[states.length - 1]).toBe("live");
   });
 });
+
+describe("wsBase (Phase 61: same-origin proxy deployments)", () => {
+  it("keeps absolute ws(s) URLs and resolves relative ones on the page host", async () => {
+    const { wsBase } = await import("@/lib/ws");
+    expect(wsBase("wss://api.example.org", { protocol: "https:", host: "app.example.org" })).toBe(
+      "wss://api.example.org",
+    );
+    expect(wsBase("/api", { protocol: "https:", host: "app.example.org" })).toBe("wss://app.example.org/api");
+    expect(wsBase("/api", { protocol: "http:", host: "localhost:5173" })).toBe("ws://localhost:5173/api");
+  });
+});

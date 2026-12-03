@@ -1,0 +1,25 @@
+# Public entry point of the cloud profile (docker-compose.cloud.yml).
+# Caddy obtains and renews the TLS certificate for STAGEHAND_DOMAIN itself.
+# Only the API is exposed; WebSockets (/ws/runs/*) are proxied as-is.
+{
+	email {$ACME_EMAIL}
+}
+
+{$STAGEHAND_DOMAIN} {
+	encode zstd gzip
+	# Uploads are capped by the API (MAX_UPLOAD_BYTES); this is a hard outer bound.
+	request_body {
+		max_size 25MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+	# Internal endpoints never leave the VM.
+	@internal path /metrics /metrics/*
+	respond @internal 404
+	reverse_proxy api:8000 {
+		header_up X-Forwarded-Proto {scheme}
+	}
+}

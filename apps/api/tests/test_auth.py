@@ -108,3 +108,27 @@ def test_me_returns_current_user_with_valid_token(anon_client: TestClient) -> No
     data = resp.json()
     assert data["email"] == body["email"]
     assert "password_hash" not in data
+
+
+def test_signup_modes_restrict_who_can_register(anon_client, monkeypatch) -> None:
+    """Phase 61: a public free tier can require an invite code or close signups."""
+    from app.config import Settings, get_settings
+
+    s = get_settings()
+    body = {"name": "I", "email": "invitee@example.com", "password": "pw-123456789"}
+    monkeypatch.setattr(s, "signup_mode", "invite")
+    monkeypatch.setattr(s, "signup_invite_codes", "alpha-7f3k, beta-9q2z")
+    assert anon_client.post("/auth/signup", json=body).status_code == 403
+    assert anon_client.post("/auth/signup", json={**body, "invite_code": "wrong"}).status_code == 403
+    ok = anon_client.post("/auth/signup", json={**body, "invite_code": "beta-9q2z"})
+    assert ok.status_code == 201
+    monkeypatch.setattr(s, "signup_mode", "closed")
+    closed = anon_client.post("/auth/signup", json={**body, "email": "late@example.com", "invite_code": "beta-9q2z"})
+    assert closed.status_code == 403 and "closed" in closed.json()["detail"]
+    monkeypatch.setattr(s, "signup_mode", "open")
+    monkeypatch.setattr(s, "max_users", 1)
+    assert anon_client.post("/auth/signup", json={**body, "email": "x@example.com"}).status_code == 403
+    import pytest
+
+    with pytest.raises(ValueError, match="SIGNUP_MODE=invite needs"):
+        Settings(signup_mode="invite", signup_invite_codes=" , ")

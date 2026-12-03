@@ -9,11 +9,16 @@ import { AuthShell } from "@/features/public/AuthShell";
 import { ApiError, authSignup } from "@/lib/api";
 import { setSession } from "@/lib/auth";
 
+const INVITE_REQUIRED = (import.meta.env.VITE_SIGNUP_INVITE as string | undefined) === "true";
+
 export function SignUpPage() {
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
+  // Shown when the build says invites are required, or once the server asks for one.
+  const [needsInvite, setNeedsInvite] = useState(INVITE_REQUIRED);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -26,10 +31,15 @@ export function SignUpPage() {
     }
     setSubmitting(true);
     try {
-      const res = await authSignup({ name, email, password });
+      const res = await authSignup({
+        name, email, password, ...(inviteCode.trim() ? { invite_code: inviteCode.trim() } : {}),
+      });
       setSession(res);
       navigate("/dashboard");
     } catch (err) {
+      if (err instanceof ApiError && err.status === 403 && /invite code/i.test(err.message)) {
+        setNeedsInvite(true);
+      }
       setError(
         err instanceof ApiError ? err.message : "Something went wrong. Please try again.",
       );
@@ -94,6 +104,25 @@ export function SignUpPage() {
                 autoComplete="new-password"
               />
             </div>
+            {needsInvite && (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="invite">Invite code</Label>
+                <Input
+                  id="invite"
+                  type="text"
+                  required
+                  value={inviteCode}
+                  onChange={(e) => setInviteCode(e.target.value)}
+                  placeholder="From the person who invited you"
+                  autoComplete="off"
+                  aria-describedby="invite-help"
+                />
+                <p id="invite-help" className="text-xs text-muted-foreground">
+                  This hosted demo has limited free capacity, so new accounts need an invite.
+                  You can also self-host Stagehand without one.
+                </p>
+              </div>
+            )}
             <Button type="submit" size="lg" className="mt-1 w-full" loading={submitting}>
               Create Account
             </Button>

@@ -218,6 +218,16 @@ class Settings(BaseSettings):
     # Refresh cookie. SameSite=lax works when web and API are same-site (localhost,
     # or app.example.com + api.example.com). Different sites need "none" + Secure.
     cookie_samesite: str = "lax"
+    # Who may create an account (Phase 61). "open" (default, local), "invite"
+    # (a code from SIGNUP_INVITE_CODES is required; for a public free tier),
+    # or "closed" (no new accounts). MAX_USERS caps accounts in every mode (0 = no cap).
+    signup_mode: str = "open"
+    signup_invite_codes: str = ""  # comma-separated; treat like passwords
+    max_users: int = 0
+    # Path of the refresh cookie as the *browser* sees it. Behind a same-origin
+    # proxy that adds a prefix (the Vercel rewrite /api/* -> API host), set
+    # COOKIE_PATH=/api/auth so the browser sends it to /api/auth/refresh.
+    cookie_path: str = "/auth"
     cookie_secure: bool | None = None  # default: True in production
     # When TRUST_PROXY_HEADERS=true: how many proxies append to X-Forwarded-For.
     # The client IP is the entry that many places from the right (A-SEC-3).
@@ -354,6 +364,12 @@ class Settings(BaseSettings):
                          self.jwt_expires_minutes, MAX_PRODUCTION_ACCESS_MINUTES)
         if self.app_env == "production" and not 1 <= self.session_days <= 90:
             raise ValueError("SESSION_DAYS must be between 1 and 90 in production")
+        if self.signup_mode not in ("open", "invite", "closed"):
+            raise ValueError("SIGNUP_MODE must be open, invite or closed")
+        if self.signup_mode == "invite" and not [c for c in self.signup_invite_codes.split(",") if c.strip()]:
+            raise ValueError("SIGNUP_MODE=invite needs at least one code in SIGNUP_INVITE_CODES")
+        if not self.cookie_path.startswith("/") or not self.cookie_path.rstrip("/").endswith("/auth"):
+            raise ValueError("COOKIE_PATH must be an absolute path ending in /auth (e.g. /auth or /api/auth)")
         if self.cookie_samesite not in ("lax", "strict", "none"):
             raise ValueError("COOKIE_SAMESITE must be lax, strict or none")
         if self.cookie_samesite == "none" and self.cookie_secure is False:

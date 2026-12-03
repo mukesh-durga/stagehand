@@ -1,0 +1,133 @@
+# Cloud profile: the whole backend on ONE small ARM64 VM (target: Oracle Cloud
+# Always Free Ampere A1, 2 OCPU / 12 GB, see docs/deployment/cloud.md).
+#
+#   cp .env.cloud.example .env && $EDITOR .env      # real secrets, never committed
+#   scripts/cloud/check_env.sh .env                 # refuses placeholders and weak values
+#   docker compose -f docker-compose.yml -f docker-compose.cloud.yml \
+#     --profile app --profile ollama up -d --build
+#   scripts/cloud/install_models.sh                 # pulls the four Ollama models
+#
+# Differences from local development (docker-compose.yml):
+# - Only Caddy publishes ports (80, 443). Postgres, Redis, ClickHouse, the API
+#   and Ollama have NO host ports; they talk on the compose network.
+# - Every data store needs a password (the ${VAR:?} forms refuse to start without one).
+# - Redis keeps the run queue durable (AOF, fsync every second) and never
+#   evicts queue data (noeviction).
+# - ClickHouse stays (trace analytics) with its 1 GiB server cap plus a
+#   container limit; traces spill to Postgres while it is unavailable.
+# - Memory limits sum to ~10.6 GiB of the 12 GiB host; add a 4 GiB swap file.
+# - ARM64: every image used here publishes linux/arm64 (postgres, redis,
+#   clickhouse, ollama, caddy official images; the API and worker build from
+#   python:3.12-slim / debian:bookworm-slim). Not yet run on real ARM64 cloud
+#   hardware - see docs/deployment/cloud.md "Not verified".
+
+x-app-env: &app-env
+  APP_ENV: production
+  DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-stagehand}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-stagehand}
+  REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0
+  CLICKHOUSE_HOST: clickhouse
+  CLICKHOUSE_PORT: "8123"
+  CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?set CLICKHOUSE_PASSWORD}
+  TRACE_STORAGE: clickhouse
+  CLICKHOUSE_ENABLED: "true"
+  TRACE_RETENTION_DAYS: ${TRACE_RETENTION_DAYS:-30}
+  ARTIFACT_STORE_DIR: /data/artifacts
+
+services:
+  postgres:
+    ports: !reset []
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    command: ["postgres", "-c", "shared_buffers=192MB", "-c", "effective_cache_size=512MB",
+              "-c", "max_connections=60", "-c", "work_mem=4MB"]
+    stop_grace_period: 60s
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 768M }
+
+  redis:
+    ports: !reset []
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes --appendfsync everysec --maxmemory 256mb --maxmemory-policy noeviction"]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 384M }
+
+  clickhouse:
+    ports: !reset []
+    environment:
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?set CLICKHOUSE_PASSWORD}
+    deploy:
+      resources:
+        # Server cap is 1 GiB (infra/clickhouse/config.d/low-memory.xml); the
+        # container limit stops a runaway query inside ClickHouse instead of
+        # pushing the VM into a global OOM (docs/clickhouse-stability.md).
+        limits: { cpus: "1.0", memory: 1536M }
+
+  api:
+    ports: !reset []
+    environment:
+      <<: *app-env
+      CREDENTIAL_PRIVATE_KEY: ""
+      CREDENTIAL_PRIVATE_KEY_PREVIOUS: ""
+      TRUST_PROXY_HEADERS: "true"   # Caddy is the only client; it sets X-Forwarded-For
+      TRUSTED_PROXY_HOPS: "1"
+    restart: unless-stopped
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 640M }
+
+  worker:
+    environment:
+      <<: *app-env
+      OLLAMA_BASE_URL: http://ollama:11434
+      WORKER_MAX_CONCURRENT_RUNS: "1"
+      MIN_AVAILABLE_MEMORY_MB: "1200"
+    restart: unless-stopped
+    depends_on: !override
+      api: { condition: service_healthy }
+      ollama: { condition: service_healthy }
+    deploy:
+      replicas: 1
+      resources:
+        limits: { cpus: "2.0", memory: 1536M }
+
+  ollama:
+    restart: unless-stopped
+    environment:
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_KEEP_ALIVE: "5m"
+    deploy:
+      resources:
+        # qwen2.5vl:3b is ~3.2 GB resident plus its context cache.
+        limits: { cpus: "2.0", memory: 5G }
+
+  caddy:
+    profiles: ["app"]
+    image: caddy:2.8.4-alpine
+    restart: unless-stopped
+    environment:
+      STAGEHAND_DOMAIN: ${STAGEHAND_DOMAIN:?set STAGEHAND_DOMAIN (the API host name, e.g. api.example.org)}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api: { condition: service_healthy }
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128M }
+
+volumes:
+  caddy-data:
+  caddy-config:

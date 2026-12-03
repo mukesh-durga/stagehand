@@ -37,7 +37,7 @@ import type {
   WorkflowVersion,
 } from "@/types";
 import { clearSession, ensureAccessToken, getToken, refreshAccessToken } from "@/lib/auth";
-import { API_BASE_URL } from "@/lib/config";
+import { API_BASE_URL, UPLOAD_BASE_URL } from "@/lib/config";
 
 export { API_BASE_URL };
 
@@ -81,7 +81,8 @@ async function send(path: string, options: RequestInit = {}, retried = false): P
 
   let res: Response;
   try {
-    res = await fetch(`${API_BASE_URL}${path}`, {
+    const base = path === "/artifacts" && options.method === "POST" ? UPLOAD_BASE_URL : API_BASE_URL;
+    res = await fetch(`${base}${path}`, {
       ...options,
       headers,
       credentials: cookieAuth ? "include" : "same-origin",

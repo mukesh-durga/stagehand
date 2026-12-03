@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 !.env.freetier.example
+!.env.cloud.example
 
 # ---- Python ----
 __pycache__/

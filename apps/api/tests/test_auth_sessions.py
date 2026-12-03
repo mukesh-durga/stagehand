@@ -368,3 +368,48 @@ def test_operator_cli_sets_roles_and_revokes_sessions(capsys) -> None:
         with SessionLocal() as db:
             db.delete(db.get(User, user_id))
             db.commit()
+
+
+def test_refresh_cookie_path_follows_a_same_origin_proxy_prefix(anon_client, monkeypatch) -> None:
+    """Phase 61: behind the Vercel rewrite /api/* the browser calls
+    /api/auth/refresh, so the cookie must be scoped to /api/auth."""
+    from app.config import Settings, get_settings
+
+    monkeypatch.setattr(get_settings(), "cookie_path", "/api/auth")
+    r = anon_client.post("/auth/signup", json={"name": "P", "email": "proxy@example.com", "password": "pw-123456789"})
+    assert r.status_code == 201 and "path=/api/auth" in r.headers["set-cookie"].lower()
+    for bad in ("api/auth", "/", "/api"):
+        with pytest.raises(ValueError, match="COOKIE_PATH"):
+            Settings(cookie_path=bad)
+
+
+def test_maintenance_purges_long_expired_sessions_and_their_refresh_tokens() -> None:
+    """Phase 61: sessions expired over a week ago (and, by cascade, their
+    refresh tokens) are deleted; live and recently expired ones are kept."""
+    from app import main
+    from app.db.postgres import SessionLocal
+
+    now = datetime.now(timezone.utc)
+    with SessionLocal() as db:
+        user = User(name="purge", email=f"purge-{uuid.uuid4().hex[:8]}@example.com", password_hash="x", role="user")
+        db.add(user)
+        db.flush()
+        old = AuthSession(user_id=user.id, expires_at=now - timedelta(days=8))
+        recent = AuthSession(user_id=user.id, expires_at=now - timedelta(days=1))
+        live = AuthSession(user_id=user.id, expires_at=now + timedelta(days=7))
+        db.add_all([old, recent, live])
+        db.flush()
+        db.add(RefreshToken(session_id=old.id, token_hash=uuid.uuid4().hex + uuid.uuid4().hex))
+        db.commit()
+        uid, old_id = user.id, old.id
+    try:
+        totals = main.run_maintenance()
+        assert totals["sessions_purged"] >= 1
+        with SessionLocal() as db:
+            left = {s.id for s in db.query(AuthSession).filter(AuthSession.user_id == uid)}
+            assert old_id not in left and len(left) == 2
+            assert db.query(RefreshToken).filter(RefreshToken.session_id == old_id).count() == 0
+    finally:
+        with SessionLocal() as db:
+            db.query(User).filter(User.id == uid).delete()
+            db.commit()

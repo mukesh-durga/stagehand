@@ -100,7 +100,31 @@ def _start_session(db: Session, user: User, client: ClientInfo) -> IssuedTokens:
     return issued
 
 
+class SignupNotAllowedError(Exception):
+    """Registration is closed, needs a valid invite code, or the account cap is reached."""
+
+
+def check_signup_allowed(db: Session, invite_code: str | None) -> None:
+    """Phase 61: limit who can create accounts on a shared free deployment."""
+    import hmac
+
+    from sqlalchemy import func, select
+
+    s = get_settings()
+    if s.signup_mode == "closed":
+        raise SignupNotAllowedError("Registration is closed on this deployment.")
+    if s.signup_mode == "invite":
+        given = (invite_code or "").strip().encode()
+        codes = [c.strip().encode() for c in s.signup_invite_codes.split(",") if c.strip()]
+        # Compare against every code in constant time (no early exit that leaks which one matched).
+        if not given or not any([hmac.compare_digest(given, c) for c in codes]):
+            raise SignupNotAllowedError("A valid invite code is required to create an account.")
+    if s.max_users > 0 and (db.scalar(select(func.count()).select_from(User)) or 0) >= s.max_users:
+        raise SignupNotAllowedError("This deployment has reached its account limit.")
+
+
 def signup(db: Session, data: UserCreate, client: ClientInfo | None = None) -> IssuedTokens:
+    check_signup_allowed(db, data.invite_code)
     repo = UserRepository(db)
     if repo.get_by_email(data.email) is not None:
         raise EmailAlreadyExistsError(data.email)

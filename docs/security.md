@@ -59,7 +59,7 @@ independently audited**, and nothing here claims enterprise-grade security.
 |---|---|---|---|
 | Access token (JWT, HS256) | **memory** of the web app; `Authorization: Bearer` | `JWT_EXPIRES_MINUTES` (15) | carries `sub`, `role`, `sid`; checked against the session **on every request** |
 | Session (`auth_sessions`) | Postgres | `SESSION_DAYS` (14) | one per sign-in; revoking it ends all its tokens at once |
-| Refresh token | **HttpOnly** cookie `stagehand_refresh`, `Path=/auth`, `SameSite=lax` (configurable), `Secure` in production | rotated on every use | stored server-side only as SHA-256 |
+| Refresh token | **HttpOnly** cookie `stagehand_refresh`, `Path=/auth` (`COOKIE_PATH`, e.g. `/api/auth` behind a proxy prefix), `SameSite=lax` (configurable), `Secure` in production | rotated on every use | stored server-side only as SHA-256 |
 | CSRF token | web app localStorage; sent as `X-CSRF-Token` | per session | HMAC-SHA256 of the session id with the server secret |
 
 - **Passwords:** bcrypt, 8 to 128 characters. Sign-in runs bcrypt for unknown
@@ -297,6 +297,79 @@ installed versions, and `npm audit --omit=dev`.
 After the upgrades, both Python environments and the web production
 dependencies report no known vulnerabilities.
 
+## Public access (Phase 61)
+
+### Who can sign up
+
+| `SIGNUP_MODE` | Behaviour |
+|---|---|
+| `open` (default, local development) | anyone can register |
+| `invite` (the cloud profile) | `POST /auth/signup` needs an `invite_code` from `SIGNUP_INVITE_CODES` (comma-separated, compared in constant time); otherwise 403 |
+| `closed` | 403 for everyone; accounts are created by an operator |
+
+- `MAX_USERS` (0 = no limit) refuses new accounts once the user count reaches
+  it, in every mode. The cloud profile uses 50.
+- The setting is validated at start: `invite` with no codes is refused.
+- `scripts/cloud/check_env.sh` refuses `SIGNUP_MODE=open` for a public host.
+- The web app shows the invite field when `VITE_SIGNUP_INVITE=true`, or after
+  the API answers 403 asking for an invite code.
+- Tests: `test_signup_modes_restrict_who_can_register` (apps/api/tests/test_auth.py).
+
+### Vercel web app and API on another host
+
+The browser only talks to **one origin** for cookie-bearing requests:
+
+```text
+browser ──> https://stagehand-omega.vercel.app/api/*  ──(Vercel rewrite)──> https://API_HOST/*
+browser ──> wss://API_HOST/ws/runs/{id}                (token in the subprotocol, no cookie)
+browser ──> https://API_HOST/artifacts                 (optional VITE_UPLOAD_BASE_URL, bearer token, no cookie)
+```
+
+- **Refresh cookie.** It is first-party to the Vercel origin, so
+  `SameSite=lax` keeps working and no third-party cookie is needed. Its path
+  follows the proxy prefix: `COOKIE_PATH=/api/auth` (validated: absolute and
+  ending in `/auth`). Test:
+  `test_refresh_cookie_path_follows_a_same_origin_proxy_prefix`.
+- **Origin check.** Cookie-authenticated routes (`/auth/refresh`,
+  `/auth/logout`) refuse an `Origin` outside `BACKEND_CORS_ORIGINS`, and
+  refresh also needs the session's CSRF token. `BACKEND_CORS_ORIGINS` must
+  contain the Vercel origin exactly (`https://stagehand-omega.vercel.app`).
+- **WebSockets** cannot be proxied through a Vercel rewrite (not documented
+  as supported), so they go directly to the API host. They authenticate with
+  the short-lived access token in `Sec-WebSocket-Protocol` and never read
+  cookies, so a page on another site cannot open an authenticated socket
+  without the token.
+- **Uploads.** The rewrite's body limit and timeout are not documented for
+  external destinations. If a preview shows uploads failing through `/api`,
+  set `VITE_UPLOAD_BASE_URL=https://API_HOST`; uploads then use the bearer
+  token directly (CORS allows the Vercel origin; no cookie involved).
+- **To verify on a preview deployment before switching production**
+  (none of this has been tested against Vercel):
+  `Set-Cookie` is forwarded by the rewrite; refresh works after a reload;
+  a 20 MB upload; a run longer than 2 minutes over WebSocket.
+
+### Housekeeping
+
+- Sessions that expired more than 7 days ago are deleted by the API's
+  15-minute maintenance pass. Their refresh tokens go with them (`ON DELETE
+  CASCADE`). Test:
+  `test_maintenance_purges_long_expired_sessions_and_their_refresh_tokens`.
+
+### Remaining public risks (Phase 61)
+
+- Invite codes are shared secrets, not per-person tokens: anyone holding a
+  code can register until `MAX_USERS` is reached. Rotate codes by editing the
+  environment and restarting the API.
+- No CAPTCHA or email verification. Abuse is bounded by invite codes,
+  `MAX_USERS`, per-IP rate limits on auth, and per-user daily quotas
+  ([quotas.md](quotas.md)).
+- Per-IP rate limits depend on `TRUST_PROXY_HEADERS`. Behind Caddy the
+  profile trusts exactly one hop. Requests that reach the API through the
+  Vercel rewrite arrive from Vercel's addresses, so the client IP is whatever
+  Vercel forwards in `X-Forwarded-For`, and this was not verified.
+- The API host is public (WebSockets and optional uploads need it). Every
+  route there has the same authentication as through the rewrite.
+
 ## Remaining risks before a public deployment
 
 - **XSS is still decisive, but harder.** The access token is in memory and
@@ -317,8 +390,8 @@ dependencies report no known vulnerabilities.
 - **The rate limiter** is fixed-window with no global abuse detection.
   Non-auth scopes still fail open.
 - **No per-user cap** on stored workflows or traces (only on active runs).
-- **Expired sessions and used refresh tokens are not purged.** They are small
-  rows, but need a periodic cleanup before long-running use.
+- **Expired sessions (resolved in Phase 61):** purged 7 days after expiry,
+  with their refresh tokens.
 - **Local configuration (resolved in Phase 27).** The local `.env` set
   `JWT_EXPIRES_MINUTES=1440`, from before refresh sessions existed.
   - It was changed to 15, with a comment. Nothing else in `.env` was

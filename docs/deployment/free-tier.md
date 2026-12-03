@@ -6,6 +6,14 @@ authorization.
 
 The budget target is **$0 per month, and at most $10**.
 
+> **Superseded for deployment by the cloud profile (Phase 60).**
+> [cloud.md](cloud.md) and `docker-compose.cloud.yml` run the full
+> architecture, **ClickHouse included**, on the same Oracle A1 VM, with only
+> Caddy exposed. The upgrade procedure for the existing Vercel site is in
+> [upgrade-runbook.md](upgrade-runbook.md). The cost analysis and options
+> below still apply. `docker-compose.freetier.yml` (traces in Postgres, no
+> ClickHouse) remains a fallback for hosts with less memory.
+
 ## What "free" has to cover
 
 Real AI on the free tier means running the models ourselves. That rules out
@@ -95,15 +103,9 @@ part of this release.
 
 ## Deploying (once authorized)
 
-1. Provision the VM. Open only 80 and 443. Install Docker.
-2. `git clone`. Then `cp .env.freetier.example .env` and fill in the
-   secrets. Then run `scripts/fetch_whisper_model.sh`.
-3. Start the stack:
-   `docker compose -f docker-compose.yml -f docker-compose.freetier.yml --profile app --profile ollama up -d --build`.
-   Then pull the four models into the `ollama` container.
-4. Put Caddy in front of `127.0.0.1:8000` for TLS and WebSockets.
-5. In the existing Vercel project (https://stagehand-omega.vercel.app/), set
-   `VITE_API_BASE_URL` to the VM's HTTPS URL (`VITE_WS_BASE_URL` is
-   optional) and redeploy.
-6. Check that `/health/*` returns ok and that the multimodal reference
-   workflows run. Measure latency.
+Use the cloud profile: [cloud.md](cloud.md) for the VM and
+[upgrade-runbook.md](upgrade-runbook.md) for the Vercel side (a same-origin
+`/api` rewrite, `VITE_API_BASE_URL=/api`, `VITE_WS_BASE_URL=wss://API_HOST`,
+a preview deployment first). The earlier steps in this file pointed the web
+app at the API's URL directly; that needs a cross-site refresh cookie, which
+browsers increasingly block, so it is no longer recommended.

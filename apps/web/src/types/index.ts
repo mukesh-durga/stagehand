@@ -44,6 +44,8 @@ export interface SignupPayload {
   name: string;
   email: string;
   password: string;
+  /** Required when the deployment runs with SIGNUP_MODE=invite. */
+  invite_code?: string;
 }
 
 export interface SigninPayload {

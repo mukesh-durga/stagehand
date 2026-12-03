@@ -47,14 +47,14 @@
 | Phase | Status | Commit |
 |---|---|---|
 | 53 audit | findings in docs/audit/OVERNIGHT_AUDIT.md (T, B, Q, M ids) | |
-| 54 reliability | done (M-2, M-5, M-6 and matrix) | see git log |
+| 54 reliability | done (M-2, M-5, M-6 and matrix) | c532ff2 |
 | 55 artifacts | done | 318b7f2 |
 | 56 BYOK | done (B-1..B-10, Q-10) | 9d20595 |
 | 57 quotas | done | 42c2f7d |
-| 58 scheduling | done (num_ctx, keep_alive, output cap, memory gate) | see git log |
-| 59 ClickHouse | 59a spill (5ac754a) + retention + incident doc (docs/clickhouse-stability.md): uncommitted then committed with 60 | |
-| 60 deploy profile | pending | |
-| 61 public security | pending | |
+| 58 scheduling | done (num_ctx, keep_alive, output cap, memory gate) | f0e9af8 |
+| 59 ClickHouse | done: 59a spill (5ac754a); retention and incident doc | eeeda14 |
+| 60 deploy profile | done: docker-compose.cloud.yml, Caddy, .env.cloud.example, scripts/cloud/*, docs/deployment/cloud.md. Not deployed; no builds run | see git log |
+| 61 public security | done: SIGNUP_MODE/invite/MAX_USERS, COOKIE_PATH, session purge, wsBase, VITE_UPLOAD_BASE_URL, security.md section | see git log |
 | 62 UI integration | pending | |
 | 63 dependencies | pending | |
 | 64 perf/test isolation | pending | |

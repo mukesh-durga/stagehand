@@ -22,6 +22,7 @@ class UserCreate(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     email: str = Field(max_length=320)
     password: str = Field(min_length=8, max_length=128)
+    invite_code: str | None = Field(default=None, max_length=128)  # SIGNUP_MODE=invite
 
     @field_validator("email")
     @classmethod
