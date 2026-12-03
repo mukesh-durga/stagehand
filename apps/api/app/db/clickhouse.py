@@ -69,6 +69,11 @@ def _client() -> Client:
         password=s.clickhouse_password,
         database=s.clickhouse_database,
         secure=s.clickhouse_secure,
+        # One client serves every request thread. With a session id, ClickHouse
+        # refuses a second query while one is running ("concurrent queries
+        # within the same session"), so two overlapping reads made one of them
+        # fail. The API keeps no session state, so it sends no session id.
+        autogenerate_session_id=False,
     )
 
 
