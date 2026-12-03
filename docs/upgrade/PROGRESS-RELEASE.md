@@ -29,8 +29,8 @@ one onto the development commits ([history-map.tsv](../release/history-map.tsv))
 | 83 | Release-candidate validation (suites, browser, real models, a11y) | done | c57306e |
 | 84 | Public presentation review (README, landing, evidence) | done | cce152c |
 | 85 | Deployment readiness (Oracle, existing site, Vercel) | done | 4709ab6 |
-| 86 | Release and deployment runbook | done | this commit |
-| 87 | Equivalence report and handoff | | |
+| 86 | Release and deployment runbook | done | aac9c10 |
+| 87 | Equivalence report and handoff | done | this commit (the release tip) |
 
 ## Resume notes
 
@@ -87,3 +87,4 @@ are local completion times from the output files (no lock history is kept).
 | 14:53 | Playwright real-multimodal, attempt 2 | passed (1.5 min); models unloaded after |
 | 14:54 | worker live vision + OpenAI-compatible tests | 54 passed; models unloaded after |
 | 14:57 | axe: 32 page/width combinations, 18 opened states | 0 violations |
+| ~15:10 | final tip checks: web unit/tsc/build, API, worker, CI lint | 116 / 450 / 608+6 skipped, clean |
