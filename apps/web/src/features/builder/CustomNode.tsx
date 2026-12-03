@@ -1,13 +1,15 @@
 import { Handle, Position, useStore, useUpdateNodeInternals, type NodeProps } from "@xyflow/react";
-import { ArrowRightLeft, Check, RotateCcw, Split, Wrench } from "lucide-react";
+import { ArrowRightLeft, Check, KeyRound, Paperclip, RotateCcw, Split, Wrench } from "lucide-react";
 import { memo, useEffect } from "react";
 
 import { STATE_TONES, StatusDot, type ExecState } from "@/components/ui/status";
+import { acceptKind, FlowRail, KindChip, KindGlyph, type DataKind } from "@/features/media/modality";
 import { cn } from "@/lib/utils";
-import type { WorkflowNodeType } from "@/types";
+import type { WorkflowNodeConfig, WorkflowNodeType } from "@/types";
 
 import type { BuilderNode } from "./graph";
-import { NODE_META } from "./nodeMeta";
+import { artifactNames, artifactSlots, incomingKinds, stepEmits, stepReads } from "./mediaGraph";
+import { MEDIA_NODE_TYPES, NODE_META } from "./nodeMeta";
 
 /** Canvas state from the live phase plus retry/recovery details (Phase 32). */
 function visualState(phase: string | undefined, retries: number, starts: number): { state: ExecState; label: string } | null {
@@ -25,7 +27,7 @@ function visualState(phase: string | undefined, retries: number, starts: number)
   }
 }
 
-function summary(type: WorkflowNodeType, c: Record<string, unknown>): string | null {
+function summary(type: WorkflowNodeType, c: WorkflowNodeConfig): string | null {
   if (type === "agent") {
     const tools = Array.isArray(c.allowedTools) ? c.allowedTools.length : 0;
     // A pinned model (`model`) overrides the policy, so show what will be called.
@@ -38,29 +40,76 @@ function summary(type: WorkflowNodeType, c: Record<string, unknown>): string | n
   if (type === "input") return c.inputKey ? `key: ${String(c.inputKey)}` : "run input";
   if (type === "output") return c.outputKey ? `key: ${String(c.outputKey)}` : "final result";
   if (type === "router") return c.mode ? String(c.mode) : "conditional branches";
+  // Media steps: the engine or model that will read the file.
+  if (type === "vision") return typeof c.model === "string" && c.model ? c.model : "vision model · auto";
+  if (type === "document") {
+    const n = (c.fields ?? []).length;
+    return `${String(c.mode ?? "auto")} · ${n} field${n === 1 ? "" : "s"}`;
+  }
+  if (type === "transcribe") return `whisper.cpp · ${String(c.language ?? "auto")}`;
+  if (type === "retrieve") return `top ${String(c.topK ?? 4)} · ${c.scope === "library" ? "library" : "this run"}`;
   return null;
 }
 
 const ms = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}s` : `${v}ms`);
 
 /**
+ * The icon chip. While a media step is executing, a reading line passes down
+ * it (vision, document, retrieve) or level bars move (transcribe): the motion
+ * exists only between that node's node_started and its end event.
+ */
+function IconChip({ type, busy }: { type: WorkflowNodeType; busy: boolean }) {
+  const meta = NODE_META[type];
+  const Icon = meta.icon;
+  const media = MEDIA_NODE_TYPES.has(type);
+  return (
+    <span className={cn("relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg ring-1 ring-inset", meta.chip)}>
+      {busy && type === "transcribe" ? (
+        <span className="flex h-4 items-center gap-[2px]" aria-hidden="true">
+          {[0, 1, 2, 3].map((k) => (
+            <span key={k} className="h-full w-[2.5px] origin-center rounded-full bg-kind motion-safe:animate-eq" style={{ animationDelay: `${k * -0.22}s` }} />
+          ))}
+        </span>
+      ) : (
+        <Icon className="size-4" aria-hidden="true" />
+      )}
+      {busy && media && type !== "transcribe" && (
+        <span aria-hidden="true" className="absolute inset-x-1 top-[3px] h-px rounded-full bg-kind shadow-[0_0_6px_hsl(var(--kind))] motion-safe:animate-scan" />
+      )}
+    </span>
+  );
+}
+
+/**
  * A canvas node: a typed header (kind and position in the graph), the node's
- * name and what it will do, and during a run a status row driven by real
- * trace events: phase, retries, the model a policy chose, a fallback model,
- * and the tool being called right now.
+ * name and what it will do, what it reads and produces (media steps), and
+ * during a run a status row driven by real trace events: phase, retries, the
+ * model a policy chose, a fallback model, the tool being called right now,
+ * and for media steps the files loaded and the result of processing them.
  */
 export const CustomNode = memo(function CustomNode({ id, type, data, selected }: NodeProps<BuilderNode>) {
   const nodeType = type as WorkflowNodeType;
   const meta = NODE_META[nodeType];
-  const Icon = meta.icon;
-  const config = data.config as Record<string, unknown>;
+  const config = data.config;
   const label = (config.label as string) || meta.label;
   const showTarget = nodeType !== "input";
   const showSource = nodeType !== "output";
+  const isMedia = MEDIA_NODE_TYPES.has(nodeType);
   const branches = nodeType === "router" ? (data.config.branches ?? []) : [];
   // Position in the graph, shown as "02" in the header. A number selector: the
   // node re-renders only when its own index changes.
   const index = useStore((s) => s.nodes.findIndex((n) => n.id === id));
+  // What flows in. Selectors return strings so a node re-renders only when its
+  // own answer changes, not on every canvas update.
+  // Input: the files the graph's media steps will ask for ("invoice:pdf+image|call:audio").
+  const slotKey = useStore((s) =>
+    nodeType !== "input" ? "" : artifactSlots((s.nodes as BuilderNode[]).map((n) => ({ id: n.id, type: n.type as WorkflowNodeType, config: n.data.config })))
+      .map((slot) => `${slot.name}:${slot.accepts.join("+")}`).join("|"));
+  // Other steps: the data kinds arriving from media steps directly upstream.
+  const joinKey = useStore((s) =>
+    nodeType === "input" || isMedia ? "" : incomingKinds(id, s.nodes as BuilderNode[], s.edges).join(","));
+  const slots = slotKey ? slotKey.split("|").map((x) => { const [name, acc] = x.split(":"); return { name, accepts: acc ? acc.split("+") : [] }; }) : [];
+  const joins = joinKey ? (joinKey.split(",") as DataKind[]) : [];
   // React Flow measures handle positions per handle id. Renaming or adding a
   // branch can leave the node's size unchanged, so without this the renamed
   // handle has no measured bounds and cannot start a connection.
@@ -74,7 +123,13 @@ export const CustomNode = memo(function CustomNode({ id, type, data, selected }:
   const tone = vis ? STATE_TONES[vis.state] : null;
   const sub = summary(nodeType, config);
   const state = vis?.state;
+  const busy = state === "running" || state === "retrying";
   const handle = "!size-[11px] !border-2 !border-surface-raised !bg-kind";
+  const emits = stepEmits(nodeType, config);
+  const names = isMedia ? artifactNames(config) : [];
+  const files = isMedia ? (run?.files ?? []) : [];
+  const showMediaRun = isMedia && run && (files.length > 0 || run.mediaNote || run.ownKey);
+  const showRun = run && (run.retries > 0 || run.fallback || (run.routed && run.model) || run.toolCalls > 0);
 
   return (
     <div
@@ -113,16 +168,70 @@ export const CustomNode = memo(function CustomNode({ id, type, data, selected }:
       </div>
 
       <div className="flex items-center gap-2.5 px-3 py-2">
-        <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset", meta.chip)}>
-          <Icon className="size-4" aria-hidden="true" />
-        </span>
+        <IconChip type={nodeType} busy={busy} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate text-[13px] font-medium leading-tight text-foreground">{label}</span>
           <span className="truncate font-mono text-[10px] leading-tight text-subtle">{sub ?? meta.label.toLowerCase()}</span>
         </div>
       </div>
 
-      {run && (run.retries > 0 || run.fallback || (run.routed && run.model) || run.toolCalls > 0) && (
+      {/* Media steps: what is read, and what the next step receives. */}
+      {isMedia && emits && (
+        <div data-testid="node-io" className="flex items-center justify-between gap-2 border-t border-border/80 px-3 py-1">
+          <FlowRail reads={stepReads(nodeType)} emits={emits} />
+          {names.length > 0 && (
+            <span className="min-w-0 truncate font-mono text-[10px] text-subtle" title={`reads input.artifacts.${names.join(", ")}`}>
+              {names.join(", ")}
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* The input: files a run must attach for the media steps in this graph. */}
+      {slots.length > 0 && (
+        <div data-testid="node-files" className="flex flex-col gap-1 border-t border-border/80 px-3 py-1.5">
+          <span className="flex items-center gap-1 font-mono text-[9.5px] uppercase tracking-[0.12em] text-subtle">
+            <Paperclip className="size-2.5" aria-hidden="true" /> files for a run
+          </span>
+          {slots.map((s) => (
+            <span key={s.name} className="flex items-center justify-between gap-2 font-mono text-[10px]">
+              <span className="truncate text-foreground">{s.name}</span>
+              <span className="flex shrink-0 items-center gap-1 text-kind" role="img"
+                    aria-label={s.accepts.length ? `accepts ${s.accepts.join(", ")}` : "no file kind fits every step"}
+                    title={s.accepts.length ? `accepts ${s.accepts.join(", ")}` : "the steps reading this name accept no common file kind"}>
+                {s.accepts.length ? s.accepts.map((k) => <KindGlyph key={k} kind={acceptKind(k)} className="size-3" />) : <span className="text-warning">conflict</span>}
+              </span>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Different kinds of extracted data meet here. */}
+      {joins.length > 0 && (
+        <div data-testid="node-joins" className="kind-media flex flex-wrap items-center gap-1 border-t border-border/80 px-3 py-1">
+          <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-subtle">{joins.length > 1 ? "joins" : "from"}</span>
+          {joins.map((k) => <KindChip key={k} kind={k} tone="kind" />)}
+        </div>
+      )}
+
+      {/* Media activity, from artifact_loaded and the step's result event. */}
+      {showMediaRun && (
+        <div data-testid="node-media-run" className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/80 px-3 py-1">
+          {files.slice(0, 2).map((f) => {
+            const [kind, ...rest] = f.split(":");
+            return <KindChip key={f} kind={acceptKind(kind)} tone="kind" className="max-w-[130px] animate-pop-in"><span className="truncate">{rest.join(":")}</span></KindChip>;
+          })}
+          {files.length > 2 && <span className="font-mono text-[10px] text-subtle">+{files.length - 2}</span>}
+          {run.mediaNote && <span className="animate-fade-in font-mono text-[10px] text-muted-foreground">{run.mediaNote}</span>}
+          {run.ownKey && (
+            <span className="inline-flex animate-fade-in items-center gap-1 rounded-md bg-warning/12 px-1 font-mono text-[10px] text-warning" title="This step moved to your own provider key (resource_switched)">
+              <KeyRound className="size-2.5" aria-hidden="true" />your key
+            </span>
+          )}
+        </div>
+      )}
+
+      {showRun && (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/80 px-3 py-1">
           {run.retries > 0 && (
             <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-warning" title={`${run.retries} retries`}><RotateCcw className={cn("size-2.5", state === "retrying" && "animate-spin-slow")} />{run.retries}</span>

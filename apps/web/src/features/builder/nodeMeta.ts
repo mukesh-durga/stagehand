@@ -1,8 +1,8 @@
 import {
-  AudioLines,
   Bot,
+  Ear,
   Eye,
-  FileText,
+  ScanText,
   TextSearch,
   GitBranch,
   LogIn,
@@ -95,7 +95,7 @@ export const NODE_META: Record<WorkflowNodeType, NodeMeta> = {
     type: "vision",
     kind: "kind-media",
     chip: "kind-media bg-kind/[0.14] text-kind ring-kind/30",
-    description: "Ask a vision model about images or PDF pages",
+    description: "Ask a vision model about an image or PDF page",
     group: "media",
     label: "Vision",
     icon: Eye,
@@ -108,7 +108,7 @@ export const NODE_META: Record<WorkflowNodeType, NodeMeta> = {
     description: "Extract fields from PDFs or scans, with page evidence",
     group: "media",
     label: "Document",
-    icon: FileText,
+    icon: ScanText,
     defaultConfig: () => ({
       label: "Document",
       artifacts: "",
@@ -124,7 +124,7 @@ export const NODE_META: Record<WorkflowNodeType, NodeMeta> = {
     description: "Speech to text with timestamps (whisper.cpp, local)",
     group: "media",
     label: "Transcribe",
-    icon: AudioLines,
+    icon: Ear,
     defaultConfig: () => ({ label: "Transcribe", artifacts: "", language: "auto" }),
   },
   retrieve: {

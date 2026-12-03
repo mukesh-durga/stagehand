@@ -30,6 +30,14 @@ export interface NodeRunBadge {
   fallback?: string;
   /** True when a routing policy (not a pinned model) chose `model`. */
   routed?: boolean;
+  /** Media steps: files loaded so far ("kind:name"), from artifact_loaded events. */
+  files?: string[];
+  /** Media steps: one line from the result event ("1/1 pages · ocr"). */
+  mediaNote?: string;
+  /** The model or processor the capability filter chose. */
+  processor?: string;
+  /** True once the step moved to the user's own provider key (resource_switched). */
+  ownKey?: boolean;
 }
 
 export type BuilderNode = Node<BuilderNodeData>;

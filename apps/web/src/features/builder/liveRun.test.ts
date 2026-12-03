@@ -61,3 +61,18 @@ describe("decorateEdges", () => {
     expect(decorateEdges(out, {}).map((e) => e.className)).toEqual([undefined, undefined, undefined, undefined]);
   });
 });
+
+describe("media badges on the canvas", () => {
+  it("carries loaded files and the result line to the node, and updates when they change", () => {
+    const nodes = [node("doc")];
+    const s1 = reduceNodeStates({}, [ev("node_started", "doc"), ev("artifact_loaded", "doc", { artifact_id: "a1", filename: "inv.pdf", kind: "document" })]);
+    const after1 = applyNodeStates(nodes, {}, s1);
+    expect(after1[0].data.run?.files).toEqual(["pdf:inv.pdf"]);
+    const s2 = reduceNodeStates(s1, [ev("document_processed", "doc", { pages_read: 2, page_count: 3, methods: { native: 2 } })]);
+    const after2 = applyNodeStates(after1, s1, s2);
+    expect(after2[0]).not.toBe(after1[0]);
+    expect(after2[0].data.run?.mediaNote).toBe("2/3 pages · native");
+    const s3 = reduceNodeStates(s2, [ev("resource_switched", "doc", { selected_resource: "byok" })]);
+    expect(applyNodeStates(after2, s2, s3)[0].data.run?.ownKey).toBe(true);
+  });
+});

@@ -225,3 +225,49 @@ describe("explainRun", () => {
     expect(t).toContain("Skipped 1 node: slow_path");
   });
 });
+
+describe("media activity (from a media step's own events)", () => {
+  const at = (type: string, ms: number, node: string, metadata: Record<string, unknown>) => ev(type, ms, { node_id: node }, metadata);
+
+  it("lists loaded files once, with PDFs named as such, and keeps the result line", () => {
+    const states = reduceNodeStates({}, [
+      at("node_started", 0, "doc", {}),
+      at("artifact_loaded", 5, "doc", { artifact_id: "a1", filename: "inv.pdf", kind: "document" }),
+      at("document_processed", 600, "doc", { pages_read: 1, page_count: 1, methods: { ocr: 1 } }),
+      at("capability_filtered", 610, "doc", { selected_model: "qwen2.5:3b" }),
+      // a restart after a crash loads the same file again
+      at("node_started", 900, "doc", {}),
+      at("artifact_loaded", 905, "doc", { artifact_id: "a1", filename: "inv.pdf", kind: "document" }),
+    ]);
+    expect(states.doc.media).toEqual({
+      files: [{ id: "a1", name: "inv.pdf", kind: "pdf" }], note: "1/1 pages · ocr", processor: "qwen2.5:3b",
+    });
+  });
+
+  it("summarises speech and retrieval results", () => {
+    const states = reduceNodeStates({}, [
+      at("artifact_loaded", 0, "hear", { artifact_id: "c1", filename: "call.wav", kind: "audio" }),
+      at("transcription_completed", 700, "hear", { audio_seconds: 9.932, segment_count: 2, language: "en", cache_hit: false }),
+      at("retrieval_completed", 800, "find", { result_count: 3, top_score: 0.8371 }),
+    ]);
+    expect(states.hear.media?.note).toBe("9.9 s · 2 segments · en");
+    expect(states.find.media?.note).toBe("3 passages · top 0.84");
+  });
+
+  it("records a move to the user's own key, and leaves agents' capability events alone", () => {
+    const states = reduceNodeStates({}, [
+      at("capability_filtered", 0, "agent", { selected_model: "qwen2.5:3b" }),
+      at("artifact_loaded", 5, "see", { artifact_id: "i1", filename: "alert.png", kind: "image" }),
+      at("resource_switched", 10, "see", { from_resource: "free", selected_resource: "byok" }),
+    ]);
+    expect(states.agent.media).toBeUndefined();
+    expect(states.see.media?.switchedTo).toBe("byok");
+  });
+
+  it("does not share the files array between successive states", () => {
+    const s1 = reduceNodeStates({}, [at("artifact_loaded", 0, "doc", { artifact_id: "a1", filename: "a.pdf", kind: "document" })]);
+    const s2 = reduceNodeStates(s1, [at("artifact_loaded", 1, "doc", { artifact_id: "a2", filename: "b.pdf", kind: "document" })]);
+    expect(s1.doc.media?.files).toHaveLength(1);
+    expect(s2.doc.media?.files).toHaveLength(2);
+  });
+});

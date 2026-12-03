@@ -11,13 +11,16 @@ function badgeOf(s: NodeRunState): NodeRunBadge {
     retries: s.retries, starts: s.starts, toolCalls: s.toolCalls.length, activeTool: active?.tool,
     model: s.models[s.models.length - 1] ?? s.routing?.selected, latencyMs: s.latencyMs,
     fallback: s.fallbackModel, routed: Boolean(s.routing),
+    files: s.media?.files.map((f) => `${f.kind}:${f.name}`), mediaNote: s.media?.note,
+    processor: s.media?.processor, ownKey: s.media?.switchedTo === "byok" || undefined,
   };
 }
 
 const sameBadge = (a: NodeRunBadge | undefined, b: NodeRunBadge) =>
   !!a && a.retries === b.retries && a.starts === b.starts && a.toolCalls === b.toolCalls &&
   a.activeTool === b.activeTool && a.model === b.model && a.latencyMs === b.latencyMs &&
-  a.fallback === b.fallback && a.routed === b.routed;
+  a.fallback === b.fallback && a.routed === b.routed && a.mediaNote === b.mediaNote &&
+  a.processor === b.processor && a.ownKey === b.ownKey && (a.files?.join("|") ?? "") === (b.files?.join("|") ?? "");
 
 /**
  * Apply per-node run state to the canvas. Only nodes whose state object

@@ -430,6 +430,14 @@
 .edge-label {
   @apply pointer-events-none absolute rounded-md border border-kind/30 bg-surface-raised px-1.5 py-px font-mono text-[10px] text-kind shadow-e1;
 }
+/* What an edge leaving a media step carries (transcript, fields, passages…). */
+.edge-carries {
+  @apply inline-flex size-[18px] items-center justify-center rounded-full border-kind/35 p-0 transition-[border-color,box-shadow] duration-base;
+}
+.edge-carries[data-active="true"] {
+  @apply border-kind/70;
+  box-shadow: 0 0 0 3px hsl(var(--kind) / 0.14);
+}
 
 /* ------------------------------------------------------------------ */
 /* Reduced motion: keep state changes, drop movement.                  */

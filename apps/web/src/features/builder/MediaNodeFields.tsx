@@ -8,7 +8,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCapabilities, useCredentials, verifiedModels } from "@/hooks/useCapabilities";
 import type { DocumentField, DocumentMode, ResourceMode, WorkflowNodeConfig, WorkflowNodeType } from "@/types";
 
+import { acceptKind, KindChip } from "@/features/media/modality";
+
 import { MEDIA_ACCEPTS } from "./nodeMeta";
+import { StepReadiness } from "./StepReadiness";
 
 type Patch = (patch: Partial<WorkflowNodeConfig>) => void;
 
@@ -36,9 +39,14 @@ function ArtifactNames({ type, config, onChange }: { type: WorkflowNodeType; con
   return (
     <Field
       label="Reads artifacts"
-      hint={`Names in the run's input.artifacts, comma-separated; empty reads every artifact of the run. Accepts: ${MEDIA_ACCEPTS[type].join(", ")}.`}
+      hint="Names in the run's input.artifacts, comma-separated. Empty reads every file attached to the run."
     >
       <Input value={text} onChange={(e) => set(e.target.value)} placeholder={type === "transcribe" ? "call" : "invoice"} />
+      <span className="kind-media flex flex-wrap items-center gap-1 pt-0.5 text-2xs font-normal text-subtle">
+        Accepts
+        {MEDIA_ACCEPTS[type].map((k) => <KindChip key={k} kind={acceptKind(k)} tone="kind" />)}
+        {type === "retrieve" && <span>searched through their text</span>}
+      </span>
     </Field>
   );
 }
@@ -54,16 +62,16 @@ export function ResourceFields({ config, onChange }: { config: WorkflowNodeConfi
   const active = creds.filter((c) => c.status === "active");
   const pinned = config.credentialId ?? "";
   return (
-    <fieldset className="flex flex-col gap-2 rounded-md border border-border p-2">
-      <legend className="px-1 text-xs text-muted-foreground">Model resources</legend>
+    <fieldset className="flex flex-col gap-2 rounded-lg border border-border p-2.5">
+      <legend className="px-1 text-xs text-muted-foreground">Where this step's model calls run</legend>
       <Field
         label="Resource mode"
         hint={
           mode === "free_only"
-            ? "Only Stagehand-hosted local models. Never uses a paid provider."
+            ? "Free: only Stagehand-hosted local models, within your daily quota. Never uses a paid provider."
             : mode === "byok_only"
-              ? "Only your own provider key; your provider bills you."
-              : "Hosted models first; switches to your key only when hosted quota or capability runs out (traced)."
+              ? "You pay: only your own provider key. Your provider bills you; Stagehand shows an estimate."
+              : "Free first: hosted models, then your key only when hosted quota or capability runs out. Each switch is traced."
         }
       >
         <Select value={mode} onChange={(e) => onChange({ resourceMode: e.target.value as ResourceMode })}>
@@ -124,7 +132,7 @@ function FieldsEditor({ config, onChange }: { config: WorkflowNodeConfig; onChan
   const set = (i: number, patch: Partial<DocumentField>) =>
     onChange({ fields: fields.map((f, j) => (j === i ? { ...f, ...patch } : f)) });
   return (
-    <fieldset className="flex flex-col gap-2 rounded-md border border-border p-2">
+    <fieldset className="flex flex-col gap-2 rounded-lg border border-border p-2.5">
       <legend className="px-1 text-xs text-muted-foreground">Fields to extract</legend>
       {fields.map((f, i) => (
         <div key={i} className="flex flex-col gap-1 border-b border-border/60 pb-2 last:border-0 last:pb-0">
@@ -162,6 +170,7 @@ export function MediaNodeFields({ type, config, onChange }: { type: WorkflowNode
   return (
     <>
       <ArtifactNames type={type} config={config} onChange={onChange} />
+      <StepReadiness type={type} config={config} />
 
       {type === "vision" && (
         <>

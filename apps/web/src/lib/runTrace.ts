@@ -145,6 +145,40 @@ export interface ToolCall {
   error?: string;
 }
 
+/** What a media step did, taken from its own trace events. */
+export interface MediaActivity {
+  /** Files the step loaded (artifact_loaded), in order; "pdf" for a PDF document. */
+  files: { id: string; name: string; kind: string }[];
+  /** One line from the step's result event, e.g. "1/1 pages · ocr". */
+  note?: string;
+  /** The model or processor the capability filter chose for the step. */
+  processor?: string;
+  /** Set when the step moved off hosted models (resource_switched), e.g. "byok". */
+  switchedTo?: string;
+}
+
+/** A short reading of a media result event; undefined for other events. */
+export function mediaNote(e: TraceEvent): string | undefined {
+  const m = meta(e);
+  switch (e.event_type) {
+    case "document_processed": {
+      const methods = Object.keys((m.methods ?? {}) as Record<string, number>).join(" + ");
+      return `${num(m.pages_read) ?? "?"}/${num(m.page_count) ?? "?"} pages${methods ? ` · ${methods}` : ""}`;
+    }
+    case "transcription_completed": {
+      const secs = num(m.audio_seconds);
+      const parts = [secs !== undefined ? `${secs.toFixed(1)} s` : "", `${num(m.segment_count) ?? 0} segments`,
+                     typeof m.language === "string" ? m.language : "", m.cache_hit ? "cached" : ""];
+      return parts.filter(Boolean).join(" · ");
+    }
+    case "retrieval_completed": {
+      const top = num(m.top_score);
+      return `${num(m.result_count) ?? 0} passages${top !== undefined ? ` · top ${top.toFixed(2)}` : ""}`;
+    }
+  }
+  return undefined;
+}
+
 export interface NodeRunState {
   nodeId: string;
   phase: NodePhase;
@@ -171,6 +205,8 @@ export interface NodeRunState {
   error?: string;
   agentSteps: AgentStep[];
   toolCalls: ToolCall[];
+  /** Present once a media step has loaded a file or reported a result. */
+  media?: MediaActivity;
 }
 
 export type NodeStates = Readonly<Record<string, NodeRunState>>;
@@ -183,7 +219,10 @@ function blank(nodeId: string): NodeRunState {
 }
 
 function copy(s: NodeRunState): NodeRunState {
-  return { ...s, models: [...s.models], agentSteps: [...s.agentSteps], toolCalls: [...s.toolCalls] };
+  return {
+    ...s, models: [...s.models], agentSteps: [...s.agentSteps], toolCalls: [...s.toolCalls],
+    media: s.media ? { ...s.media, files: [...s.media.files] } : undefined,
+  };
 }
 
 function finishTool(s: NodeRunState, e: TraceEvent, status: ToolCall["status"]): void {
@@ -308,6 +347,29 @@ export function reduceNodeStates(prev: NodeStates, batch: readonly TraceEvent[])
       case "tool_request_rejected":
         s.toolCalls.push({ tool: e.tool_name, status: "rejected", callIndex: num(m.call_index),
                            error: e.error_message || undefined });
+        break;
+      case "artifact_loaded": {
+        const id = String(m.artifact_id ?? "");
+        s.media ??= { files: [] };
+        // A step restarted after a crash loads the same file again: list it once.
+        if (!s.media.files.some((f) => f.id === id)) {
+          s.media.files.push({ id, name: String(m.filename ?? id), kind: m.kind === "document" ? "pdf" : String(m.kind ?? "text") });
+        }
+        break;
+      }
+      case "document_processed":
+      case "transcription_completed":
+      case "retrieval_completed":
+        s.media ??= { files: [] };
+        s.media.note = mediaNote(e);
+        break;
+      case "capability_filtered":
+        // Agents emit this too; only media steps (which have loaded a file by now) keep it here.
+        if (s.media && typeof m.selected_model === "string" && m.selected_model) s.media.processor = m.selected_model;
+        break;
+      case "resource_switched":
+        s.media ??= { files: [] };
+        s.media.switchedTo = String(m.selected_resource ?? "");
         break;
     }
   }
