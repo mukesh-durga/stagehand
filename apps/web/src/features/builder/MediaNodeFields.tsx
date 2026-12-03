@@ -63,7 +63,7 @@ export function ResourceFields({ config, onChange }: { config: WorkflowNodeConfi
   const pinned = config.credentialId ?? "";
   return (
     <fieldset className="flex flex-col gap-2 rounded-lg border border-border p-2.5">
-      <legend className="px-1 text-xs text-muted-foreground">Where this step's model calls run</legend>
+      <legend className="px-1 text-xs text-muted-foreground">Model resources</legend>
       <Field
         label="Resource mode"
         hint={

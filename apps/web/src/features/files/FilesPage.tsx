@@ -315,7 +315,7 @@ export function FilesPage() {
         </div>
       </div>
 
-      {error && <ErrorState title="Could not load your files" message={error} onRetry={() => void load()} />}
+      {error && <ErrorState title="Could not load your uploads" message={error} onRetry={() => void load()} />}
       {actionError && (
         <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {actionError}
@@ -335,7 +335,7 @@ export function FilesPage() {
       ) : items.length === 0 && !error ? (
         <EmptyState
           icon={<FolderOpen />}
-          title={filter === "all" ? "No files yet" : `No ${filterLabel} yet.`}
+          title={filter === "all" ? "Nothing uploaded yet" : `No ${filterLabel} yet.`}
           description={filter === "all"
             ? "Upload an image, a PDF or a recording above. Then open a template such as Document Review with Evidence and attach it to a run."
             : "Files of other kinds are under All."}
