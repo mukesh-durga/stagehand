@@ -47,6 +47,7 @@ from worker.engine.nodes.tool_node import MAX_TOOL_INPUT_BYTES, run_tool_call
 from worker.engine.run_store import LeaseLostError
 from worker.tools.base import ToolExecutionError
 from worker.tools.registry import ToolNotFoundError, get_tool
+from worker.engine import untrusted
 
 STATE_KEY = "agent"
 MAX_OBSERVATION_CHARS = 4000
@@ -187,6 +188,9 @@ def run_agent_loop(
         if mode == "structured":
             system = f"{prompt}\n\n{_structured_instructions(defs)}"
         user = node_input if isinstance(node_input, str) else json.dumps(node_input, default=str)
+        if untrusted.from_uploads(node_input):  # audit M-2
+            user = untrusted.fence(user)
+            system = f"{system}\n\n{untrusted.SYSTEM_NOTE}"
         state = {
             "v": 1, "mode": mode, "iteration": 0, "tool_calls": 0, "rejections": 0, "tokens": 0,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],

@@ -64,6 +64,7 @@ class ModelEntry:
     available: bool = False
     resources: dict[str, Any] = field(default_factory=dict)
     verified_at: str | None = None
+    digest: str | None = None  # Ollama model digest (identifies the exact build)
     roles: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
@@ -111,6 +112,14 @@ def _modalities(caps: dict[str, str]) -> tuple[list[str], list[str]]:
 
 def _apply_probes(entry: ModelEntry, probes: dict[str, Any]) -> None:
     rec = (probes.get("models") or {}).get(entry.model) or {}
+    # Audit M-5: probes describe one build. If the model was re-pulled or
+    # replaced under the same name, its results no longer apply: the model
+    # keeps only what it declares until the probes are run again.
+    probed, current = rec.get("digest"), entry.digest
+    if probed and current and not current.startswith(probed):
+        entry.notes.append(f"probe results are for build {probed}, installed build is {current[:12]}; "
+                           "re-run scripts/probe_capabilities to verify it")
+        return
     results = rec.get("results") or {}
     for cap, res in results.items():
         passed = bool((res or {}).get("passed"))
@@ -152,6 +161,7 @@ def _ollama_entries(settings: Settings, probes: dict[str, Any]) -> list[ModelEnt
         details = card.get("details") or m.get("details") or {}
         entry = ModelEntry(
             model=name, provider="ollama", capabilities=caps, context_length=ctx, available=True,
+            digest=str(m.get("digest") or "") or None,
             resources={"size_bytes": m.get("size"), "parameter_size": details.get("parameter_size"),
                        "quantization": details.get("quantization_level"), "family": details.get("family")},
         )

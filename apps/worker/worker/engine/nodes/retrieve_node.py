@@ -115,7 +115,7 @@ class RetrieveNode(NodeExecutor):
                 "top_score": results[0]["score"] if results else None, "scope": scope,
                 "embed_ms": found["query_embed_ms"]})
         context_text = "\n\n".join(f"[{r['rank']}] ({r['citation']}) {r['text']}" for r in results)
-        return {"type": "retrieval_output", "node_id": node_id, "query": query, "results": results,
+        return {"type": "retrieval_output", "content_origin": "uploaded_media", "node_id": node_id, "query": query, "results": results,
                 "context": context_text, "indexed": indexed, "embedding_model": sel.model,
                 "scope": scope, "no_results": not results, "note": SCOPE_NOTE}
 

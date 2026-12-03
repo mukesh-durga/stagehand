@@ -47,10 +47,10 @@
 | Phase | Status | Commit |
 |---|---|---|
 | 53 audit | findings in docs/audit/OVERNIGHT_AUDIT.md (T, B, Q, M ids) | |
-| 54 reliability | pending | |
+| 54 reliability | done (M-2, M-5, M-6 and matrix) | see git log |
 | 55 artifacts | done | 318b7f2 |
 | 56 BYOK | done (B-1..B-10, Q-10) | 9d20595 |
-| 57 quotas | in progress | |
+| 57 quotas | done | 42c2f7d |
 | 58 scheduling | pending | |
 | 59 ClickHouse | 59a spill/drain/breaker done; memory profile pending | 5ac754a |
 | 60 deploy profile | pending | |

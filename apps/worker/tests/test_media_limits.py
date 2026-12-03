@@ -79,3 +79,20 @@ def test_worker_clamps_page_counts_it_did_not_validate() -> None:
         media_common.image_inputs([Ref()], pages=None, max_pages=10_000, max_side=1000)
     ok = media_common.image_inputs([Ref()], pages=list(range(1, 9)), max_pages=10_000, max_side=1000)
     assert len(ok.parts) == media_common.MAX_PAGES_PER_CALL
+
+
+def test_probe_results_do_not_carry_over_to_a_different_build() -> None:
+    """Audit M-5: a model re-pulled under the same name is not "verified" by the
+    old build's probes."""
+    from worker.ai import capabilities as caps
+
+    probes = {"models": {"vl": {"probed_at": "2026-12-03T04:49:43+00:00", "digest": "fb90415cde1e",
+                                "results": {"image_understanding": {"passed": True}}}}}
+    same = caps.ModelEntry(model="vl", provider="ollama", capabilities={"image_understanding": "declared"},
+                           digest="fb90415cde1e0123456789")
+    caps._apply_probes(same, probes)
+    assert same.capabilities["image_understanding"] == "verified"
+    other = caps.ModelEntry(model="vl", provider="ollama", capabilities={"image_understanding": "declared"},
+                            digest="0000aaaa1111ffff")
+    caps._apply_probes(other, probes)
+    assert other.capabilities["image_understanding"] == "declared" and "re-run" in other.notes[0]

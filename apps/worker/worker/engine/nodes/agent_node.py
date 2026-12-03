@@ -9,6 +9,7 @@ from worker.ai.providers.mock_provider import MockModelProvider
 from worker.ai import routing
 from worker.config import get_settings
 from worker.engine.context import ExecutionContext
+from worker.engine import untrusted
 from worker.engine.errors import BudgetExceededError, RunCancelledError
 from worker.engine.metering import MeteredResult, metered_generate
 from worker.engine.nodes.base import NodeExecutor
@@ -343,7 +344,8 @@ class AgentNode(NodeExecutor):
                 context=context,
                 node_input=node_input,
                 prompt=prompt,
-                allowed_tools=list(config.get("allowedTools") or []),
+                allowed_tools=(untrusted.check_tools(list(config.get("allowedTools") or []), config)
+                               if untrusted.from_uploads(node_input) else list(config.get("allowedTools") or [])),
                 limits=AgentLimits.from_config(config),
                 mode=str(config.get("toolCallMode") or "auto"),
                 invoke=lambda msgs, **kw: invoke(msgs, **kw)[0],
@@ -364,8 +366,12 @@ class AgentNode(NodeExecutor):
 
         template = config.get("inputTemplate")
         user_content = str(render(template, node_input)) if template else _stringify(node_input)
+        system = prompt
+        if untrusted.from_uploads(node_input):  # audit M-2
+            user_content = untrusted.fence(user_content)
+            system = f"{prompt}\n\n{untrusted.SYSTEM_NOTE}"
         messages = [
-            {"role": "system", "content": prompt},
+            {"role": "system", "content": system},
             {"role": "user", "content": user_content},
         ]
         response, metered, used_model = invoke(messages)

@@ -238,6 +238,7 @@ def main(argv: list[str] | None = None) -> int:
             results.update(probe_embedding(full))
         _unload(full)
         record["models"][full] = {"probed_at": record["generated_at"], "ollama_capabilities": sorted(caps),
+                                  "digest": str(installed[full].get("digest") or "")[:12] or None,
                                   "results": results}
         print(full, {k: v["passed"] for k, v in results.items()})
     model = s.whisper_model

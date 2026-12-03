@@ -157,3 +157,19 @@ Live connectivity is still verified only for an OpenAI-compatible endpoint
 (local Ollama `/v1`). OpenAI, Anthropic and Gemini are tested against the
 local emulator only, because no paid key was used.
 
+## Uploaded content is data (Phase 54, audit M-2)
+
+Document, vision, transcribe and retrieve steps mark their output
+`content_origin: "uploaded_media"`. An agent whose input carries that mark:
+
+- receives it inside `<<<UNTRUSTED_CONTENT … UNTRUSTED_CONTENT>>>`, with a
+  system note telling the model to treat it as data. Copies of the markers
+  inside the content are neutralised.
+- in tool mode, cannot use side-effect tools (tickets, notifications) unless
+  the step sets `allowSideEffectsOnUploadedContent: true`. The run fails with
+  `agent_policy_violation` and a clear message. Read-only tools stay
+  available.
+
+The fence lowers the chance that a model follows injected text, but does not
+remove it. The tool gate and the saved allowlist are the hard boundaries.
+

@@ -47,6 +47,7 @@ class VisionNode(NodeExecutor):
                              response_format=response_format)
         output: dict[str, Any] = {
             "type": "vision_output",
+            "content_origin": "uploaded_media",  # audit M-2: data, not instructions
             "node_id": node_id,
             "model": result.model,
             "text": result.response.text,

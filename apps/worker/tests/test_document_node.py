@@ -186,3 +186,17 @@ def test_live_scanned_invoice_combined(db_session, store_root, monkeypatch):
     print("LIVE", json.dumps({k: out[k] for k in ("fields", "evidence", "conflicts", "models", "review_reasons")}))
     assert "INV-7731" in str(out["fields"]["invoice_number"])
     assert out["evidence"]["invoice_number"]["page"] == 1
+
+
+def test_an_unreadable_model_answer_is_not_reported_as_absent_fields(db_session, store_root, monkeypatch):
+    """Audit M-6: before, a non-JSON answer turned every field into null and the
+    step said "not in the document", so a model failure looked like evidence."""
+    use_session(monkeypatch, db_session)
+    owner = make_owner(db_session)
+    _use_models(monkeypatch, ScriptedOllama("Sorry, I cannot help with invoices."))
+    ctx = _ctx(owner, {"invoice": _pdf(db_session, store_root, owner, samples.text_pdf(INVOICE), 2)})
+    out = _run(ctx, fields=["invoice_number", "po_number"])
+    assert out["fields"] == {"invoice_number": None, "po_number": None}
+    assert out["unparseable"] == ["text"] and out["missing"] == []
+    assert out["needs_review"] and any("could not be read" in r for r in out["review_reasons"])
+    assert not any(r.startswith("not in the document") for r in out["review_reasons"])

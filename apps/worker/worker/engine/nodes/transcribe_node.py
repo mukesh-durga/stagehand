@@ -58,9 +58,21 @@ def transcript(ref: artifacts.ArtifactRef, engine_model: str, language: str, can
     Audio seconds are charged only when whisper actually runs."""
     from worker.quotas import charged
 
-    return artifacts.cached(ref, audio.PROCESSOR, audio.VERSION, {"model": engine_model, "language": language},
+    params = {"model": engine_model, "language": language, "model_bytes": _model_bytes()}  # audit M-5
+    return artifacts.cached(ref, audio.PROCESSOR, audio.VERSION, params,
                             lambda: charged(quota, "audio_seconds", audio_seconds(ref),
                                             lambda: audio.transcribe(ref.path, language=language, cancel=cancel)))
+
+
+def _model_bytes() -> int:
+    """Size of the whisper model file: part of the cache key, so replacing the
+    model (same file name, different weights) re-transcribes."""
+    from worker.config import get_settings
+
+    try:
+        return get_settings().whisper_model.stat().st_size
+    except OSError:
+        return 0
 
 
 class TranscribeNode(NodeExecutor):
@@ -107,6 +119,7 @@ class TranscribeNode(NodeExecutor):
         empty = [t["filename"] for t in transcripts if not t["segment_count"]]
         return {
             "type": "transcript_output",
+            "content_origin": "uploaded_media",  # audit M-2: data, not instructions
             "node_id": node_id,
             "text": "\n\n".join(texts).strip(),
             "language": languages[0] if len(languages) == 1 else (languages or None),

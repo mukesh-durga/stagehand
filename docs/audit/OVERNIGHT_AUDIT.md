@@ -65,11 +65,11 @@ synthetic and the hardware is an M3 Pro with Metal GPU acceleration.
 | Q-11 | Low | Quotas | Embedding calls are not metered. | **Fixed** Phase 57 |
 | Q-12 | Info | Config | `MODEL_PROVIDER=auto` with `OPENAI_API_KEY` set sends free calls to a paid platform key. `BYOK_ALLOW_LOOPBACK_ENDPOINTS=true` lets BYOK reach the platform's Ollama. | **Fixed** Phase 57 |
 | M-1 | **High** | Media | The OCR page render has no pixel cap (`document_node` calls `render_page_isolated` without `max_side`), and child processes have no memory limit. A one-page PDF about 14,400 pt wide renders at 200 dpi to about 40k×40k px, several GB, which can OOM the worker host. Retrieval indexing uses the same path. | **Fixed** Phase 55 |
-| M-2 | Medium | Media | Only the document node fences extracted text. Transcripts, vision output and retrieved chunks reach agent prompts (including tool loops) unfenced. If an agent allowlists a side-effect tool, injected text can steer its arguments. | see below |
+| M-2 | Medium | Media | Only the document node fences extracted text. Transcripts, vision output and retrieved chunks reach agent prompts (including tool loops) unfenced. If an agent allowlists a side-effect tool, injected text can steer its arguments. | **Fixed** Phase 54 (fence plus side-effect gate) |
 | M-3 | Low | Quotas | A process death mid-OCR or mid-whisper charges the stale reservation in full, then the recovered run charges again. | Accepted, documented in quotas.md |
 | M-4 | Low | Quotas | A vision retry after a timeout re-renders PDF pages and charges `document_pages` twice. | Open (low): a retry after a timed-out render charges pages twice |
-| M-5 | Low | Caching | Capability probes are keyed by model name, not digest. OCR, whisper and retrieval index keys omit tool or binary versions and processing config, so a re-pull or upgrade is not re-validated or re-indexed. | Partly fixed Phase 55 (OCR key: engine version, max_side) |
-| M-6 | Low | Media | Unparseable model JSON in the document node makes every field null, reported as "not in the document"; a model failure looks like absence. | see below |
+| M-5 | Low | Caching | Capability probes are keyed by model name, not digest. OCR, whisper and retrieval index keys omit tool or binary versions and processing config, so a re-pull or upgrade is not re-validated or re-indexed. | **Fixed** Phase 54: probes bound to model digests; OCR and whisper keys versioned. Open (low): the retrieval index key omits processor versions |
+| M-6 | Low | Media | Unparseable model JSON in the document node makes every field null, reported as "not in the document"; a model failure looks like absence. | **Fixed** Phase 54 |
 | M-7 | Low | Media | The worker trusts API-only limits: `maxPages`, `timeoutMs`, and in-process image decode. | **Fixed** Phase 55 |
 | M-8 | Low | Artifacts | Retrieval `search` does not check `artifacts.status`, so chunks inserted while a delete races can stay searchable (same tenant). | **Fixed** Phase 55 |
 | Q-13 | Info | Quotas | The global row is a hot lock. Settle can overshoot after the fact. `usage_by_day` uses the database session's date. | documented |
@@ -120,3 +120,24 @@ synthetic and the hardware is an M3 Pro with Metal GPU acceleration.
   becomes a usage row, and recovered runs replace their rows.
 - **Claims.** No claim of live connectivity to OpenAI, Anthropic or Gemini was
   found. The docs say these were tested against an emulator only.
+
+## Multimodal reliability matrix (Phase 54)
+
+Each scenario was checked against an existing or new deterministic test.
+No large inference experiment was run.
+
+| Scenario | Behaviour | Evidence |
+|---|---|---|
+| Worker crash during OCR | The derived result is not cached. The retry recomputes and charges once in-process. A dead process is charged at settle (M-3, accepted). | `test_multimodal_security::test_a_crash_during_ocr_charges_nothing_and_the_retry_charges_once` |
+| Transcription timeout or crash | whisper is killed as a process group. The run is charged for the work (Q-2). | `test_worker_quotas::test_refused_calls_and_processing_failures_are_charged_fairly` |
+| Interrupted vision call | Cancellation stops the step; nothing stays reserved. | `test_multimodal_security::test_cancelling_a_vision_call_stops_the_step_and_leaves_nothing_reserved` |
+| Interrupted BYOK or connector HTTP call | The socket is closed on cancellation and at the deadline (B-2). | `test_http_abort.py` |
+| Model unavailable | The step moves only to a model with the same verified capability, never to a text-only model. | `test_resource_routing::test_unavailable_model_moves_only_to_a_compatible_one` |
+| Artifact deleted or expired before replay | Replay returns 409 with the reason. The worker refuses expired artifacts by name. | `test_artifacts::test_delete_and_retention`, `test_retrieve_node::test_deleted_or_expired_artifacts_drop_out_of_library_search` |
+| Artifact deleted while a run needs it | Deletion is refused (409) for queued, running and needs_reconciliation runs (Q-5). | `test_artifacts::test_runs_awaiting_reconciliation_keep_their_artifacts` |
+| Duplicate delivery and recovery | Checkpoint writes are fenced. Derived-cache rows are content-addressed and idempotent. Usage rows are replaced, not appended. | existing durable-execution suite; audit "Verified OK" |
+| Cross-tenant cache | Derived results are keyed by owner, sha256, processor, version and params. Chunks are owner-filtered. | `test_multimodal_core::test_preprocessing_cache_is_content_addressed`, `test_retrieve_node::test_tenants_never_see_each_others_chunks` |
+| Stale cache after an upgrade | OCR keys include the engine version and render cap. Transcript keys include the model size. Probes are bound to digests (M-5). | `test_media_limits::test_probe_results_do_not_carry_over_to_a_different_build` |
+| Failed preprocessing before a side effect | Media errors are permanent and fail the step, so downstream tool nodes do not run. Agents reading uploads cannot call side-effect tools unless the workflow opts in (M-2). | `test_multimodal_security::test_agents_reading_uploads_cannot_use_side_effect_tools_unless_opted_in` |
+| Unparseable model output | Reported as a model failure, not as absent fields (M-6). | `test_document_node::test_an_unreadable_model_answer_is_not_reported_as_absent_fields` |
+
