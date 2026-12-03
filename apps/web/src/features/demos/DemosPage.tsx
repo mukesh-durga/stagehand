@@ -184,8 +184,8 @@ export function DemosPage() {
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <span className="eyebrow">Demonstrations</span>
-        <h1 className="text-2xl font-semibold tracking-tight">See the runtime work</h1>
+        <span className="index-label"><b>Observe</b><span aria-hidden="true">/</span>Demonstrations</span>
+        <h1 className="text-[1.7rem] font-semibold leading-tight tracking-[-0.03em]">See the runtime work</h1>
         <p className="max-w-3xl text-sm text-muted-foreground">
           Four guided demonstrations on the reference workflows. Live buttons run on this deployment with whatever provider the worker is configured
           for; with no model configured, the deterministic mock provider answers at no cost, so no paid provider is needed. Anything that would need to

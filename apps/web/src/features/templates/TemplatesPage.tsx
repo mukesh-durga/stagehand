@@ -1,3 +1,5 @@
+import { PageHeader } from "@/components/ui/page-header";
+import { WorkflowThumb } from "@/features/workflows/WorkflowThumb";
 import { AlertCircle, Copy, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -51,13 +53,9 @@ export function TemplatesPage() {
   );
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Templates</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Start from a predefined workflow. Cloning creates a new editable workflow.
-        </p>
-      </div>
+    <div className="mx-auto flex max-w-6xl flex-col gap-6">
+      <PageHeader section="Build" label="Templates" title="Templates"
+                  description="Start from a predefined workflow. Cloning creates a new editable workflow." />
 
       {error && (
         <div className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -71,17 +69,18 @@ export function TemplatesPage() {
           <Loader2 className="h-4 w-4 animate-spin" /> Loading templates…
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {templates.map((t) => (
-            <Card key={t.id}>
-              <CardHeader>
+            <Card key={t.id} className="flex flex-col overflow-hidden transition-[border-color,transform] duration-base hover:-translate-y-0.5 hover:border-border-strong">
+              <WorkflowThumb graph={t.graph} className="h-32 w-full border-b border-border" />
+              <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-base text-foreground">{t.name}</CardTitle>
                   {t.category && <Badge variant="muted">{t.category}</Badge>}
                 </div>
               </CardHeader>
-              <CardContent className="flex flex-col gap-3">
-                <p className="text-sm text-muted-foreground">{t.description}</p>
+              <CardContent className="flex flex-1 flex-col gap-3">
+                <p className="text-sm leading-relaxed text-muted-foreground">{t.description}</p>
                 {t.tags.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     {t.tags.map((tag) => (
@@ -94,8 +93,8 @@ export function TemplatesPage() {
                     ))}
                   </div>
                 )}
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">
+                <div className="mt-auto flex items-center justify-between pt-1">
+                  <span className="font-mono text-2xs text-subtle">
                     {t.graph.nodes.length} nodes · {t.graph.edges.length} edges
                   </span>
                   <Button

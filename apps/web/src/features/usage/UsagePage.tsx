@@ -77,9 +77,10 @@ export function UsagePage() {
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Usage</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+        <div className="flex flex-col gap-1.5">
+          <span className="index-label"><b>Operate</b><span aria-hidden="true">/</span>Usage</span>
+          <h1 className="text-[1.7rem] font-semibold leading-tight tracking-[-0.03em]">Usage</h1>
+          <p className="text-sm text-muted-foreground">
             Workflow run, model, and tool usage across this workspace.
           </p>
         </div>

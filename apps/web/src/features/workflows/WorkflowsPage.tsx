@@ -1,11 +1,16 @@
-import { AlertCircle, Loader2, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, Plus, Trash2, Workflow as WorkflowIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/loading";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState, ErrorState } from "@/components/ui/states";
 import { ApiError, deleteWorkflow, listWorkflows } from "@/lib/api";
 import type { Workflow } from "@/types";
+
+import { describeGraph, WorkflowThumb } from "./WorkflowThumb";
 
 export function WorkflowsPage() {
   const navigate = useNavigate();
@@ -47,79 +52,80 @@ export function WorkflowsPage() {
   );
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Workflows</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Design and manage your multi-agent workflows.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
+    <div className="mx-auto flex max-w-6xl flex-col gap-6">
+      <PageHeader
+        section="Build" label="Workflows" title="Workflows"
+        description="Design and manage your multi-agent workflows."
+        actions={<>
           <Button variant="outline" onClick={() => navigate("/templates")}>
             Start from template
           </Button>
           <Button onClick={() => navigate("/workflows/new")}>
             <Plus className="h-4 w-4" /> New workflow
           </Button>
-        </div>
-      </div>
+        </>}
+      />
 
-      {error && (
-        <div className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          <AlertCircle className="h-4 w-4" />
-          {error}
-        </div>
-      )}
+      {error && <ErrorState title="Workflows" message={error} />}
 
       {loading ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading workflows…
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" role="status" aria-label="Loading workflows">
+          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-56 rounded-xl" />)}
+          <span className="sr-only">Loading workflows…</span>
         </div>
       ) : workflows.length === 0 && !error ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>No workflows yet</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
-            Create your first workflow to get started.
-          </CardContent>
-        </Card>
+        <EmptyState
+          icon={<WorkflowIcon />}
+          title="No workflows yet"
+          description="Create your first workflow to get started, or clone a template and shape it on the canvas."
+          action={<div className="flex gap-2">
+            <Button onClick={() => navigate("/workflows/new")}><Plus className="h-4 w-4" /> New workflow</Button>
+            <Button variant="outline" onClick={() => navigate("/templates")}>Browse templates</Button>
+          </div>}
+        />
       ) : (
-        <div className="flex flex-col gap-3">
+        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {workflows.map((wf) => (
-            <Card key={wf.id}>
-              <div className="flex items-center justify-between p-5">
-                <div className="min-w-0">
-                  <div className="truncate font-medium">{wf.name}</div>
-                  <div className="truncate text-sm text-muted-foreground">
-                    {wf.description || "No description"}
+            <li key={wf.id}>
+              <Card className="group flex h-full flex-col overflow-hidden transition-[border-color,transform] duration-base hover:-translate-y-0.5 hover:border-border-strong">
+                <div onClick={() => navigate(`/workflows/${wf.id}/builder`)} className="cursor-pointer border-b border-border">
+                  <WorkflowThumb graph={wf.graph} className="h-32 w-full" />
+                </div>
+                <div className="flex flex-1 flex-col gap-2 p-4">
+                  <div className="min-w-0">
+                    <div className="truncate font-medium">{wf.name}</div>
+                    <div className="mt-0.5 line-clamp-2 min-h-[2.5rem] text-sm text-muted-foreground">
+                      {wf.description || "No description"}
+                    </div>
                   </div>
-                  <div className="mt-1 text-xs text-muted-foreground">
+                  <div className="font-mono text-2xs text-subtle">
                     {wf.graph.nodes.length} nodes · v{wf.current_version_number ?? 1}
+                    <span className="mx-1.5" aria-hidden="true">·</span>{describeGraph(wf.graph)}
+                  </div>
+                  <div className="mt-auto flex items-center justify-between gap-2 pt-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => navigate(`/workflows/${wf.id}/builder`)}
+                    >
+                      Open builder <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => void handleDelete(wf.id)}
+                      title="Delete workflow"
+                      aria-label={`Delete workflow ${wf.name}`}
+                      className="opacity-60 transition-opacity hover:opacity-100 focus-visible:opacity-100"
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => navigate(`/workflows/${wf.id}/builder`)}
-                  >
-                    Open builder
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => void handleDelete(wf.id)}
-                    title="Delete workflow"
-                  >
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
-                </div>
-              </div>
-            </Card>
+              </Card>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );

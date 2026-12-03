@@ -73,7 +73,10 @@ export function OpsPage() {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-xl font-semibold">Operations</h1>
+        <div className="flex flex-col gap-1.5">
+          <span className="index-label"><b>Operate</b><span aria-hidden="true">/</span>Operations</span>
+          <h1 className="text-[1.7rem] font-semibold leading-tight tracking-[-0.03em]">Operations</h1>
+        </div>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           your runs, last {data.window_hours}h · refreshes every 10s
           <Button size="sm" variant="outline" onClick={() => void load()}>

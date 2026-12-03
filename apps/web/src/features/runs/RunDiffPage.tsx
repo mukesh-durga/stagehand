@@ -128,21 +128,25 @@ export function RunDiffPage() {
         <Button size="icon" variant="ghost" onClick={() => navigate(`/runs/${runId}`)} title="Back">
           <ArrowLeft className="h-4 w-4" />
         </Button>
-        <div className="flex flex-1 items-center gap-6 text-sm">
-          <div>
-            <div className="eyebrow">Run A · baseline</div>
-            <button onClick={() => navigate(`/runs/${run_a.id}`)} className="font-mono hover:underline">
-              {run_a.id.slice(0, 8)}…
-            </button>{" "}
-            <RunStatusBadge status={run_a.status} />
+        <div className="flex flex-1 flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+          <div className="flex flex-col items-start gap-1">
+            <div className="index-label"><b className="!text-muted-foreground">Run A</b><span aria-hidden="true">/</span>baseline</div>
+            <span className="flex items-center gap-2">
+              <button onClick={() => navigate(`/runs/${run_a.id}`)} className="font-mono hover:underline">
+                {run_a.id.slice(0, 8)}…
+              </button>
+              <RunStatusBadge status={run_a.status} />
+            </span>
           </div>
-          <span className="text-muted-foreground">vs</span>
-          <div>
-            <div className="eyebrow">Run B · compared</div>
-            <button onClick={() => navigate(`/runs/${run_b.id}`)} className="font-mono hover:underline">
-              {run_b.id.slice(0, 8)}…
-            </button>{" "}
-            <RunStatusBadge status={run_b.status} />
+          <span className="rounded-full border border-border bg-surface px-2 py-0.5 font-mono text-2xs text-subtle">vs</span>
+          <div className="flex flex-col items-start gap-1">
+            <div className="index-label"><b>Run B</b><span aria-hidden="true">/</span>compared</div>
+            <span className="flex items-center gap-2">
+              <button onClick={() => navigate(`/runs/${run_b.id}`)} className="font-mono hover:underline">
+                {run_b.id.slice(0, 8)}…
+              </button>
+              <RunStatusBadge status={run_b.status} />
+            </span>
           </div>
         </div>
       </div>
@@ -183,6 +187,43 @@ export function RunDiffPage() {
         <ChangeCard title="Fallback" value={yesNo(summary.fallback_changed)} changed={summary.fallback_changed} />
         <ChangeCard title="Model/Tool" value={yesNo(summary.model_changed || summary.tool_changed)} changed={summary.model_changed || summary.tool_changed} />
       </div>
+
+      {/* Latency by node: A against B on one scale */}
+      {node_diffs.some((n) => n.latency_a_ms > 0 || n.latency_b_ms > 0) && (
+        <Card>
+          <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
+            <div className="flex flex-col gap-1">
+              <CardTitle>Latency by node</CardTitle>
+              <p className="text-xs text-subtle">Both runs on one scale. The step that moved the total is the one whose bars differ.</p>
+            </div>
+            <ul className="flex shrink-0 items-center gap-4 text-xs text-muted-foreground">
+              <li className="flex items-center gap-1.5"><span className="h-2 w-3 rounded-sm bg-muted-foreground/60" />Run A</li>
+              <li className="flex items-center gap-1.5"><span className="h-2 w-3 rounded-sm bg-violet" />Run B</li>
+            </ul>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            {(() => {
+              const max = Math.max(1, ...node_diffs.flatMap((n) => [n.latency_a_ms, n.latency_b_ms]));
+              return node_diffs.map((n) => (
+                <div key={n.node_id} className="grid grid-cols-[minmax(5rem,10rem)_1fr_5.5rem] items-center gap-3 text-xs">
+                  <span className="truncate font-mono text-foreground">{n.node_id}</span>
+                  <div className="flex flex-col gap-[3px]" role="img" aria-label={`${n.node_id}: run A ${n.latency_a_ms} ms, run B ${n.latency_b_ms} ms`}>
+                    <div className="h-2 overflow-hidden rounded-full bg-surface-overlay/60">
+                      <div className="h-full origin-left animate-bar-grow rounded-full bg-muted-foreground/60" style={{ width: `${(n.latency_a_ms / max) * 100}%`, minWidth: n.latency_a_ms > 0 ? 3 : 0 }} />
+                    </div>
+                    <div className="h-2 overflow-hidden rounded-full bg-surface-overlay/60">
+                      <div className="h-full origin-left animate-bar-grow rounded-full bg-violet" style={{ width: `${(n.latency_b_ms / max) * 100}%`, minWidth: n.latency_b_ms > 0 ? 3 : 0 }} />
+                    </div>
+                  </div>
+                  <span className={cn("text-right font-mono tabular-nums", n.latency_delta_ms === 0 ? "text-subtle" : n.latency_delta_ms < 0 ? "text-success" : "text-warning")}>
+                    {delta(n.latency_delta_ms)} ms
+                  </span>
+                </div>
+              ));
+            })()}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Node diff table */}
       <Card>

@@ -1,3 +1,4 @@
+import { StatusGlyph, toExecState } from "@/components/ui/status";
 import { AlertCircle, ChevronRight, History, Loader2, RefreshCw, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -82,11 +83,12 @@ export function RunsListPage() {
   const shown = runs.filter(FILTERS.find((f) => f.id === filter)!.match);
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-5">
+    <div className="mx-auto flex max-w-6xl flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Runs</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+        <div className="flex flex-col gap-1.5">
+          <span className="index-label"><b>Observe</b><span aria-hidden="true">/</span>Runs</span>
+          <h1 className="text-[1.7rem] font-semibold leading-tight tracking-[-0.03em]">Runs</h1>
+          <p className="text-sm text-muted-foreground">
             Every execution of your workflows, newest first. Open one to debug it.
           </p>
         </div>
@@ -158,9 +160,11 @@ export function RunsListPage() {
                   <Link
                     to={`/runs/${run.id}`}
                     title={run.id}
-                    className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors hover:bg-surface-raised/60 focus-visible:bg-surface-raised/60 focus-visible:outline-none md:grid-cols-[minmax(0,1fr)_8.5rem_5.5rem_6rem_6rem_1rem]"
+                    className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-2.5 transition-colors hover:bg-white/[0.035] focus-visible:bg-white/[0.05] focus-visible:outline-none md:grid-cols-[minmax(0,1fr)_8.5rem_5.5rem_6rem_6rem_1rem]"
                   >
-                    <div className="min-w-0">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <StatusGlyph state={run.status === "completed" && run.recovered ? "recovered" : toExecState(run.status)} />
+                      <div className="min-w-0">
                       <div className="flex min-w-0 items-center gap-2">
                         <span className="truncate text-sm font-medium">
                           {names[run.workflow_id] ?? "Workflow"}
@@ -175,6 +179,7 @@ export function RunsListPage() {
                       <div className="mt-0.5 flex min-w-0 items-center gap-2 font-mono text-2xs text-subtle">
                         <span>{run.id.slice(0, 8)}</span>
                         {reason && <span className="truncate text-muted-foreground">· {reason}</span>}
+                      </div>
                       </div>
                     </div>
                     <div className="justify-self-end md:justify-self-start"><RunStatusBadge status={run.status} /></div>
