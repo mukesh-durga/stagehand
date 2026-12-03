@@ -52,7 +52,7 @@
 | 56 BYOK | done (B-1..B-10, Q-10) | 9d20595 |
 | 57 quotas | done | 42c2f7d |
 | 58 scheduling | done (num_ctx, keep_alive, output cap, memory gate) | see git log |
-| 59 ClickHouse | 59a spill/drain/breaker done; memory profile pending | 5ac754a |
+| 59 ClickHouse | 59a spill (5ac754a) + retention + incident doc (docs/clickhouse-stability.md): uncommitted then committed with 60 | |
 | 60 deploy profile | pending | |
 | 61 public security | pending | |
 | 62 UI integration | pending | |
@@ -75,3 +75,13 @@
 - Phase 56 (BYOK): B-1 base_url in AAD, B-2 cancel/deadline for BYOK HTTP, B-3 spend limit always on plus Gemini thoughts, B-4 per-attempt revocation, B-5 per-candidate fallback, B-6 localhost. names, B-7 OpenAI reasoning params, B-8, B-9 scrub-then-truncate plus AIza pattern, B-10.
 - Phase 57 (quotas): Q-1 worker charge_class, Q-2 audio duration bound and charging on failure, Q-3 judge quota, Q-10 refused call settles 0, Q-11 embedding metering, M-3 recovery double charge, M-4.
 - Phase 54 (reliability): M-2 fence media-derived input, M-5 cache/probe keys, M-6 unparseable vs absent.
+
+### Phase 60/61 decisions (recorded before compaction)
+- Oracle official page (read 2026-12-03): A1 = 2 OCPU / 12 GB (1,500 OCPU-h, 9,000 GB-h per month), 200 GB block storage; idle instances are reclaimed if over 7 days p95 CPU < 20%, network < 20% and memory < 20%.
+- Vercel external rewrites: WebSocket, body-size limit and Set-Cookie forwarding are NOT stated in the docs. CDN origin timeout is 120 s (changelog). These must be verified on a preview deployment.
+- Auth design: the access token travels in the Authorization header (memory/localStorage); only /auth/refresh and /auth/logout use the HttpOnly refresh cookie (SameSite=Lax, path /auth). On *.vercel.app (a public suffix), a separate API host is cross-site, so the Lax cookie is not sent.
+  - Plan: a Vercel rewrite /api/(.*) -> https://API_HOST/$1, making /api same-origin. Make the cookie path configurable (COOKIE_PATH=/api/auth).
+  - WebSocket goes direct to wss://API_HOST (token in the subprotocol, no cookie).
+  - Optional VITE_UPLOAD_BASE_URL sends uploads direct with the bearer token, if the rewrite refuses bodies of 10 MB.
+- Running dev stagehand-postgres and redis are still published on 0.0.0.0 (containers created before the 127.0.0.1 compose change). Recommend recreating them; not done tonight.
+- The free-tier profile from Phase 52 disabled ClickHouse; the new cloud profile (docker-compose.cloud.yml) keeps it, as tonight's brief requires.

@@ -169,6 +169,8 @@ class Settings(BaseSettings):
     # Phase 59: when a ClickHouse insert fails, write the batch to Postgres
     # trace_event_spill (drained back later) instead of dropping it.
     trace_spill_enabled: bool = True
+    # Days of trace history to keep (ClickHouse TTL; 0 = keep everything).
+    trace_retention_days: int = 0
     trace_retry_buffer_events: int = 20_000
     trace_spill_drain_interval_s: float = 30.0
     # Connectors (Phase 25): JSON file of configured connections, plugin

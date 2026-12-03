@@ -81,6 +81,20 @@ def get_clickhouse() -> Client:
 
 def ensure_trace_table(client: Client) -> None:
     client.command(CREATE_TRACE_TABLE)
+    apply_retention(client)
+
+
+def apply_retention(client: Client, days: int | None = None) -> bool:
+    """TRACE_RETENTION_DAYS > 0: ClickHouse drops trace rows older than that
+    during merges (Phase 59). 0 (the default) keeps everything, so existing
+    local data is never removed by an upgrade."""
+    from worker.config import get_settings
+
+    days = get_settings().trace_retention_days if days is None else days
+    if days <= 0:
+        return False
+    client.command(f"ALTER TABLE {TRACE_TABLE} MODIFY TTL toDateTime(timestamp) + INTERVAL {int(days)} DAY")
+    return True
 
 
 def utc_aware(ts: datetime) -> datetime:

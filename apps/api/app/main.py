@@ -85,6 +85,13 @@ def run_maintenance(max_passes: int = 20) -> dict[str, int]:
                 break
         with SessionLocal() as db:
             totals["ledger_pruned"] = quota_ledger.prune(db)
+            days = get_settings().trace_retention_days
+            if days > 0:  # Postgres trace history (free-tier fallback store)
+                from sqlalchemy import text
+
+                totals["traces_pruned"] = db.execute(text(
+                    "DELETE FROM trace_events_pg WHERE timestamp < now() - make_interval(days => :d)"),
+                    {"d": days}).rowcount or 0
             db.commit()
         if any(totals.values()):
             logger.info("maintenance: %s", totals)

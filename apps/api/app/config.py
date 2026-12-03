@@ -254,6 +254,9 @@ class Settings(BaseSettings):
     # Retention and quota-ledger pruning run at start-up and then every N
     # seconds in a background thread of each API process (0 = start-up only).
     retention_interval_seconds: int = 900
+    # Days of Postgres-stored trace history to keep (TRACE_STORAGE=postgres;
+    # 0 = keep everything). ClickHouse applies the same value as a TTL.
+    trace_retention_days: int = 0
     # Untrusted PDFs are inspected in a child process with this time limit.
     media_probe_timeout_s: float = 20.0
     upload_rate_limit_per_minute: int = 30

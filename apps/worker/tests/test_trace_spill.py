@@ -209,3 +209,19 @@ def test_spill_to_postgres_then_drain_back(spill_rows: list[str]) -> None:
 def test_postgres_sink_rejects_unknown_tables() -> None:
     with pytest.raises(ValueError):
         PostgresSink(engine, table="users; drop table x")
+
+
+def test_trace_retention_is_opt_in() -> None:
+    from worker.clickhouse import apply_retention
+
+    class Client:
+        def __init__(self) -> None:
+            self.commands: list[str] = []
+
+        def command(self, sql: str) -> None:
+            self.commands.append(sql)
+
+    c = Client()
+    assert apply_retention(c, 0) is False and c.commands == []  # default: keep everything
+    assert apply_retention(c, 30) is True
+    assert c.commands == ["ALTER TABLE trace_events MODIFY TTL toDateTime(timestamp) + INTERVAL 30 DAY"]
