@@ -30,17 +30,26 @@ commits, one per phase; no push, merge or deploy.
 
 | Phase | Scope | Status | Commit |
 |---|---|---|---|
-| 69 | Inspection: service check, baseline captures (`docs/design-review/multimodal-refinement/before`), findings | done | see git log |
-| 70 | Shared kit: modality vocabulary (icons, labels), `ConfirmDialog`, capability chips, motion additions | pending | |
-| 71 | Builder: media node cards, typed connections, compatibility feedback, run-files dialog | pending | |
-| 72 | Files page: workspace layout, search, storage, retention, states | pending | |
-| 73 | Models and providers: sections, capability matrix, connection cards | pending | |
-| 74 | Usage and quota: who pays, reset, exhaustion actions | pending | |
+| 69 | Inspection: service check, baseline captures (`docs/design-review/multimodal-refinement/before`), findings | done | 0df3675 |
+| 70 | Shared kit: modality vocabulary (icons, labels), `ConfirmDialog`, capability chips, motion additions | done | 12f95ea |
+| 71 | Builder: media node cards, typed connections, compatibility feedback, run-files dialog | done | f47afdb |
+| 72 | Files page: workspace layout, search, storage, retention, states | done | 8dfa723 |
+| 73 | Models and providers: sections, capability matrix, connection cards | done | 342c845 |
+| 74 | Usage and quota: who pays, reset, exhaustion actions | done | 5b9f28a |
 | 75 | Run debugger: media outputs, evidence, transcript, retrieval, routing decisions | pending | |
 | 76 | Landing page: multimodal positioning, hero inputs, capability section | pending | |
 | 77 | Demos page: multimodal demonstrations with recorded evidence | pending | |
 | 78 | Public asset inventory | pending | |
 | 79 | Final validation, screenshots, deliverables, handoff | pending | |
+
+## Notes for resuming
+
+- Review account: scratchpad `refine-account.txt` (+ `.state.json` with workflow and run ids). Seed script: scratchpad `seed_refine.py <account> <steps>` (steps: account files cred A C B D; B and D need the 3.2 GB vision model and are not run yet).
+- Captures: `cd apps/web && node scripts/capture-multimodal.mjs --out <dir> --account <file> --state <file>.state.json [--only a,b] [--viewports desktop]`, always through the lock. `scripts/_zoom.mjs` is a local-only scratch helper (git-excluded).
+- Unit tests: `npm --prefix apps/web test` (not `npx vitest run`, which also collects the Playwright specs).
+- `e2e/multimodal.spec.ts` was updated for the styled dialogs but has NOT been run yet: run it in Phase 79 (`npx playwright test multimodal.spec`, lock, workers=1).
+- Test anchors that must survive in the debugger (`e2e/real-multimodal.spec.ts`): node detail contains "image understanding: verified", "runbooks.pdf, page 2", "page 1", "whisper.cpp".
+- Still to do after Phase 77: update `docs/design-system.md`, `docs/design-review/motion.md`, README screenshots; after-captures into `docs/design-review/multimodal-refinement/after`; landing preview image `public/previews/multimodal.jpg`.
 
 ## Environment notes
 
