@@ -275,9 +275,9 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 
 ## Exact next task
 
-All phases are complete. What remains is the final report and the positioning
-update (README "distributed multimodal AI agent runtime"). The positioning is
-justified by the Phase 48 and 51 real runs.
+None. Phases 39–52 are complete, and the final report is
+`docs/multimodal/README.md`. Public deployment is waiting on separate
+authorization; see `docs/deployment/free-tier.md`. Nothing has been pushed.
 
 Phase 52 notes:
 - Worker image: Tesseract and whisper.cpp v1.9.5.

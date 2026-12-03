@@ -12,7 +12,7 @@ export type WorkflowNodeType =
   | "transcribe"
   | "retrieve";
 
-/** Which models a step may use (Phase 45c; docs/multimodal/routing.md). */
+/** Which models a step may use (Phase 45c; docs/multimodal/README.md). */
 export type ResourceMode = "free_only" | "byok_only" | "auto";
 
 export type ModelPolicy = "cheap" | "strong" | "adaptive";

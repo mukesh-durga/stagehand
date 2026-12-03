@@ -1,7 +1,8 @@
 # Stagehand
 
-**An LLM workflow runtime with durable execution, execution tracing and
-adaptive model routing.**
+**A distributed multimodal AI agent runtime: durable execution, execution
+tracing and adaptive model routing for workflows that read documents, images
+and speech, on free local models or your own provider key.**
 
 Teams that put multi-step LLM agents into production hit the same problems:
 
@@ -26,6 +27,8 @@ learns, per step, when a smaller model is good enough.
 | Conditional routing | Router nodes with a validated JSON condition language; skip propagation; checkpointed decisions | [router.md](docs/router.md) |
 | Adaptive model routing | UCB1 per workflow step, rewarded by reference-based evaluations; evaluated on real local models | [evals.md](docs/evals.md) |
 | Observability | Live trace over WebSocket (resumable, de-duplicated, gap-reporting; [live-tracing.md](docs/live-tracing.md)), run explanations and execution summary, batched trace history (ClickHouse or Postgres), Prometheus metrics, ops dashboard, runbooks | [observability.md](docs/observability.md) |
+| Multimodal steps | Vision (qwen2.5vl:3b), documents (native, OCR or vision, with page evidence), speech-to-text (whisper.cpp; transcription only), retrieval with citations (nomic-embed-text); capability-verified model selection, never a silent text fallback | [multimodal/README.md](docs/multimodal/README.md), [workflows/multimodal.md](docs/workflows/multimodal.md) |
+| Free tier, own keys, self-host | Daily quotas with atomic reservations (429 with reset time and options); sealed personal provider keys the API cannot read; resource modes free_only / byok_only / auto; Docker Compose self-hosting | [quotas.md](docs/multimodal/quotas.md), [multimodal/security.md](docs/multimodal/security.md), [deployment/free-tier.md](docs/deployment/free-tier.md) |
 | Multi-tenancy & hardening | Ownership on every resource (404 for foreign ids), rate limits, size limits, secret redaction | [security.md](docs/security.md) |
 
 Architecture, diagrams and trade-offs: [docs/architecture.md](docs/architecture.md).
