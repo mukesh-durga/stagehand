@@ -34,6 +34,34 @@ learns, per step, when a smaller model is good enough.
 Architecture, diagrams and trade-offs: [docs/architecture.md](docs/architecture.md).
 Reference workflows, executed for real: [docs/workflows/](docs/workflows/).
 
+### Screenshots
+
+These are actual screens of the app running locally (captured by the
+browser tests).
+
+| | |
+|---|---|
+| ![Builder with a live run](docs/release/screenshots/05-builder-live-run.jpg) | ![Run debugger](docs/release/screenshots/06-run-debugger-graph.jpg) |
+| Builder: a run streaming onto the canvas | Run debugger: graph, node timeline and trace |
+| ![Document step with page evidence](docs/release/screenshots/multimodal-run-document-event.jpg) | ![Files](docs/release/screenshots/multimodal-files.jpg) |
+| A document step's trace on a real run | Uploaded files: previews, limits, retention |
+| ![Transcript on a real local model](docs/release/screenshots/real-transcript.jpg) | ![Adaptive routing](docs/release/screenshots/09-routing.jpg) |
+| Speech transcript (whisper.cpp, local) | Adaptive routing statistics |
+
+## Run it
+
+| Goal | Where |
+|---|---|
+| Local install (Docker for Postgres, Redis and ClickHouse; Python; Node) | [Local setup](#local-setup) below |
+| Real local models (Ollama, Tesseract, whisper.cpp; all free) | `scripts/dev_stack.sh start` and [release/REAL_INFERENCE.md](docs/release/REAL_INFERENCE.md); the hosted model set is `qwen2.5:0.5b`, `qwen2.5:3b`, `qwen2.5vl:3b`, `nomic-embed-text` |
+| Use your own provider key (BYOK) | Models and providers page in the app; keys are sealed with a public key the API cannot open: [multimodal/security.md](docs/multimodal/security.md) |
+| Free-tier quotas and what happens when they run out | [multimodal/quotas.md](docs/multimodal/quotas.md) |
+| Self-host everything | [deployment/self-hosting.md](docs/deployment/self-hosting.md) |
+| One small ARM64 VM (Oracle Always Free target) | [deployment/cloud.md](docs/deployment/cloud.md), `docker-compose.cloud.yml`; **prepared, not deployed** |
+| ClickHouse trace analytics, retention and outage behaviour | [clickhouse-stability.md](docs/clickhouse-stability.md), [observability.md](docs/observability.md) |
+| Demonstration workflows | the Demos page, [docs/workflows/](docs/workflows/), `apps/worker/demos/` |
+| Browser tests by category (mock, fault injection, real models, multimodal) | [e2e.md](docs/e2e.md) |
+
 ## Measured results
 
 Everything below was measured locally on an Apple M3 Pro. There is no
@@ -79,14 +107,56 @@ production or customer data; full methodology and caveats are in
   A first round-robin design made things worse and was replaced; both are
   in [scalability.md](docs/scalability.md#phase-28-queue-lanes-the-request-gate-and-the-admission-lock).
 
+- **Multimodal pipeline on real local models** (synthetic test data with
+  exact references, this laptop):
+  - OCR character error rate 0.0028;
+  - speech word error rate 0.02;
+  - retrieval hit@1 1.0 (9 queries);
+  - vision questions 5/6;
+  - invoice fields 24/24 per mode with page evidence, none fabricated.
+
+  The data is synthetic and clean, so this shows the pipeline works; it does
+  not predict accuracy on real scans or recordings
+  ([multimodal/README.md](docs/multimodal/README.md)).
+
+## Security boundaries
+
+- **Tenancy.** Every resource is owner-scoped (foreign ids answer 404).
+  Sessions use a short-lived bearer token plus an HttpOnly refresh cookie,
+  CSRF and Origin checks. There is a strict Content-Security-Policy.
+- **Provider keys.** Keys are sealed per user and bound to provider and
+  endpoint. They are redacted from traces and logs, and never sent to the
+  browser after saving.
+- **Uploaded content is data.** Files are checked by content and capped by
+  size, pages and duration. Their text reaches models inside an "untrusted
+  content" fence. Tools with side effects are refused on uploaded content
+  unless a workflow opts in. Processors run as time- and memory-limited
+  subprocesses.
+- **Spending.** Per-user and global daily quotas are reserved atomically.
+  There are per-run budgets, and platform-paid inference is off by default.
+- **Public access.** Sign-up can be invite-only with a user cap. Only the
+  reverse proxy is exposed in the cloud profile.
+- **What is missing:** an independent penetration test, MFA and email
+  verification, and plugin sandboxing.
+
+  Details: [security.md](docs/security.md).
+
 ## Limitations
 
 - **Small-scale measurements.** One machine, mock latency for the infrastructure
   benchmarks, small evaluation sets.
 - **CI** is defined (`.github/workflows/ci.yml`) and passes locally via
   `scripts/ci_local.sh`, but has not run on GitHub yet.
-- **Not deployed publicly; not independently security-audited.** The release
-  candidate review lists what remains:
+- **Deployment.** The public site (https://stagehand-omega.vercel.app) still
+  runs an older mock-AI demo build. The real-model cloud profile is prepared
+  but not deployed ([upgrade-runbook.md](docs/deployment/upgrade-runbook.md)).
+  It has not run on real ARM64 cloud hardware, and CPU-only inference
+  latency there is unmeasured.
+- **Shared development machine.** Docker images were not rebuilt in the last
+  round. The processor memory limit is enforced on Linux only, so it is not
+  exercised by the macOS test run.
+- **Not independently security-audited.** The release candidate review lists
+  what remains:
   - [release-readiness.md](docs/release-readiness.md);
   - [benchmark limitations](docs/release/benchmark-limitations.md).
 - **Integrations** are demonstrated against local mock systems only.
@@ -406,7 +476,15 @@ Without these settings the deterministic mock provider is used (no keys needed).
 
 ## Production deployment
 
-Stagehand is **local-first** but deployment-ready. The reference topology:
+**Current plan (Phase 60/66):** the whole backend on one Always Free ARM64 VM
+(API, worker, Postgres, Redis, ClickHouse, Ollama, Tesseract, whisper.cpp
+behind Caddy), with the existing Vercel project in front through a same-origin
+`/api` rewrite. See [deployment/cloud.md](docs/deployment/cloud.md) and
+[deployment/upgrade-runbook.md](docs/deployment/upgrade-runbook.md).
+Expected cost is $0. Nothing has been provisioned.
+
+The earlier multi-provider reference topology (still valid, not free with
+real models):
 
 | Component | Host |
 |---|---|
