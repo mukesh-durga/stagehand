@@ -528,7 +528,8 @@ export function ProvidersPage() {
             Ollama on the same machine; you choose the limits. See{" "}
             <code className="text-foreground">docs/deployment/self-hosting.md</code>.
           </p>
-          <pre className="overflow-x-auto rounded-md border border-border bg-surface-raised px-3 py-2 font-mono text-xs text-foreground">
+          <pre tabIndex={0} role="region" aria-label="Self-hosting commands"
+               className="overflow-x-auto rounded-md border border-border bg-surface-raised px-3 py-2 font-mono text-xs text-foreground">
 {`git clone <your fork> && cd stagehand
 cp .env.example .env        # set secrets; never commit .env
 docker compose --profile app up -d`}

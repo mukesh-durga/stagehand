@@ -57,6 +57,8 @@ const PAGES = [
   ["demos", "/demos", true],
   ["ops", "/ops", true],
   ["usage", "/usage", true],
+  ["files", "/files", true],
+  ["providers", "/settings/providers", true],
   ["settings", "/settings", true],
 ].filter(Boolean);
 

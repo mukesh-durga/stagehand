@@ -1,0 +1,246 @@
+{
+  "measuredAt": "2026-12-03T09:45:00.027Z",
+  "tool": "axe-core via @axe-core/playwright, tags wcag2a wcag2aa wcag21a wcag21aa",
+  "pagesChecked": 34,
+  "pagesWithViolations": 0,
+  "results": [
+    {
+      "page": "landing",
+      "viewport": "desktop",
+      "route": "/",
+      "rulesPassed": 31,
+      "violations": []
+    },
+    {
+      "page": "signin",
+      "viewport": "desktop",
+      "route": "/signin",
+      "rulesPassed": 23,
+      "violations": []
+    },
+    {
+      "page": "signup",
+      "viewport": "desktop",
+      "route": "/signup",
+      "rulesPassed": 23,
+      "violations": []
+    },
+    {
+      "page": "dashboard",
+      "viewport": "desktop",
+      "route": "/dashboard",
+      "rulesPassed": 27,
+      "violations": []
+    },
+    {
+      "page": "workflows",
+      "viewport": "desktop",
+      "route": "/workflows",
+      "rulesPassed": 18,
+      "violations": []
+    },
+    {
+      "page": "templates",
+      "viewport": "desktop",
+      "route": "/templates",
+      "rulesPassed": 17,
+      "violations": []
+    },
+    {
+      "page": "builder",
+      "viewport": "desktop",
+      "route": "/workflows/8b8f0a9f-9037-4c8f-a0c2-eb576bc85595/builder",
+      "rulesPassed": 25,
+      "violations": []
+    },
+    {
+      "page": "runs",
+      "viewport": "desktop",
+      "route": "/runs",
+      "rulesPassed": 21,
+      "violations": []
+    },
+    {
+      "page": "run-debugger",
+      "viewport": "desktop",
+      "route": "/runs/7ca321ca-a74f-420a-b98e-9e7892e1b5f6",
+      "rulesPassed": 28,
+      "violations": []
+    },
+    {
+      "page": "run-diff",
+      "viewport": "desktop",
+      "route": "/runs/d6475897-0093-49ea-9d46-d5a31c98be12/diff/7ca321ca-a74f-420a-b98e-9e7892e1b5f6",
+      "rulesPassed": 26,
+      "violations": []
+    },
+    {
+      "page": "routing",
+      "viewport": "desktop",
+      "route": "/routing",
+      "rulesPassed": 30,
+      "violations": []
+    },
+    {
+      "page": "demos",
+      "viewport": "desktop",
+      "route": "/demos",
+      "rulesPassed": 19,
+      "violations": []
+    },
+    {
+      "page": "ops",
+      "viewport": "desktop",
+      "route": "/ops",
+      "rulesPassed": 21,
+      "violations": []
+    },
+    {
+      "page": "usage",
+      "viewport": "desktop",
+      "route": "/usage",
+      "rulesPassed": 28,
+      "violations": []
+    },
+    {
+      "page": "files",
+      "viewport": "desktop",
+      "route": "/files",
+      "rulesPassed": 23,
+      "violations": []
+    },
+    {
+      "page": "providers",
+      "viewport": "desktop",
+      "route": "/settings/providers",
+      "rulesPassed": 26,
+      "violations": []
+    },
+    {
+      "page": "settings",
+      "viewport": "desktop",
+      "route": "/settings",
+      "rulesPassed": 17,
+      "violations": []
+    },
+    {
+      "page": "landing",
+      "viewport": "mobile",
+      "route": "/",
+      "rulesPassed": 31,
+      "violations": []
+    },
+    {
+      "page": "signin",
+      "viewport": "mobile",
+      "route": "/signin",
+      "rulesPassed": 21,
+      "violations": []
+    },
+    {
+      "page": "signup",
+      "viewport": "mobile",
+      "route": "/signup",
+      "rulesPassed": 21,
+      "violations": []
+    },
+    {
+      "page": "dashboard",
+      "viewport": "mobile",
+      "route": "/dashboard",
+      "rulesPassed": 27,
+      "violations": []
+    },
+    {
+      "page": "workflows",
+      "viewport": "mobile",
+      "route": "/workflows",
+      "rulesPassed": 18,
+      "violations": []
+    },
+    {
+      "page": "templates",
+      "viewport": "mobile",
+      "route": "/templates",
+      "rulesPassed": 17,
+      "violations": []
+    },
+    {
+      "page": "builder",
+      "viewport": "mobile",
+      "route": "/workflows/8b8f0a9f-9037-4c8f-a0c2-eb576bc85595/builder",
+      "rulesPassed": 25,
+      "violations": []
+    },
+    {
+      "page": "runs",
+      "viewport": "mobile",
+      "route": "/runs",
+      "rulesPassed": 21,
+      "violations": []
+    },
+    {
+      "page": "run-debugger",
+      "viewport": "mobile",
+      "route": "/runs/7ca321ca-a74f-420a-b98e-9e7892e1b5f6",
+      "rulesPassed": 27,
+      "violations": []
+    },
+    {
+      "page": "run-diff",
+      "viewport": "mobile",
+      "route": "/runs/d6475897-0093-49ea-9d46-d5a31c98be12/diff/7ca321ca-a74f-420a-b98e-9e7892e1b5f6",
+      "rulesPassed": 26,
+      "violations": []
+    },
+    {
+      "page": "routing",
+      "viewport": "mobile",
+      "route": "/routing",
+      "rulesPassed": 30,
+      "violations": []
+    },
+    {
+      "page": "demos",
+      "viewport": "mobile",
+      "route": "/demos",
+      "rulesPassed": 19,
+      "violations": []
+    },
+    {
+      "page": "ops",
+      "viewport": "mobile",
+      "route": "/ops",
+      "rulesPassed": 22,
+      "violations": []
+    },
+    {
+      "page": "usage",
+      "viewport": "mobile",
+      "route": "/usage",
+      "rulesPassed": 28,
+      "violations": []
+    },
+    {
+      "page": "files",
+      "viewport": "mobile",
+      "route": "/files",
+      "rulesPassed": 24,
+      "violations": []
+    },
+    {
+      "page": "providers",
+      "viewport": "mobile",
+      "route": "/settings/providers",
+      "rulesPassed": 26,
+      "violations": []
+    },
+    {
+      "page": "settings",
+      "viewport": "mobile",
+      "route": "/settings",
+      "rulesPassed": 17,
+      "violations": []
+    }
+  ]
+}

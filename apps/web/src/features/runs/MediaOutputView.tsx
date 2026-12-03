@@ -66,7 +66,8 @@ function DocumentView({ out }: { out: Obj }) {
       )}
       {Array.isArray(out.conflicts) && out.conflicts.length > 0 && (
         <Section title="Readers disagreed">
-          <pre className="overflow-x-auto rounded-md bg-surface-raised p-2 font-mono text-2xs">{JSON.stringify(out.conflicts, null, 2)}</pre>
+          <pre tabIndex={0} role="region" aria-label="Reader disagreements"
+               className="overflow-x-auto rounded-md bg-surface-raised p-2 font-mono text-2xs">{JSON.stringify(out.conflicts, null, 2)}</pre>
         </Section>
       )}
     </>
@@ -121,7 +122,8 @@ function VisionView({ out }: { out: Obj }) {
         {out.resource ? <Badge variant={out.resource === "byok" ? "violet" : "muted"}>{out.resource === "byok" ? "your key" : "hosted"}</Badge> : null}
       </div>
       {isObj(out.json) ? (
-        <pre className="overflow-x-auto rounded-md bg-surface-raised p-2 font-mono text-2xs">{JSON.stringify(out.json, null, 2)}</pre>
+        <pre tabIndex={0} role="region" aria-label="Vision answer (JSON)"
+             className="overflow-x-auto rounded-md bg-surface-raised p-2 font-mono text-2xs">{JSON.stringify(out.json, null, 2)}</pre>
       ) : (
         <p className="whitespace-pre-wrap text-xs">{fmt(out.text)}</p>
       )}

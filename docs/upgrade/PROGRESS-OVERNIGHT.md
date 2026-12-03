@@ -58,10 +58,10 @@
 | 62 UI integration | done: confirmations, a11y fixes, uploaded-content provenance; refinement list in docs/design-review/phase62-ui-integration.md. Browser suite not yet run (Phase 64) | 83407cd |
 | 63 dependencies | done: pip-audit clean (API, worker), npm prod 0; dev 8→0 (vite 7.3.8, vitest 4.1.12, playwright 1.65.2); CSP fixes (relative /api base, blob: media); container rebuild deferred with commands | 77c2b8f |
 | 64 perf/test isolation | done (887c479 + follow-up): Files paging defect fixed; explicit e2e category scripts; vite-node pinned; E2E_REAL_MODEL conflict fixed (analysis.spec judge-aware); isolation re-checked (stagehand_e2e, Redis DB 13 on stagehand-redis, ports 8012/5174); lazy thumbnails; bundle re-measured. Browser: 7 passed, 1 skipped (real-multimodal, opt-in); analysis with E2E_REAL_MODEL 1 passed | see git log |
-| 65 product journey | pending | |
-| 66 validation | pending | |
-| 67 runbook | pending | |
-| 68 presentation and freeze | pending | |
+| 65 final verification | done: docs/upgrade/VERIFICATION-OVERNIGHT.md (API 428, worker 586+6 skipped, web 90, browser 38+6 skipped, a11y 0/34 after fix, smoke inference) | see git log |
+| 66 upgrade preparation | runbook docs/deployment/upgrade-runbook.md (live site inventory read-only: old build, Render hosted demo, Upstash Redis gone) | |
+| 67 repository presentation | pending | |
+| 68 handoff and freeze | pending | |
 
 ## Lock activity log
 
@@ -73,6 +73,14 @@
 | 04:31 | Playwright analysis with E2E_REAL_MODEL (mock workers, no inference) | 0 s | ~20 s |
 | 04:32 | trace-scale render benchmark (load average 8 at start: noisy) | 0 s | ~40 s |
 | 04:35 | Playwright Files tests incl. new paging test; 47% memory free | 0 s | ~25 s |
+| 04:37 | API pytest full suite | 0 s | ~30 s |
+| 04:38 | worker pytest full suite; 34% free | 0 s | ~80 s |
+| 04:40 | web production build | 0 s | ~3 s |
+| 04:40 | Playwright full mock suite, workers=1 (background) | 0 s | ~2.5 min |
+| 04:45 | real-inference smoke qwen2.5:0.5b, run + replay; 41% free | 0 s | ~5 s |
+| 04:46 | axe sweep 34 pages/widths; re-run after fix | 0 s | ~2 min each |
+| 04:50 | media processor smoke (Tesseract, whisper.cpp); 45% free | 0 s | ~2 s |
+| 04:51 | Playwright multimodal spec with screenshots | 0 s | ~25 s |
 
 ## Notes per phase
 
