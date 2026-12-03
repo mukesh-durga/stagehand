@@ -20,7 +20,7 @@ function Metric({ title, value, hint }: { title: string; value: React.ReactNode;
     <div className="flex min-w-0 flex-col gap-1 px-5 py-4">
       <dt className="text-xs text-muted-foreground">{title}</dt>
       <dd className="font-mono text-2xl font-medium tabular-nums tracking-tight text-foreground">{value}</dd>
-      {hint && <span className="text-2xs text-subtle">{hint}</span>}
+      {hint && <dd className="text-2xs text-subtle">{hint}</dd>}
     </div>
   );
 }
@@ -164,7 +164,7 @@ export function UsagePage() {
             <CardHeader>
               <CardTitle>Usage events ({events.length})</CardTitle>
             </CardHeader>
-            <CardContent className="overflow-auto">
+            <CardContent className="overflow-auto" tabIndex={0} role="region" aria-label="Usage events">
               {events.length === 0 ? (
                 <span className="text-sm text-muted-foreground">
                   No usage yet. Run a workflow, then click “Backfill usage”.

@@ -50,7 +50,7 @@ export const CallsPanel = memo(function CallsPanel({ events, states, runStart, o
           {models.length === 0 ? (
             <p className="px-5 pb-5 text-sm text-subtle">No model calls in this run.</p>
           ) : (
-            <div className="max-h-[360px] overflow-auto">
+            <div className="max-h-[360px] overflow-auto" tabIndex={0}>
               <Table>
                 <THead>
                   <TR><TH>At</TH><TH>Node</TH><TH>Model</TH><TH className="text-right">Tokens in/out</TH><TH className="text-right">Cost</TH><TH className="text-right">Latency</TH></TR>
@@ -97,7 +97,7 @@ export const CallsPanel = memo(function CallsPanel({ events, states, runStart, o
           {tools.length === 0 ? (
             <p className="px-5 pb-5 text-sm text-subtle">No tool calls in this run.</p>
           ) : (
-            <div className="max-h-[360px] overflow-auto">
+            <div className="max-h-[360px] overflow-auto" tabIndex={0}>
               <Table>
                 <THead>
                   <TR><TH>At</TH><TH>Node</TH><TH>Tool</TH><TH>Outcome</TH><TH className="text-right">Latency</TH></TR>

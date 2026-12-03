@@ -37,7 +37,7 @@ export function CheckpointsPanel({
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Checkpoints">
           <table className="w-full text-left text-xs">
             <thead className="text-muted-foreground">
               <tr>

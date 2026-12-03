@@ -230,7 +230,7 @@ export function RunDiffPage() {
         <CardHeader>
           <CardTitle>Node comparison ({node_diffs.length})</CardTitle>
         </CardHeader>
-        <CardContent className="overflow-auto">
+        <CardContent className="overflow-auto" tabIndex={0}>
           <table className="w-full text-left text-xs">
             <thead className="text-muted-foreground">
               <tr className="border-b border-border">
@@ -289,7 +289,7 @@ export function RunDiffPage() {
         <CardHeader>
           <CardTitle>Event differences</CardTitle>
         </CardHeader>
-        <CardContent className="overflow-auto">
+        <CardContent className="overflow-auto" tabIndex={0}>
           <table className="w-full text-left text-xs">
             <thead className="text-muted-foreground">
               <tr className="border-b border-border">
@@ -329,13 +329,13 @@ export function RunDiffPage() {
         <CardContent className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <div>
             <div className="mb-1 text-xs text-muted-foreground">Run A</div>
-            <pre className="max-h-56 overflow-auto rounded-md bg-background p-3 text-xs">
+            <pre tabIndex={0} className="max-h-56 overflow-auto rounded-md bg-background p-3 text-xs">
               {output_diff.output_a_summary}
             </pre>
           </div>
           <div>
             <div className="mb-1 text-xs text-muted-foreground">Run B</div>
-            <pre className="max-h-56 overflow-auto rounded-md bg-background p-3 text-xs">
+            <pre tabIndex={0} className="max-h-56 overflow-auto rounded-md bg-background p-3 text-xs">
               {output_diff.output_b_summary}
             </pre>
           </div>

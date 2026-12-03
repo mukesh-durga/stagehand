@@ -86,7 +86,7 @@ function Recorded({ source, children }: { source: string; children: ReactNode })
 
 function Command({ children }: { children: string }) {
   return (
-    <pre className="overflow-x-auto rounded-lg border border-border bg-surface-sunken px-3 py-2 font-mono text-2xs text-muted-foreground"><Terminal className="mr-1.5 inline size-3 text-subtle" />{children}</pre>
+    <pre tabIndex={0} className="overflow-x-auto rounded-lg border border-border bg-surface-sunken px-3 py-2 font-mono text-2xs text-muted-foreground"><Terminal className="mr-1.5 inline size-3 text-subtle" />{children}</pre>
   );
 }
 
@@ -130,7 +130,7 @@ function RoutingBatch() {
       </div>
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       {rows.length > 0 && (
-        <div className="min-w-0 overflow-x-auto">
+        <div className="min-w-0 overflow-x-auto" tabIndex={0}>
           <Table>
             <THead><TR><TH>Task</TH><TH>Status</TH><TH>Model chosen</TH></TR></THead>
             <TBody>

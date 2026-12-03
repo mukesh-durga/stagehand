@@ -190,7 +190,7 @@ function ExperimentsCard() {
               hint: r.key === "always_strong" ? "baseline · highest" : r.family === "baseline" || r.family === "rule" ? "baseline" : "learner",
             }))}
           />
-          <div className="min-w-0 overflow-x-auto">
+          <div className="min-w-0 overflow-x-auto" tabIndex={0}>
             {tab === "online" ? (
               <Table>
                 <THead><TR><TH>Policy</TH><TH className="text-right">Reward</TH><TH className="text-right">Quality</TH><TH className="text-right">Latency</TH><TH className="text-right">Strong share easy / hard</TH><TH className="text-right">Regret</TH><TH className="text-right">Adapt</TH></TR></THead>
@@ -384,7 +384,7 @@ export function RoutingPage() {
               <CardHeader>
                 <CardTitle>Routing stats ({stats.length})</CardTitle>
               </CardHeader>
-              <CardContent className="overflow-auto p-0">
+              <CardContent className="overflow-auto p-0" tabIndex={0}>
                 <Table>
                   <THead>
                     <TR>
