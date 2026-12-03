@@ -68,6 +68,32 @@ Colour has two jobs and they never overlap.
   amber, reused cyan outline, skipped dashed and dimmed. `StatusGlyph` gives
   each state its own shape as well, so state never depends on colour alone.
 
+Media steps (vision, document, transcribe, retrieve) share one kind colour
+(`--node-media`); the icon tells them apart.
+
+### Data kinds (modality)
+
+What moves through a workflow has a third vocabulary, and it has **no colour
+of its own**: an icon and a word, from `features/media/modality.tsx`.
+
+| Kind | Used for |
+|---|---|
+| `text`, `image`, `pdf`, `audio` | what a file is and what a step accepts |
+| `transcript`, `fields`, `passages`, `json`, `vectors` | what a media step produces |
+
+- `KindGlyph` is the icon; `KindChip` is icon and word (`tone="kind"` takes
+  the surrounding node's colour, `"muted"` is neutral).
+- `FlowRail` is "image · PDF → JSON": what a step reads and what it hands on.
+  It is on palette rows and media node cards, and it carries the sentence as
+  its accessible name.
+- The same chips appear on the Files page, the run-files dialog, the upload
+  drop zone, edges that leave a media step (`edge-carries`), the run debugger
+  and the landing page, so a file can be followed from upload to answer.
+
+Provenance on the Demos page works the same way (`features/demos/parts.tsx`
+`ProvenanceTag`): **Live**, **Recording**, **Synthetic data** and
+**Emulator-tested** are an icon and a word in neutral ink, never a colour.
+
 ### Contrast
 
 These WCAG 2.x ratios were computed from the token values with the WCAG
@@ -99,6 +125,7 @@ large text; use `accent-foreground` for violet body text.
 | `Card` (+ Header/Title/Description/Content/Footer) | Variants: `default`, `raised`, `accent` (gradient border), `ghost` (dashed) |
 | `Badge`, `StatusPill`, `StatusDot`, `StatusGlyph` | `StatusPill` maps every runtime state: waiting, queued, running, retrying, completed, recovered, failed, dead-lettered, skipped, cancelled, needs reconciliation, budget exceeded. `toExecState()` converts backend strings |
 | `Dialog` | `aria-modal`, labelled; focus trapped, Escape and backdrop close, focus returns to the opener |
+| `ConfirmDialog` | Confirmation for something that cannot be undone (delete a file, revoke a key). Built on `Dialog`; names the item in its title, starts focus on Cancel, and shows progress on the confirm button. Use it instead of `window.confirm` |
 | `Menu` | Menu button: arrows, Home/End, Escape returns focus, Tab closes |
 | `Tooltip` | Hover and focus; `aria-describedby`; Escape hides |
 | `Tabs` | Roving tabindex, arrow keys, animated underline |

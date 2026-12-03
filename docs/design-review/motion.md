@@ -26,6 +26,9 @@ bar and in the caption under it.
 | The wrench icon turns | a tool call is open (`tool_called` without its completion) | same |
 | The branch a router took turns green; the others dim and dash | `branch_selected` on the router, `node_skipped` on targets | `liveRun.ts` `edgeClass`, edge styles in `index.css` |
 | Skipped nodes dim; reused nodes get a cyan outline | `node_skipped`, `checkpoint_reused` | `CustomNode.tsx` |
+| A scan line crosses a vision or document step's icon; a transcribe step's icon shows moving level bars | that media step is `running` (same condition as the ring) | `CustomNode.tsx` `IconChip`; keyframes `scan` and `eq` in `tailwind.config.js` |
+| A media node lists the files it read, then a one-line result ("2 pages, OCR", "19 s transcribed") | `artifact_loaded`, then `document_processed` / `transcription_completed` / `retrieval_completed` | `CustomNode.tsx`, `lib/runTrace.ts` (`MediaActivity`, `mediaNote`) |
+| A "your key" marker appears on a step | `resource_switched` to a user credential, or a `model_called` whose resource is the user's key | same |
 | Parallel branches animate at the same time | several nodes are `running` at once; each edge and node is driven independently | same |
 | Rows slide into the live trace panel | a new event arrived over the WebSocket | `builder/LiveTracePanel.tsx` |
 | Waterfall bars pulse | the node or call is still open | `runs/NodeLanes.tsx` |
@@ -46,6 +49,8 @@ one update, and only nodes whose state changed are replaced
 | Line charts | draw in once (`pathLength` normalised, so duration does not depend on length) |
 | Rings | segments are drawn with stroke dashes; no continuous animation |
 | Skeletons | a shimmer while data loads |
+| Upload queue | an indeterminate bar on each file while it uploads (`indeterminate` keyframes); the row settles to "stored" and clears after a moment |
+| Transcript | the segment under the audio playhead is highlighted as playback moves; nothing moves when audio is not playing |
 | Buttons, rows, cards | 120 ms colour transitions; landing cards light their border under the pointer |
 | Landing sections | fade and rise once when they first enter the viewport |
 
@@ -58,6 +63,15 @@ resumes from the checkpoint. Each stage lists the trace events the engine
 emits at that point. The stages can be paused and stepped by hand. Three
 packets per live edge use `animateMotion` with negative `begin` offsets so
 they are evenly spaced from the first frame.
+
+Since the multimodal refinement the hero also shows four input chips (text,
+image, PDF, audio) feeding the request, one branch is a document step, and
+`FILE` events appear in the stage captions. The `#multimodal` section adds
+five small SVG illustrations (`landing/visuals.tsx`: `ModalityFlow`,
+`CapabilityRouting`, `OwnKeyLanes`, `QuotaLedger`, `MediaResults`). They are
+illustrations of real mechanisms, labelled as such, with no measured figures
+in them. All of it is CSS keyframes and SVG `animateMotion`: no animation
+library was added, and `prefers-reduced-motion` stops every one of them.
 
 ## Cost controls
 

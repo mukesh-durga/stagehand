@@ -47,6 +47,8 @@ browser tests).
 | A document step's trace on a real run | Uploaded files: previews, limits, retention |
 | ![Transcript on a real local model](docs/release/screenshots/real-transcript.jpg) | ![Adaptive routing](docs/release/screenshots/09-routing.jpg) |
 | Speech transcript (whisper.cpp, local) | Adaptive routing statistics |
+| ![Models and providers](docs/release/screenshots/multimodal-providers.jpg) | ![Usage and quota](docs/release/screenshots/multimodal-usage.jpg) |
+| Models and providers: hosted models, your own keys, self-hosting | Usage: today's free quota and who pays for what |
 
 ## Run it
 
@@ -357,13 +359,15 @@ npm run e2e                   # browser suite against an isolated stack (docs/e2
 | `/runs/:runId` | Run debugger: story, execution graph, timeline, model/tool calls, budget, recovery, I/O, evals |
 | `/runs/:a/diff/:b` | Run comparison, node by node |
 | `/routing` | Providers and models, measured policy comparison, UCB explainer (simulation), live routing store |
-| `/demos` | Four guided demonstrations (triage, crash recovery, adaptive routing, governance); no paid provider needed |
+| `/demos` | Guided demonstrations: four on the runtime (triage, crash recovery, adaptive routing, governance) and five multimodal ones with dated recordings (documents, visual triage, audio, cross-modal, hosted models to your own key); no paid provider needed |
 | `/templates`, `/usage`, `/settings`, `/ops` (admin) | Template gallery, usage and test-mode billing, sessions, operations |
 | `/design-system` | Tokens, components and states (`docs/design-system.md`) |
 
 Start the API and at least one worker (`python -m worker.main`) for runs to
 execute. Screenshots of every page at three sizes: [docs/design-review/after/](docs/design-review/after/);
 how the interface was designed and checked: [docs/design-review/](docs/design-review/README.md).
+The multimodal and own-key screens, before and after their refinement:
+[docs/design-review/multimodal-refinement/](docs/design-review/multimodal-refinement/README.md).
 A guided tour: [docs/demo-walkthrough.md](docs/demo-walkthrough.md).
 
 ## Worker (apps/worker)

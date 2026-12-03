@@ -1,60 +1,60 @@
 {
-  "measuredAt": "2026-12-02T21:52:01.304Z",
+  "measuredAt": "2026-12-03T16:09:43.495Z",
   "build": "vite production build via vite preview",
   "throttling": "none",
   "loads": [
     {
       "route": "/",
-      "fcpMs": 320,
-      "lcpMs": 320,
-      "domContentLoadedMs": 119,
-      "loadMs": 119,
-      "jsKb": 88,
-      "cssKb": 13,
+      "fcpMs": 232,
+      "lcpMs": 232,
+      "domContentLoadedMs": 73,
+      "loadMs": 73,
+      "jsKb": 105,
+      "cssKb": 19,
       "longTasks": 0,
       "longTaskMs": 0
     },
     {
       "route": "/signin",
-      "fcpMs": null,
-      "lcpMs": null,
-      "domContentLoadedMs": 28,
-      "loadMs": 28,
-      "jsKb": 88,
-      "cssKb": 13,
+      "fcpMs": 84,
+      "lcpMs": 84,
+      "domContentLoadedMs": 26,
+      "loadMs": 26,
+      "jsKb": 92,
+      "cssKb": 19,
       "longTasks": 0,
       "longTaskMs": 0
     },
     {
       "route": "/dashboard",
-      "fcpMs": 56,
-      "lcpMs": 88,
-      "domContentLoadedMs": 18,
-      "loadMs": 19,
-      "jsKb": 3,
-      "cssKb": 0,
-      "longTasks": 0,
-      "longTaskMs": 0
-    },
-    {
-      "route": "/runs/9b312889-ff81-4947-83dd-97b103c49c9d",
-      "fcpMs": 44,
-      "lcpMs": 112,
-      "domContentLoadedMs": 11,
-      "loadMs": 11,
-      "jsKb": 87,
+      "fcpMs": 60,
+      "lcpMs": 92,
+      "domContentLoadedMs": 20,
+      "loadMs": 20,
+      "jsKb": 68,
       "cssKb": 3,
       "longTasks": 0,
       "longTaskMs": 0
     },
     {
-      "route": "/workflows/e662616e-d1c9-43e7-a16d-68fbbdb2725e/builder",
-      "fcpMs": 44,
-      "lcpMs": 72,
+      "route": "/runs/af0a1b35-2805-4edd-90b7-ac75aefcc870",
+      "fcpMs": 40,
+      "lcpMs": 108,
       "domContentLoadedMs": 16,
-      "loadMs": 16,
-      "jsKb": 84,
-      "cssKb": 3,
+      "loadMs": 17,
+      "jsKb": 34,
+      "cssKb": 1,
+      "longTasks": 0,
+      "longTaskMs": 0
+    },
+    {
+      "route": "/workflows/a05cae7c-47f7-4ea7-986f-807e337b7c4b/builder",
+      "fcpMs": 44,
+      "lcpMs": 60,
+      "domContentLoadedMs": 10,
+      "loadMs": 10,
+      "jsKb": 31,
+      "cssKb": 1,
       "longTasks": 0,
       "longTaskMs": 0
     }
@@ -62,16 +62,16 @@
   "heroAnimation": {
     "frames": 180,
     "p50Ms": 16.7,
-    "p95Ms": 16.7,
+    "p95Ms": 16.8,
     "maxMs": 17,
     "over33ms": 0
   },
   "canvasPan100Nodes": {
-    "frames": 151,
+    "frames": 150,
     "p50Ms": 16.7,
-    "p95Ms": 16.7,
+    "p95Ms": 16.8,
     "maxMs": 17,
     "over33ms": 0
   },
-  "selectNodeToInspectorMs": 33
+  "selectNodeToInspectorMs": 39
 }

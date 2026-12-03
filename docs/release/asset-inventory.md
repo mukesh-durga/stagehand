@@ -2,7 +2,7 @@
 
 Every tracked image, recording, audio file and PDF in the repository, grouped
 by where it came from and whether it can be published. Counted from
-`git ls-files` on 2026-12-03 at `enhancement-iii`: 235 files, 36.4 MB.
+`git ls-files` on 2026-12-03 at `enhancement-iii`: 277 files, 45.7 MB.
 
 **Nothing was deleted, moved or rewritten, and nothing was pushed.** The 94
 commits ahead of `origin/main` are local only, so none of the files marked
@@ -13,7 +13,7 @@ is in [`public-release-exclude.txt`](public-release-exclude.txt).
 
 | Group | Files | Size | Publish? |
 |---|---|---|---|
-| 1. Stagehand-owned screenshots and recordings | 190 | 28.5 MB | Yes |
+| 1. Stagehand-owned screenshots and recordings | 232 | 37.8 MB | Yes |
 | 2. Original illustrations | 1 file, the rest is code | <0.1 MB | Yes |
 | 3. Third-party design references | 4 | part of 5.9 MB | **No** |
 | 4. Concept mockups with invented figures | 3 | part of 5.9 MB | **No** |
@@ -34,7 +34,8 @@ against local data. Accounts in them are generated test accounts at
 | `docs/release/screenshots-final/` | 14 png | Final acceptance screenshots |
 | `docs/release/recordings/` | 3 webm | Screen recordings: landing animation, a live real-model run, the recovery demonstration. Video only, no audio track |
 | `docs/design-review/before/`, `after/` | 96 jpg | Before and after captures of the redesign |
-| `docs/design-review/multimodal-refinement/before/` (and `after/` once Phase 79 adds it) | 33 jpg | Baseline for this refinement |
+| `docs/design-review/multimodal-refinement/before/`, `after/` | 71 jpg | Before and after captures of this refinement |
+| `docs/design-review/multimodal-refinement/recordings/` | 1 webm, 3 jpg | One real run of the document workflow on a generated invoice. Video only, no audio track |
 | `docs/design-review/recordings/` | 2 webm, 3 jpg | Hero and workflow-execution recordings |
 
 Check before publishing: the screenshots show model names, synthetic ticket

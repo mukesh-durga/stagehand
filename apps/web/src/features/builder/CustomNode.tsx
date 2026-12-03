@@ -136,7 +136,8 @@ export const CustomNode = memo(function CustomNode({ id, type, data, selected }:
       data-state={state}
       className={cn(
         meta.kind,
-        "group relative min-w-[192px] max-w-[248px] rounded-[13px] border bg-surface-raised/95 shadow-e2 backdrop-blur",
+        // Seeded templates place columns 220 px apart: a card never grows past 208 px, so neighbours cannot touch.
+        "group relative min-w-[192px] max-w-[208px] rounded-[13px] border bg-surface-raised/95 shadow-e2 backdrop-blur",
         "transition-[border-color,box-shadow,opacity,transform] duration-base ease-out",
         selected ? "border-kind/90 shadow-glow-kind" : "border-kind/30 hover:border-kind/60",
         state === "running" && "border-kind/80 shadow-glow-kind",
@@ -170,7 +171,7 @@ export const CustomNode = memo(function CustomNode({ id, type, data, selected }:
       <div className="flex items-center gap-2.5 px-3 py-2">
         <IconChip type={nodeType} busy={busy} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="truncate text-[13px] font-medium leading-tight text-foreground">{label}</span>
+          <span className="truncate text-[13px] font-medium leading-tight text-foreground" title={label}>{label}</span>
           <span className="truncate font-mono text-[10px] leading-tight text-subtle">{sub ?? meta.label.toLowerCase()}</span>
         </div>
       </div>

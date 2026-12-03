@@ -66,10 +66,22 @@ function useActiveSection(ids: readonly string[]): string {
   const [active, setActive] = useState(ids[0]);
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
+    const inBand = new Set<string>();
     const io = new IntersectionObserver(
       (entries) => {
-        const top = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-        if (top) setActive(top.target.id.replace(/^run-/, ""));
+        for (const e of entries) {
+          if (e.isIntersecting) inBand.add(e.target.id);
+          else inBand.delete(e.target.id);
+        }
+        const topmost = ids.find((id) => inBand.has(`run-${id}`));
+        if (topmost) {
+          setActive(topmost);
+          return;
+        }
+        // Nothing in the band. After a jump to the top (Home, a link) the first
+        // section sits below it, so the last section passed would stay lit.
+        const first = document.getElementById(`run-${ids[0]}`);
+        if (first && first.getBoundingClientRect().top > 0) setActive(ids[0]);
       },
       { rootMargin: "-20% 0px -65% 0px" },
     );

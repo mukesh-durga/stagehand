@@ -39,18 +39,19 @@ commits, one per phase; no push, merge or deploy.
 | 75 | Run debugger: media outputs, evidence, transcript, retrieval, routing decisions | done | 032feca |
 | 76 | Landing page: multimodal positioning, hero inputs, capability section | done | eaf8248 |
 | 77 | Demos page: multimodal demonstrations with recorded evidence | done | 7cede2a |
-| 78 | Public asset inventory | done | (this commit) |
-| 79 | Final validation, screenshots, deliverables, handoff | pending | |
+| 78 | Public asset inventory | done | ea18954 |
+| 79 | Final validation, screenshots, deliverables, handoff | done | 05914d7 + the commit that adds `validation.md` |
 
 ## Notes for resuming
 
 - Review account: scratchpad `refine-account.txt` (+ `.state.json` with workflow and run ids). Seed script: scratchpad `seed_refine.py <account> <steps>` (steps: account files cred A C B D; B and D need the 3.2 GB vision model and are not run yet).
 - Captures: `cd apps/web && node scripts/capture-multimodal.mjs --out <dir> --account <file> --state <file>.state.json [--only a,b] [--viewports desktop]`, always through the lock. `scripts/_zoom.mjs` is a local-only scratch helper (git-excluded).
 - Unit tests: `npm --prefix apps/web test` (not `npx vitest run`, which also collects the Playwright specs).
-- `e2e/multimodal.spec.ts` was updated for the styled dialogs but has NOT been run yet: run it in Phase 79 (`npx playwright test multimodal.spec`, lock, workers=1).
+- `e2e/multimodal.spec.ts` now passes (it first failed on two labels this pass had changed; the UI was changed back, see `validation.md`).
 - Test anchors that must survive in the debugger (`e2e/real-multimodal.spec.ts`): node detail contains "image understanding: verified", "runbooks.pdf, page 2", "page 1", "whisper.cpp".
 - Demos page recorded figures: `python3 apps/web/scripts/gen-demo-evidence.py` regenerates `recorded.ts` and `recordedMultimodal.ts`.
-- Still to do in Phase 79: update `docs/design-system.md`, `docs/design-review/motion.md`, README screenshots; after-captures into `docs/design-review/multimodal-refinement/after`; landing preview image `public/previews/multimodal.jpg`.
+- All phases are done. Results: `docs/design-review/multimodal-refinement/README.md` and `validation.md`; assets: `docs/release/asset-inventory.md`.
+- Opened-state accessibility: `node scripts/a11y-states.mjs --account <file> --state <file>.state.json`. Recording: `node scripts/record-multimodal.mjs` (needs Playwright's ffmpeg: `npx playwright install ffmpeg`, already installed on this machine).
 
 ## Environment notes
 
@@ -100,7 +101,17 @@ Vision runs (3.2 GB model) are deferred until memory allows.
 | ~10:01 | baseline screenshots, one headless browser | waited for onboard-dev (`make check-web`) | ~2 min |
 | phases 71–76 | per-page iteration captures (builder, files, providers, usage, debugger, landing), one headless browser each | several waits for onboard-dev `make` targets, none over a few minutes | 20–60 s each |
 | ~10:40 | demos page captures (3 short runs); 35% free before | 0 s | ~30 s each |
+| ~10:46 | production build | 0 s | ~10 s |
+| ~10:47 | targeted browser specs (4 files, 1 worker) | 0 s | 1.2 min |
+| ~10:50, ~11:02 | full mock browser suite with screenshots (1 worker), twice | 0 s | 2.7 min each |
+| ~10:54 | axe sweep of every page, then of opened states | 0 s | ~1 min each |
+| ~10:55 | two vision workflow runs on qwen2.5vl:3b (38% free before, 19% while the model was resident) | 0 s | ~30 s |
+| ~10:57 | real-multimodal browser spec while the vision model was still loaded | 0 s | 2.0 min |
+| ~10:59 | (no lock) unloaded only qwen2.5vl:3b with `keep_alive: 0`; 43% free after. Ollama was not restarted |  |  |
+| ~11:00, ~11:05 | after-captures at three widths, plus a reduced-motion pass | 0 s | ~1.5 min |
+| ~11:08 | baseline and current bundle builds, performance spec twice | 0 s | ~1 min |
+| ~11:11 | one recorded document run (qwen2.5:3b, Tesseract) | 0 s | ~40 s |
 
 ## Deferred checks
 
-(none yet)
+See "Deferred or not done" in `docs/design-review/multimodal-refinement/validation.md`: recordings of the audio, vision and cross-modal workflows; worker and API suites and backend benchmarks (no backend change); real-model text specs; paid providers (never called).
