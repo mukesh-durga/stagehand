@@ -23,3 +23,12 @@ cd apps/worker   # infra up, `ollama serve` running, models pulled
 .venv/bin/python demos/run_reference_workflows.py --cheap qwen2.5:0.5b --strong qwen2.5:3b [--only A B C]
 .venv/bin/python demos/run_reference_workflows.py --only C   # C alone: mock provider, no Ollama
 ```
+
+## Multimodal workflows
+
+Four more templates (gallery → *Multimodal*) combine documents, images, audio
+and retrieval. A fifth scenario shows a step moving to the user's own
+provider key when the hosted quota is used up. They were run end to end on
+local models on 2026-12-03.
+
+See [multimodal.md](multimodal.md).

@@ -75,3 +75,15 @@ def test_reference_workflows_pass_save_time_validation(client) -> None:
         assert resp.status_code == 201, (slug, resp.text)
         edges = resp.json()["graph"]["edges"]
         assert any(e.get("sourceHandle") for e in edges) or slug == "resilient-ops-runbook"
+
+
+def test_multimodal_reference_workflows_are_listed_and_clone(client: TestClient) -> None:
+    slugs = {t["slug"] for t in client.get("/templates").json()}
+    wanted = {"document-review-evidence", "visual-incident-triage", "audio-support-intelligence",
+              "cross-modal-briefing"}
+    assert wanted <= slugs
+    for slug in wanted:
+        resp = client.post(f"/templates/{slug}/clone")
+        assert resp.status_code == 201, (slug, resp.text)
+        types = {n["type"] for n in resp.json()["graph"]["nodes"]}
+        assert types & {"vision", "document", "transcribe", "retrieve"}

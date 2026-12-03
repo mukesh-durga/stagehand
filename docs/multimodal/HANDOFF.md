@@ -123,7 +123,7 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 | 45c | Capability- and resource-aware routing | done (API 409, worker 520+5 skip) | see git log |
 | 46 | Cross-modal DAG execution | done (API 410, worker 523+5 skip) | see git log |
 | 47 | Multimodal evaluation | done (worker 527+5 skip; results in evals/multimodal/README.md) | see git log |
-| 48 | Reference workflows A–D | | |
+| 48 | Reference workflows A–D (+E BYOK switch) | done (API 411; 8 real runs, results in docs/workflows/multimodal.md) | see git log |
 | 49 | API and frontend (artifacts, nodes, providers, quotas, usage) | | |
 | 50 | Security and reliability validation | | |
 | 51 | Final verification | | |
@@ -275,10 +275,16 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 
 ## Exact next task
 
-Phase 48: run `apps/worker/demos/run_multimodal_workflows.py` (scenarios A to
-E). The templates, the demo media and the runner already exist (uncommitted
-at the time of writing). Then write `docs/workflows/multimodal.md` from the
-recorded results and commit.
+Finish Phase 49 (frontend). The pieces are in the working tree:
+- Files page;
+- run artifacts;
+- media node forms;
+- providers page;
+- quota and usage panels;
+- media event and output views.
+
+Next: restart the dev API on :8010, which has no reload, check each page in a
+browser with screenshots, run Playwright smoke, then commit.
 
 Phase 49 is in progress in the working tree:
 - web types, API client and nodeMeta for the 4 media node types;

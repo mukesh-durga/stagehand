@@ -1,0 +1,1002 @@
+{
+  "models": {
+    "strong": "qwen2.5:3b",
+    "cheap": "qwen2.5:0.5b"
+  },
+  "started_at": "2026-12-03T06:14:45Z",
+  "A": [
+    {
+      "label": "A inv_native_full.pdf",
+      "run_id": "bb71c597-a8a7-48bf-87e0-e8a31bc1096e",
+      "status": "completed",
+      "termination_reason": "completed",
+      "error": null,
+      "wall_seconds": 4.0,
+      "latency_ms": 3560,
+      "models": [
+        "qwen2.5:3b"
+      ],
+      "input_tokens": 194,
+      "output_tokens": 57,
+      "cost_usd": 0.0,
+      "tools": [
+        "mock_send_notification"
+      ],
+      "event_counts": {
+        "run_started": 1,
+        "node_started": 5,
+        "node_completed": 5,
+        "artifact_loaded": 1,
+        "document_processed": 1,
+        "capability_filtered": 1,
+        "model_called": 1,
+        "model_completed": 1,
+        "branch_selected": 1,
+        "node_skipped": 1,
+        "tool_called": 1,
+        "tool_completed": 1,
+        "run_completed": 1
+      },
+      "resource_switched": [],
+      "model_calls": [
+        {
+          "node": "doc",
+          "model": "qwen2.5:3b",
+          "selected_resource": "free",
+          "input_modalities": [
+            "text"
+          ]
+        }
+      ],
+      "steps": {
+        "doc": {
+          "fields": {
+            "date": "2026-03-14",
+            "total": 1315.5,
+            "po_number": "PO-7710",
+            "invoice_number": "INV-2048"
+          },
+          "missing": [],
+          "not_found": [],
+          "conflicts": {},
+          "needs_review": false,
+          "review_reasons": [],
+          "text": "[page 1]\nACME Supplies Ltd\nInvoice number: INV-2048\nInvoice date: 2026-03-14\nPurchase order: PO-7710\nTotal due: $1,315.50",
+          "evidence_pages": {
+            "date": 1,
+            "total": 1,
+            "po_number": 1,
+            "invoice_number": 1
+          }
+        },
+        "check": {},
+        "approve": {
+          "result": {
+            "recipient": "ap@example.com",
+            "notification_id": "2723155b-1163-4184-9340-09234df9dab1"
+          }
+        }
+      },
+      "output": {
+        "type": "tool_output",
+        "result": {
+          "recipient": "ap@example.com",
+          "notification_id": "2723155b-1163-4184-9340-09234df9dab1"
+        },
+        "node_id": "approve",
+        "tool_name": "mock_send_notification"
+      },
+      "expected_branch": "approve",
+      "branch": "approve"
+    },
+    {
+      "label": "A inv_native_no_po.pdf",
+      "run_id": "d7dff7ff-9162-428a-b906-0a3a841f63a9",
+      "status": "completed",
+      "termination_reason": "completed",
+      "error": null,
+      "wall_seconds": 4.1,
+      "latency_ms": 3688,
+      "models": [
+        "qwen2.5:3b"
+      ],
+      "input_tokens": 180,
+      "output_tokens": 49,
+      "cost_usd": 0.0,
+      "tools": [
+        "mock_create_ticket"
+      ],
+      "event_counts": {
+        "run_started": 1,
+        "node_started": 5,
+        "node_completed": 5,
+        "artifact_loaded": 1,
+        "document_processed": 1,
+        "capability_filtered": 1,
+        "model_called": 1,
+        "model_completed": 1,
+        "branch_selected": 1,
+        "node_skipped": 1,
+        "tool_called": 1,
+        "tool_completed": 1,
+        "run_completed": 1
+      },
+      "resource_switched": [],
+      "model_calls": [
+        {
+          "node": "doc",
+          "model": "qwen2.5:3b",
+          "selected_resource": "free",
+          "input_modalities": [
+            "text"
+          ]
+        }
+      ],
+      "steps": {
+        "doc": {
+          "fields": {
+            "date": "2026-02-09",
+            "total": 2480,
+            "po_number": null,
+            "invoice_number": "INV-7731"
+          },
+          "missing": [
+            "po_number"
+          ],
+          "not_found": [],
+          "conflicts": {},
+          "needs_review": true,
+          "review_reasons": [
+            "not in the document: po_number"
+          ],
+          "text": "[page 1]\nNorthwind Trading\nInvoice INV-7731\nDate: 2026-02-09\nAmount payable: 2,480.00",
+          "evidence_pages": {
+            "date": 1,
+            "total": 1,
+            "po_number": null,
+            "invoice_number": 1
+          }
+        },
+        "check": {},
+        "review": {
+          "result": {
+            "title": "Review invoice INV-7731",
+            "created": true,
+            "severity": "medium",
+            "ticket_id": "675c9717-bf9a-4d80-8209-cc4318aa1423",
+            "idempotency_key": "stagehand:d7dff7ff-9162-428a-b906-0a3a841f63a9:review:0"
+          }
+        }
+      },
+      "output": {
+        "type": "tool_output",
+        "result": {
+          "title": "Review invoice INV-7731",
+          "created": true,
+          "severity": "medium",
+          "ticket_id": "675c9717-bf9a-4d80-8209-cc4318aa1423",
+          "idempotency_key": "stagehand:d7dff7ff-9162-428a-b906-0a3a841f63a9:review:0"
+        },
+        "node_id": "review",
+        "tool_name": "mock_create_ticket"
+      },
+      "expected_branch": "review",
+      "branch": "review"
+    },
+    {
+      "label": "A inv_scan_full.pdf",
+      "run_id": "f39ee914-81b6-493b-b4c2-35a418746a5c",
+      "status": "completed",
+      "termination_reason": "completed",
+      "error": null,
+      "wall_seconds": 4.7,
+      "latency_ms": 4216,
+      "models": [
+        "qwen2.5:3b"
+      ],
+      "input_tokens": 189,
+      "output_tokens": 56,
+      "cost_usd": 0.0,
+      "tools": [
+        "mock_send_notification"
+      ],
+      "event_counts": {
+        "run_started": 1,
+        "node_started": 5,
+        "node_completed": 5,
+        "artifact_loaded": 1,
+        "document_processed": 1,
+        "capability_filtered": 1,
+        "model_called": 1,
+        "model_completed": 1,
+        "branch_selected": 1,
+        "node_skipped": 1,
+        "tool_called": 1,
+        "tool_completed": 1,
+        "run_completed": 1
+      },
+      "resource_switched": [],
+      "model_calls": [
+        {
+          "node": "doc",
+          "model": "qwen2.5:3b",
+          "selected_resource": "free",
+          "input_modalities": [
+            "text"
+          ]
+        }
+      ],
+      "steps": {
+        "doc": {
+          "fields": {
+            "date": "2026-04-02",
+            "total": 96.4,
+            "po_number": "PO-0448",
+            "invoice_number": "INV-3317"
+          },
+          "missing": [],
+          "not_found": [],
+          "conflicts": {},
+          "needs_review": false,
+          "review_reasons": [],
+          "text": "[page 1]\nBLUE RIVER FOODS\nINVOICE # INV-3317\nDATE 2026-04-02\nPO NUMBER PO-0448\nTOTAL DUE 96.40",
+          "evidence_pages": {
+            "date": 1,
+            "total": 1,
+            "po_number": 1,
+            "invoice_number": 1
+          }
+        },
+        "check": {},
+        "approve": {
+          "result": {
+            "recipient": "ap@example.com",
+            "notification_id": "947cd5f3-0e25-4311-ba0b-f421552ba637"
+          }
+        }
+      },
+      "output": {
+        "type": "tool_output",
+        "result": {
+          "recipient": "ap@example.com",
+          "notification_id": "947cd5f3-0e25-4311-ba0b-f421552ba637"
+        },
+        "node_id": "approve",
+        "tool_name": "mock_send_notification"
+      },
+      "expected_branch": "approve",
+      "branch": "approve"
+    }
+  ],
+  "B": [
+    {
+      "label": "B checkout alert",
+      "run_id": "f449fcb9-1664-4db4-9bc7-695867c0df06",
+      "status": "completed",
+      "termination_reason": "completed",
+      "error": null,
+      "wall_seconds": 15.5,
+      "latency_ms": 14742,
+      "models": [
+        "qwen2.5:3b",
+        "qwen2.5vl:3b"
+      ],
+      "input_tokens": 1332,
+      "output_tokens": 79,
+      "cost_usd": 0.0,
+      "tools": [
+        "mock_create_ticket"
+      ],
+      "event_counts": {
+        "run_started": 1,
+        "node_started": 6,
+        "node_completed": 6,
+        "artifact_loaded": 2,
+        "capability_filtered": 2,
+        "model_called": 2,
+        "model_completed": 2,
+        "document_processed": 1,
+        "artifact_indexed": 1,
+        "retrieval_completed": 1,
+        "tool_called": 1,
+        "tool_completed": 1,
+        "run_completed": 1
+      },
+      "resource_switched": [],
+      "model_calls": [
+        {
+          "node": "see",
+          "model": "qwen2.5vl:3b",
+          "selected_resource": "free",
+          "input_modalities": [
+            "image",
+            "text"
+          ]
+        },
+        {
+          "node": "plan",
+          "model": "qwen2.5:3b"
+        }
+      ],
+      "steps": {
+        "see": {
+          "json": {
+            "region": "eu-west-1",
+            "service": "checkout-api",
+            "headline": "Payment authorisations timing out",
+            "error_code": "5021"
+          },
+          "capability": "verified",
+          "resource": "free",
+          "text": "{\n  \"region\": \"eu-west-1\",\n  \"service\": \"checkout-api\",\n  \"headline\": \"Payment authorisations timing out\",\n  \"error_code\": \"5021\"\n}"
+        },
+        "find": {
+          "results": [
+            {
+              "page": 2,
+              "score": 0.8372,
+              "text": "Runbook: checkout-api\nError 5021 means the payment gateway connection pool is exhausted.\nAction 1: check gateway status."
+            },
+            {
+              "page": 3,
+              "score": 0.6338,
+              "text": "Runbook: auth-service\nError 3307 means token signing keys expired.\nAction: rotate the keys."
+            }
+          ]
+        },
+        "plan": {
+          "text": "1. Check gateway status.\n2. Raise the pool size to 200.\n3. Fail over to the secondary gateway if timeouts persist. [1]"
+        },
+        "ticket": {
+          "result": {
+            "title": "[checkout-api] 5021 in eu-west-1",
+            "created": true,
+            "severity": "high",
+            "ticket_id": "29db3a68-c3e4-4f4b-8e62-e8dd74197995",
+            "idempotency_key": "stagehand:f449fcb9-1664-4db4-9bc7-695867c0df06:ticket:0"
+          }
+        }
+      },
+      "output": {
+        "type": "tool_output",
+        "result": {
+          "title": "[checkout-api] 5021 in eu-west-1",
+          "created": true,
+          "severity": "high",
+          "ticket_id": "29db3a68-c3e4-4f4b-8e62-e8dd74197995",
+          "idempotency_key": "stagehand:f449fcb9-1664-4db4-9bc7-695867c0df06:ticket:0"
+        },
+        "node_id": "ticket",
+        "tool_name": "mock_create_ticket"
+      }
+    }
+  ],
+  "C": [
+    {
+      "label": "C call_urgent.wav",
+      "run_id": "b5cee5dd-cebc-41b9-9338-07d88bba05f6",
+      "status": "completed",
+      "termination_reason": "completed",
+      "error": null,
+      "wall_seconds": 16.7,
+      "latency_ms": 16538,
+      "models": [
+        "qwen2.5:3b"
+      ],
+      "input_tokens": 110,
+      "output_tokens": 47,
+      "cost_usd": 0.0,
+      "tools": [
+        "mock_create_ticket",
+        "mock_send_notification"
+      ],
+      "event_counts": {
+        "run_started": 1,
+        "node_started": 7,
+        "node_completed": 7,
+        "artifact_loaded": 1,
+        "capability_filtered": 1,
+        "transcription_completed": 1,
+        "model_called": 1,
+        "model_completed": 1,
+        "branch_selected": 1,
+        "node_skipped": 1,
+        "tool_called": 2,
+        "tool_completed": 2,
+        "run_completed": 1
+      },
+      "resource_switched": [],
+      "model_calls": [
+        {
+          "node": "classify",
+          "model": "qwen2.5:3b"
+        }
+      ],
+      "steps": {
+        "hear": {
+          "language": "en",
+          "engine": "whisper.cpp:base",
+          "text": "Hi, this is Dana from North Wind Trading, check out has been failing for all our customers since 9 this morning and we are losing orders right now, please escalate this immediately."
+        },
+        "classify": {
+          "json": {
+            "intent": "billing",
+            "summary": "check out has been failing for all our customers since 9 this morning and we are losing orders right now",
+            "urgency": "urgent"
+          },
+          "text": "{\n  \"intent\": \"billing\",\n  \"summary\": \"check out has been failing for all our customers since 9 this morning and we are losing orders right now\",\n  \"urgency\": \"urgent\"\n}"
+        },
+        "route": {},
+        "ticket": {
+          "result": {
+            "title": "Call: check out has been failing for all our customers since 9 this morning and we are losing orders right now",
+            "created": true,
+            "severity": "high",
+            "ticket_id": "218c9ab8-c3c1-4f8a-8b86-d87be3592e5b",
+            "idempotency_key": "stagehand:b5cee5dd-cebc-41b9-9338-07d88bba05f6:ticket:0"
+          }
+        },
+        "page": {
+          "result": {
+            "recipient": "oncall@example.com",
+            "notification_id": "c1263dce-128b-439c-bb38-023f66fdd6a6"
+          }
+        }
+      },
+      "output": {
+        "type": "tool_output",
+        "result": {
+          "recipient": "oncall@example.com",
+          "notification_id": "c1263dce-128b-439c-bb38-023f66fdd6a6"
+        },
+        "node_id": "page",
+        "tool_name": "mock_send_notification"
+      },
+      "expected_branch": "urgent",
+      "branch": "urgent"
+    },
+    {
+      "label": "C call_routine.wav",
+      "run_id": "0f639184-4b72-4a7b-86aa-13b6819f311f",
+      "status": "completed",
+      "termination_reason": "completed",
+      "error": null,
+      "wall_seconds": 16.8,
+      "latency_ms": 16447,
+      "models": [
+        "qwen2.5:3b"
+      ],
+      "input_tokens": 207,
+      "output_tokens": 66,
+      "cost_usd": 0.0,
+      "tools": [],
+      "event_counts": {
+        "run_started": 1,
+        "node_started": 6,
+        "node_completed": 6,
+        "artifact_loaded": 1,
+        "capability_filtered": 1,
+        "transcription_completed": 1,
+        "model_called": 2,
+        "model_completed": 2,
+        "branch_selected": 1,
+        "node_skipped": 2,
+        "run_completed": 1
+      },
+      "resource_switched": [],
+      "model_calls": [
+        {
+          "node": "classify",
+          "model": "qwen2.5:3b"
+        },
+        {
+          "node": "reply",
+          "model": "qwen2.5:3b"
+        }
+      ],
+      "steps": {
+        "hear": {
+          "language": "en",
+          "engine": "whisper.cpp:base",
+          "text": "Hello, I would like to know whether my invoice for March can be sent to a different email address. There is no rush, next week is fine."
+        },
+        "classify": {
+          "json": {
+            "intent": "billing",
+            "summary": "I would like to know whether my March invoice can be sent to a different email address.",
+            "urgency": "normal"
+          },
+          "text": "{\n  \"intent\": \"billing\",\n  \"summary\": \"I would like to know whether my March invoice can be sent to a different email address.\",\n  \"urgency\": \"normal\"\n}"
+        },
+        "route": {},
+        "reply": {
+          "text": "Thank you for your inquiry. Your March invoice can be sent to the new email address you provided next week."
+        }
+      },
+      "output": {
+        "text": "Thank you for your inquiry. Your March invoice can be sent to the new email address you provided next week.",
+        "type": "agent_output",
+        "input": {
+          "json": {
+            "intent": "billing",
+            "summary": "I would like to know whether my March invoice can be sent to a different email address.",
+            "urgency": "normal"
+          },
+          "text": "{\n  \"intent\": \"billing\",\n  \"summary\": \"I would like to know whether my March invoice can be sent to a different email address.\",\n  \"urgency\": \"normal\"\n}",
+          "type": "agent_output",
+          "input": {
+            "text": "Hello, I would like to know whether my invoice for March can be sent to a different email address. There is no rush, next week is fine.",
+            "type": "transcript_output",
+            "scope": "Speech transcription only (whisper.cpp). Tone, emotion, speaker identity and non-speech sound are not analysed.",
+            "engine": "whisper.cpp:base",
+            "node_id": "hear",
+            "language": "en",
+            "segments": [
+              {
+                "text": "Hello, I would like to know whether my invoice for March can be sent to a different email address.",
+                "end_ms": 5820,
+                "start_ms": 0,
+                "artifact_id": "f4e23d4f-a0ac-4838-9796-ccfc63ac1dac"
+              },
+              {
+                "text": "There is no rush, next week is fine.",
+                "end_ms": 8280,
+                "start_ms": 5820,
+                "artifact_id": "f4e23d4f-a0ac-4838-9796-ccfc63ac1dac"
+              }
+            ],
+            "no_speech": [],
+            "transcripts": [
+              {
+                "engine": "whisper.cpp:base",
+                "filename": "call_routine.wav",
+                "language": "en",
+                "artifact_id": "f4e23d4f-a0ac-4838-9796-ccfc63ac1dac",
+                "audio_seconds": 8.321,
+                "segment_count": 2,
+                "speech_end_ms": 8280
+              }
+            ]
+          },
+          "model": "qwen2.5:3b",
+          "node_id": "classify"
+        },
+        "model": "qwen2.5:3b",
+        "node_id": "reply"
+      },
+      "expected_branch": "reply",
+      "branch": "reply"
+    }
+  ],
+  "D": [
+    {
+      "label": "D cross-modal briefing",
+      "run_id": "e6b2077b-1639-489c-a29e-15dfa6de5feb",
+      "status": "completed",
+      "termination_reason": "completed",
+      "error": null,
+      "wall_seconds": 39.5,
+      "latency_ms": 38710,
+      "models": [
+        "qwen2.5:3b",
+        "qwen2.5vl:3b"
+      ],
+      "input_tokens": 1418,
+      "output_tokens": 262,
+      "cost_usd": 0.0,
+      "tools": [],
+      "event_counts": {
+        "run_started": 1,
+        "node_started": 6,
+        "node_completed": 6,
+        "artifact_loaded": 3,
+        "capability_filtered": 3,
+        "transcription_completed": 1,
+        "model_called": 3,
+        "document_processed": 1,
+        "model_completed": 3,
+        "run_completed": 1
+      },
+      "resource_switched": [],
+      "model_calls": [
+        {
+          "node": "see",
+          "model": "qwen2.5vl:3b",
+          "selected_resource": "free",
+          "input_modalities": [
+            "image",
+            "text"
+          ]
+        },
+        {
+          "node": "doc",
+          "model": "qwen2.5:3b",
+          "selected_resource": "free",
+          "input_modalities": [
+            "text"
+          ]
+        },
+        {
+          "node": "brief",
+          "model": "qwen2.5:3b"
+        }
+      ],
+      "steps": {
+        "doc": {
+          "fields": {
+            "customer": "Northwind Trading",
+            "monthly_fee": 4500.0,
+            "uptime_commitment": "99.9% per calendar month"
+          },
+          "missing": [],
+          "not_found": [],
+          "conflicts": {},
+          "needs_review": false,
+          "review_reasons": [],
+          "text": "[page 1]\nMaster services agreement\nCustomer: Northwind Trading\nMonthly fee: 4,500.00\nUptime commitment: 99.9% per calendar month\nService credits apply below the commitment.",
+          "evidence_pages": {
+            "customer": 1,
+            "monthly_fee": 1,
+            "uptime_commitment": 1
+          }
+        },
+        "see": {
+          "capability": "verified",
+          "resource": "free",
+          "text": "The checkout-api service is degraded, and the current uptime is 98.7%."
+        },
+        "hear": {
+          "language": "en",
+          "engine": "whisper.cpp:base",
+          "text": "Hi, this is Dana from North Wind Trading, check out has been failing for all our customers since 9 this morning and we are losing orders right now, please escalate this immediately."
+        },
+        "brief": {
+          "text": "In this account briefing, I will summarize the key points regarding the contract, the status page, the customer's feedback, and whether the commitment looks breached.\n\n- **Contract Promises**: The contract with Northwind Trading stipulates a monthly fee of $4500.00 and a commitment of 99.9% uptime per calendar month. [contract]\n- **Status Page Shows**: The status page indicates that the checkout-a"
+        }
+      },
+      "output": {
+        "text": "In this account briefing, I will summarize the key points regarding the contract, the status page, the customer's feedback, and whether the commitment looks breached.\n\n- **Contract Promises**: The contract with Northwind Trading stipulates a monthly fee of $4500.00 and a commitment of 99.9% uptime per calendar month. [contract]\n- **Status Page Shows**: The status page indicates that the checkout-api service is currently degraded, resulting in an uptime of 98.7% at the moment. [status screenshot]\n- **Customer's Statement**: Dana from Northwind Trading reported that the checkout-api service has been failing since 9 AM this morning, causing all customers to lose orders. [call]\n\nBased on the information provided, it appears that the commitment of 99.9% uptime per calendar month is not being met, as the current uptime is 98.7%. This suggests that the contract's uptime commitment is potentially breached.",
+        "type": "agent_output",
+        "input": {
+          "doc": {
+            "mode": "auto",
+            "text": "[page 1]\nMaster services agreement\nCustomer: Northwind Trading\nMonthly fee: 4,500.00\nUptime commitment: 99.9% per calendar month\nService credits apply below the commitment.",
+            "type": "document_output",
+            "fields": {
+              "customer": "Northwind Trading",
+              "monthly_fee": 4500.0,
+              "uptime_commitment": "99.9% per calendar month"
+            },
+            "models": {
+              "text": "qwen2.5:3b"
+            },
+            "missing": [],
+            "node_id": "doc",
+            "evidence": {
+              "customer": {
+                "end": 53,
+                "page": 1,
+                "found": true,
+                "start": 36,
+                "snippet": "Master services agreement Customer: Northwind Trading Monthly fee: 4,500.00 Uptime commitment: 99.9% per calendar\u2026",
+                "artifact_id": "306e3d8a-3752-4f1e-8671-161751931ca8"
+              },
+              "monthly_fee": {
+                "end": 75,
+                "page": 1,
+                "found": true,
+                "start": 67,
+                "snippet": "\u2026services agreement Customer: Northwind Trading Monthly fee: 4,500.00 Uptime commitment: 99.9% per calendar month Service credits\u2026",
+                "artifact_id": "306e3d8a-3752-4f1e-8671-161751931ca8"
+              },
+              "uptime_commitment": {
+                "end": 119,
+                "page": 1,
+                "found": true,
+                "start": 95,
+                "snippet": "\u2026Northwind Trading Monthly fee: 4,500.00 Uptime commitment: 99.9% per calendar month Service credits apply below the commitment.",
+                "artifact_id": "306e3d8a-3752-4f1e-8671-161751931ca8"
+              }
+            },
+            "conflicts": {},
+            "documents": [
+              {
+                "methods": {
+                  "native": 1
+                },
+                "filename": "contract.pdf",
+                "truncated": false,
+                "page_count": 1,
+                "pages_read": 1,
+                "artifact_id": "306e3d8a-3752-4f1e-8671-161751931ca8",
+                "pages_without_text": []
+              }
+            ],
+            "not_found": [],
+            "needs_review": false,
+            "review_reasons": [],
+            "text_truncated": false
+          },
+          "see": {
+            "text": "The checkout-api service is degraded, and the current uptime is 98.7%.",
+            "type": "vision_output",
+            "model": "qwen2.5vl:3b",
+            "images": [
+              {
+                "page": null,
+                "filename": "status_page.png",
+                "artifact_id": "5d93b4dc-7856-4ec8-9456-80df3b8f8e84"
+              }
+            ],
+            "node_id": "see",
+            "resource": "free",
+            "capability": "verified"
+          },
+          "hear": {
+            "text": "Hi, this is Dana from North Wind Trading, check out has been failing for all our customers since 9 this morning and we are losing orders right now, please escalate this immediately.",
+            "type": "transcript_output",
+            "scope": "Speech transcription only (whisper.cpp). Tone, emotion, speaker identity and non-speech sound are not analysed.",
+            "engine": "whisper.cpp:base",
+            "node_id": "hear",
+            "language": "en",
+            "segments": [
+              {
+                "text": "Hi, this is Dana from North Wind Trading, check out has been failing for all our customers",
+                "end_ms": 4960,
+                "start_ms": 0,
+                "artifact_id": "2d33c58e-07be-48df-8f97-950aa3712c5c"
+              },
+              {
+                "text": "since 9 this morning and we are losing orders right now, please escalate this immediately.",
+                "end_ms": 9900,
+                "start_ms": 4960,
+                "artifact_id": "2d33c58e-07be-48df-8f97-950aa3712c5c"
+              }
+            ],
+            "no_speech": [],
+            "transcripts": [
+              {
+                "engine": "whisper.cpp:base",
+                "filename": "call_urgent.wav",
+                "language": "en",
+                "artifact_id": "2d33c58e-07be-48df-8f97-950aa3712c5c",
+                "audio_seconds": 9.932,
+                "segment_count": 2,
+                "speech_end_ms": 9900
+              }
+            ]
+          }
+        },
+        "model": "qwen2.5:3b",
+        "node_id": "brief"
+      }
+    }
+  ],
+  "E": {
+    "credential": {
+      "provider": "openai_compatible",
+      "label": "Local Ollama (my own endpoint)",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "secret_hint": "none",
+      "status": "active",
+      "last_test": {
+        "status": "ok",
+        "detail": "Connected: 6 models visible to this key.",
+        "latency_ms": 38,
+        "at": "2026-12-03T06:16:47.784996+00:00"
+      }
+    },
+    "run": {
+      "label": "E auto mode, hosted quota 0",
+      "run_id": "a4cec585-56b1-461b-80dc-683f9b3898f6",
+      "status": "completed",
+      "termination_reason": "completed",
+      "error": null,
+      "wall_seconds": 15.2,
+      "latency_ms": 14881,
+      "models": [
+        "qwen2.5:3b"
+      ],
+      "input_tokens": 202,
+      "output_tokens": 82,
+      "cost_usd": 0.0,
+      "tools": [],
+      "event_counts": {
+        "run_started": 1,
+        "node_started": 6,
+        "node_completed": 6,
+        "artifact_loaded": 1,
+        "capability_filtered": 3,
+        "transcription_completed": 1,
+        "resource_switched": 2,
+        "model_called": 2,
+        "model_completed": 2,
+        "branch_selected": 1,
+        "node_skipped": 2,
+        "run_completed": 1
+      },
+      "resource_switched": [
+        {
+          "from_resource": "free",
+          "selected_resource": "byok",
+          "selected_model": "qwen2.5:3b",
+          "provider_connection_id": "92f1665f-9d35-41e8-a3f9-920f2da6aaf5",
+          "reason": "hosted models cannot serve: Quota reached: your daily model requests (stagehand-hosted models) limit of 0 (used 11). It resets at 2026-12-04T00:00:00+00:00 (00:00 UTC).",
+          "seq": 11,
+          "fencing_token": 1
+        },
+        {
+          "from_resource": "free",
+          "selected_resource": "byok",
+          "selected_model": "qwen2.5:3b",
+          "provider_connection_id": "92f1665f-9d35-41e8-a3f9-920f2da6aaf5",
+          "reason": "hosted models cannot serve: Quota reached: your daily model requests (stagehand-hosted models) limit of 0 (used 11). It resets at 2026-12-04T00:00:00+00:00 (00:00 UTC).",
+          "seq": 22,
+          "fencing_token": 1
+        }
+      ],
+      "model_calls": [
+        {
+          "node": "classify",
+          "model": "qwen2.5:3b",
+          "provider_kind": "byok_local"
+        },
+        {
+          "node": "reply",
+          "model": "qwen2.5:3b",
+          "provider_kind": "byok_local"
+        }
+      ],
+      "steps": {
+        "hear": {
+          "language": "en",
+          "engine": "whisper.cpp:base",
+          "text": "Hi, this is Dana from North Wind Trading, check out has been failing for all our customers since 9 this morning and we are losing orders right now, please escalate this immediately."
+        },
+        "classify": {
+          "json": [
+            {
+              "summary": "check out has been failing for all customers since 9 this morning and they are losing orders right now",
+              "urgency": "urgent"
+            }
+          ],
+          "text": "[\n  {\n    \"urgency\": \"urgent\",\n    \"summary\": \"check out has been failing for all customers since 9 this morning and they are losing orders right now\"\n  }\n]"
+        },
+        "route": {},
+        "reply": {
+          "text": "Hi Dana, I understand the issue with the check out failing has been ongoing since 9 AM and is affecting your customers. I will escalate this to our IT team right away to resolve the issue."
+        }
+      },
+      "output": {
+        "text": "Hi Dana, I understand the issue with the check out failing has been ongoing since 9 AM and is affecting your customers. I will escalate this to our IT team right away to resolve the issue.",
+        "type": "agent_output",
+        "input": {
+          "json": [
+            {
+              "summary": "check out has been failing for all customers since 9 this morning and they are losing orders right now",
+              "urgency": "urgent"
+            }
+          ],
+          "text": "[\n  {\n    \"urgency\": \"urgent\",\n    \"summary\": \"check out has been failing for all customers since 9 this morning and they are losing orders right now\"\n  }\n]",
+          "type": "agent_output",
+          "input": {
+            "text": "Hi, this is Dana from North Wind Trading, check out has been failing for all our customers since 9 this morning and we are losing orders right now, please escalate this immediately.",
+            "type": "transcript_output",
+            "scope": "Speech transcription only (whisper.cpp). Tone, emotion, speaker identity and non-speech sound are not analysed.",
+            "engine": "whisper.cpp:base",
+            "node_id": "hear",
+            "language": "en",
+            "segments": [
+              {
+                "text": "Hi, this is Dana from North Wind Trading, check out has been failing for all our customers",
+                "end_ms": 4960,
+                "start_ms": 0,
+                "artifact_id": "3021f1da-1c81-44ba-95c8-5f67209552a0"
+              },
+              {
+                "text": "since 9 this morning and we are losing orders right now, please escalate this immediately.",
+                "end_ms": 9900,
+                "start_ms": 4960,
+                "artifact_id": "3021f1da-1c81-44ba-95c8-5f67209552a0"
+              }
+            ],
+            "no_speech": [],
+            "transcripts": [
+              {
+                "engine": "whisper.cpp:base",
+                "filename": "call_urgent.wav",
+                "language": "en",
+                "artifact_id": "3021f1da-1c81-44ba-95c8-5f67209552a0",
+                "audio_seconds": 9.932,
+                "segment_count": 2,
+                "speech_end_ms": 9900
+              }
+            ]
+          },
+          "model": "qwen2.5:3b",
+          "node_id": "classify"
+        },
+        "model": "qwen2.5:3b",
+        "node_id": "reply"
+      }
+    },
+    "quota_view": {
+      "metrics": [
+        {
+          "metric": "runs",
+          "label": "Workflow runs",
+          "used": 8,
+          "in_flight": 0,
+          "limit": 200,
+          "remaining": 192,
+          "platform_used_ratio": 0.0072
+        },
+        {
+          "metric": "inference_requests",
+          "label": "Model requests (Stagehand-hosted models)",
+          "used": 11,
+          "in_flight": 0,
+          "limit": 2000,
+          "remaining": 1989,
+          "platform_used_ratio": 0.0009
+        },
+        {
+          "metric": "tokens",
+          "label": "Tokens (Stagehand-hosted models)",
+          "used": 4246,
+          "in_flight": 0,
+          "limit": 2000000,
+          "remaining": 1995754,
+          "platform_used_ratio": 0.0003
+        },
+        {
+          "metric": "vision_requests",
+          "label": "Vision requests (Stagehand-hosted models)",
+          "used": 2,
+          "in_flight": 0,
+          "limit": 200,
+          "remaining": 198,
+          "platform_used_ratio": 0.0016
+        },
+        {
+          "metric": "audio_seconds",
+          "label": "Audio transcribed (seconds)",
+          "used": 19,
+          "in_flight": 0,
+          "limit": 3600,
+          "remaining": 3581,
+          "platform_used_ratio": 0.0021
+        },
+        {
+          "metric": "document_pages",
+          "label": "Document pages processed",
+          "used": 1,
+          "in_flight": 0,
+          "limit": 1000,
+          "remaining": 999,
+          "platform_used_ratio": 0.0002
+        },
+        {
+          "metric": "upload_bytes",
+          "label": "Uploaded bytes",
+          "used": 1320273,
+          "in_flight": 0,
+          "limit": 500000000,
+          "remaining": 498679727,
+          "platform_used_ratio": 0.0005
+        }
+      ],
+      "provider_credentials": [
+        {
+          "credential_id": "92f1665f-9d35-41e8-a3f9-920f2da6aaf5",
+          "label": "Local Ollama (my own endpoint)",
+          "provider": "openai_compatible",
+          "estimated_spend_today_usd": 0.0,
+          "in_flight_usd": 0.0,
+          "daily_spend_limit_usd": null
+        }
+      ]
+    }
+  },
+  "finished_at": "2026-12-03T06:17:05Z"
+}

@@ -10,6 +10,7 @@ from app.db.models.template import Template
 from app.schemas.template import TemplateResponse
 from app.schemas.workflow import WorkflowCreate, WorkflowGraph, WorkflowResponse
 from app.services import workflow_service
+from app.services.multimodal_workflows import MULTIMODAL_TEMPLATES
 from app.services.reference_workflows import REFERENCE_TEMPLATES
 
 
@@ -106,6 +107,7 @@ TEMPLATE_SEEDS: list[dict[str, Any]] = [
 
 
 TEMPLATE_SEEDS.extend(REFERENCE_TEMPLATES)
+TEMPLATE_SEEDS.extend(MULTIMODAL_TEMPLATES)
 
 
 def seed_templates(db: Session) -> int:
