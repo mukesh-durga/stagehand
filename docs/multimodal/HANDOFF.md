@@ -125,7 +125,7 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 | 47 | Multimodal evaluation | done (worker 527+5 skip; results in evals/multimodal/README.md) | see git log |
 | 48 | Reference workflows A–D (+E BYOK switch) | done (API 411; 8 real runs, results in docs/workflows/multimodal.md) | see git log |
 | 49 | API and frontend (artifacts, nodes, providers, quotas, usage) | done (API 413; web 84 unit, e2e multimodal 4/4, smoke 14/14) | see git log |
-| 50 | Security and reliability validation | | |
+| 50 | Security and reliability validation | done (API 415, worker 532+5 skip; docs/multimodal/security.md) | see git log |
 | 51 | Final verification | | |
 | 52 | Deployment preparation and cost analysis (no deploy) | | |
 
@@ -275,18 +275,31 @@ $0/month, at most $10; no Stripe or subscriptions added; do not deploy.
 
 ## Exact next task
 
-Phase 50: security and reliability validation. Map every item of spec 2's test
-list, and the multimodal security rules, to an existing test, or add one:
+Phase 51: final verification.
+- Run real inference once per modality on the dev stack (:8010) through the
+  UI or API: vision, document, OCR, audio, retrieval and BYOK.
+- Build for production.
+- Run the full e2e suite (or smoke plus multimodal).
+- Take screenshots.
+- Unload models afterwards.
 
-- credential isolation across tenants;
-- no plaintext key in responses, traces, Redis, logs or localStorage;
-- quota races, retries and recovery;
-- no silent free-to-paid routing;
-- uploads treated as data (prompt-injection text inside a document cannot add
-  tools);
-- path traversal and the size and type limits.
+Then Phase 52 (deployment preparation, no deploy):
+- `docs/deployment/self-hosting.md` (the 429 options and the providers page
+  link to it; compose has the `app` profile; Ollama runs on the host);
+- a conservative free-tier profile;
+- cost analysis ($0/month target, $10 at most).
 
-Write `docs/multimodal/security.md` with the findings.
+Phase 50 notes:
+- Fixed the document prompt fence escape (`document_node.fenced`).
+- New worker tests in `tests/test_multimodal_security.py`:
+  - injection cannot reach tools;
+  - fence;
+  - no content or paths in traces;
+  - OCR crash fault injection;
+  - vision cancel.
+- New API tests: storage cap across tenants; replay keeps artifact references.
+- Text-only reference workflow C was re-run (mock): completed on attempt 2.
+  The results file was not updated.
 
 Phase 49 notes:
 - Web pages: /files (upload, previews), /settings/providers (Models nav item)

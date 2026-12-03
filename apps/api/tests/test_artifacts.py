@@ -225,3 +225,25 @@ def test_runs_refuse_artifacts_a_step_cannot_read(client, fake_redis):
     assert "cannot read input.artifacts.shot (audio); use a transcribe step" in swapped.json()["detail"]
     missing = client.post(f"/workflows/{wf['id']}/run", json={"input": {"artifacts": {"shot": image["id"]}}})
     assert missing.status_code == 400 and "does not provide" in missing.json()["detail"]
+
+
+def test_replay_reuses_the_same_artifacts_and_rechecks_them(client, fake_redis, db_session):
+    from app.db.models.run import WorkflowRun
+
+    graph = {"nodes": [{"id": "in", "type": "input", "position": {"x": 0, "y": 0}, "config": {}},
+                       {"id": "see", "type": "vision", "position": {"x": 1, "y": 0},
+                        "config": {"artifacts": "shot", "prompt": "What error code is shown?"}},
+                       {"id": "out", "type": "output", "position": {"x": 2, "y": 0}, "config": {}}],
+             "edges": [{"id": "a", "source": "in", "target": "see"}, {"id": "b", "source": "see", "target": "out"}]}
+    wf = client.post("/workflows", json={"name": "mm", "graph": graph}).json()["id"]
+    shot = upload(client, "alert.png", ms.png()).json()
+    run = client.post(f"/workflows/{wf}/run", json={"input": {"artifacts": {"shot": shot["id"]}}}).json()
+    db_session.query(WorkflowRun).filter(WorkflowRun.id == uuid.UUID(run["id"])).update(
+        {WorkflowRun.status: "completed"})
+    replay = client.post(f"/runs/{run['id']}/replay")
+    assert replay.status_code in (200, 201, 202), replay.text
+    body = replay.json()
+    # Same input, by reference: the replay reads the very same bytes (by id), never a copy.
+    assert body["input"]["artifacts"] == {"shot": shot["id"]} and body["replay_of_run_id"] == run["id"]
+    job = fake_redis.jobs()[-1]
+    assert shot["sha256"] not in str(job)

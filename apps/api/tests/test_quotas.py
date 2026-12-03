@@ -142,3 +142,21 @@ def test_quota_status_view(client: TestClient, fake_redis, monkeypatch):
     assert runs["used"] == 1 and runs["limit"] == 10 and runs["remaining"] == 9
     assert view["reset_rule"] == "Daily quotas reset at 00:00 UTC." and view["resets_at"].endswith("+00:00")
     assert any("not by the provider" in n for n in view["notes"])
+
+
+def test_platform_storage_cap_applies_to_every_tenant(client: TestClient, db_session, anon_client, monkeypatch):
+    from tests.media_samples import png
+
+    s = get_settings()
+    monkeypatch.setattr(s, "quota_enabled", True)
+    first = client.post("/artifacts", files={"file": ("a.png", png(), "image/png")})
+    assert first.status_code == 201
+    # The cap is platform-wide: a second tenant is refused once stored bytes would exceed it.
+    monkeypatch.setattr(s, "quota_global_storage_bytes", first.json()["size_bytes"] + 10)
+    _, token = make_user(db_session, "second-tenant@example.com")
+    resp = anon_client.post("/artifacts", headers={"Authorization": f"Bearer {token}"},
+                            files={"file": ("b.png", png(12, 12), "image/png")})
+    assert resp.status_code == 429
+    body = resp.json()
+    assert body["quota"]["scope"] == "global" and body["quota"]["metric"] == "upload_bytes"
+    assert "Retry-After" in resp.headers and {o["id"] for o in body["options"]} >= {"wait", "self_host"}
