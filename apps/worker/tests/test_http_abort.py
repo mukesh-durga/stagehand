@@ -3,7 +3,6 @@ deadline, even when the server keeps the connection busy (slow drip)."""
 
 from __future__ import annotations
 
-import socket
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer

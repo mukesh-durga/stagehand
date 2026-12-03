@@ -272,14 +272,103 @@ def _probe_audio(path: Path, media_type: str, limits: Limits) -> dict[str, Any]:
         meta["duration_s"] = round(frames / rate, 3)
     elif media_type == "audio/flac":
         meta.update(_flac_streaminfo(path))
-    else:
-        meta["duration_s"] = None  # measured at transcription
+        if meta.get("duration_s") is None:
+            raise MediaRejected("FLAC without a length in its STREAMINFO is not supported; re-encode the file")
+    elif media_type == "audio/mpeg":
+        meta.update(_mp3_info(path))
+    else:  # audio/ogg
+        meta.update(_ogg_info(path))
+    # Every accepted audio file now has a measured duration, so the length cap
+    # and per-second billing apply to MP3 and Ogg too (audit Q-2/Q-7).
     duration = meta.get("duration_s")
     if duration is not None and duration > limits.max_audio_seconds:
         raise MediaRejected(f"audio is {duration:.0f} s long (limit {limits.max_audio_seconds} s)")
     if duration is not None and duration <= 0:
         raise MediaRejected("audio has no samples")
     return meta
+
+
+_MP3_RATES = {3: (44100, 48000, 32000), 2: (22050, 24000, 16000), 0: (11025, 12000, 8000)}
+_MP3_BITRATES = {  # kbit/s by (MPEG-1?, layer)
+    (True, 3): (0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448),
+    (True, 2): (0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384),
+    (True, 1): (0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320),
+    (False, 3): (0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256),
+    (False, 2): (0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160),
+    (False, 1): (0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160),
+}
+
+
+def _mp3_frame(h: bytes) -> tuple[int, int, int] | None:
+    """(frame bytes, samples, sample rate) of an MPEG audio frame header, or None.
+    ``layer`` bits: 3 = Layer I, 2 = Layer II, 1 = Layer III."""
+    if len(h) < 4 or h[0] != 0xFF or (h[1] & 0xE0) != 0xE0:
+        return None
+    version, layer = (h[1] >> 3) & 3, (h[1] >> 1) & 3
+    br_idx, sr_idx, pad = h[2] >> 4, (h[2] >> 2) & 3, (h[2] >> 1) & 1
+    if version == 1 or layer == 0 or br_idx in (0, 15) or sr_idx == 3:
+        return None
+    mpeg1 = version == 3
+    rate = _MP3_RATES[version][sr_idx]
+    bitrate = _MP3_BITRATES[(mpeg1, layer)][br_idx] * 1000
+    if layer == 3:  # Layer I
+        return (12 * bitrate // rate + pad) * 4, 384, rate
+    if layer == 1 and not mpeg1:  # Layer III, MPEG-2/2.5
+        return 72 * bitrate // rate + pad, 576, rate
+    return 144 * bitrate // rate + pad, 1152, rate
+
+
+def _mp3_info(path: Path) -> dict[str, Any]:
+    """Duration by walking every MPEG frame header (works for CBR and VBR).
+    A file that is not a run of valid frames is rejected (the 2-byte signature
+    check alone accepted anything starting with FF Ex)."""
+    data = path.read_bytes()
+    i = 0
+    if data[:3] == b"ID3" and len(data) >= 10:
+        size = (data[6] & 0x7F) << 21 | (data[7] & 0x7F) << 14 | (data[8] & 0x7F) << 7 | (data[9] & 0x7F)
+        i = 10 + size + (10 if data[5] & 0x10 else 0)
+    frames = samples = 0
+    rate = 0
+    while i + 4 <= len(data):
+        frame = _mp3_frame(data[i:i + 4])
+        if frame is None or frame[0] <= 4:
+            break  # end of the audio (e.g. an ID3v1 "TAG" trailer) or junk
+        length, n, rate = frame
+        if i + length > len(data) + 1:
+            break  # truncated last frame
+        frames += 1
+        samples += n
+        i += length
+    if frames < 2 or not rate:
+        raise MediaRejected("malformed MP3 (no run of valid MPEG audio frames)")
+    return {"sample_rate": rate, "frames": frames, "duration_s": round(samples / rate, 3)}
+
+
+def _ogg_info(path: Path) -> dict[str, Any]:
+    """Duration from the last page's granule position (Vorbis or Opus)."""
+    with open(path, "rb") as fh:
+        head = fh.read(4096)
+        fh.seek(0, 2)
+        end = fh.tell()
+        fh.seek(max(0, end - 65536))
+        tail = fh.read()
+    if head[:4] != b"OggS" or len(head) < 28:
+        raise MediaRejected("malformed Ogg (no first page)")
+    nsegs = head[26]
+    packet = head[27 + nsegs:]
+    if packet[:7] == b"\x01vorbis" and len(packet) >= 16:
+        codec, rate, preskip = "vorbis", struct.unpack("<I", packet[12:16])[0], 0
+    elif packet[:8] == b"OpusHead" and len(packet) >= 12:
+        codec, rate, preskip = "opus", 48000, struct.unpack("<H", packet[10:12])[0]
+    else:
+        raise MediaRejected("unsupported Ogg codec (Vorbis and Opus are accepted)")
+    last = tail.rfind(b"OggS")
+    if rate <= 0 or last < 0 or len(tail) < last + 14:
+        raise MediaRejected("malformed Ogg (no final page)")
+    granule = struct.unpack("<q", tail[last + 6:last + 14])[0]
+    if granule <= preskip:
+        raise MediaRejected("malformed Ogg (no audio samples)")
+    return {"codec": codec, "sample_rate": rate, "duration_s": round((granule - preskip) / rate, 3)}
 
 
 def _flac_streaminfo(path: Path) -> dict[str, Any]:

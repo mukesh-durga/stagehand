@@ -84,3 +84,24 @@ def wav(seconds: float = 0.5, rate: int = 16_000) -> bytes:
         w.setframerate(rate)
         w.writeframes(b"\x00\x00" * int(seconds * rate))
     return buf.getvalue()
+
+
+def mp3(seconds: float = 2.0) -> bytes:
+    """MPEG-1 Layer III, 128 kbit/s, 44.1 kHz frames with silent payloads
+    (valid headers; 1152 samples per 417-byte frame)."""
+    frames = int(round(seconds * 44100 / 1152))
+    frame = b"\xff\xfb\x90\x00" + b"\x00" * (417 - 4)
+    return b"ID3\x03\x00\x00\x00\x00\x00\x00" + frame * frames
+
+
+def ogg_opus(seconds: float = 2.0, preskip: int = 312) -> bytes:
+    """Two Ogg pages: an OpusHead identification page and a final page whose
+    granule position gives the length (CRC not computed; not checked)."""
+    import struct
+
+    def page(granule: int, seq: int, payload: bytes, header_type: int) -> bytes:
+        return (b"OggS" + bytes([0, header_type]) + struct.pack("<qII", granule, 1, seq) + b"\x00\x00\x00\x00"
+                + bytes([1, len(payload)]) + payload)
+
+    head = b"OpusHead" + bytes([1, 1]) + struct.pack("<HI", preskip, 48000) + b"\x00\x00\x00"
+    return page(0, 0, head, 2) + page(int(seconds * 48000) + preskip, 1, b"\x00" * 10, 4)

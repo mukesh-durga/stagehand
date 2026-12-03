@@ -52,22 +52,22 @@ synthetic and the hardware is an M3 Pro with Metal GPU acceleration.
 | B-10 | Info | BYOK | `insufficient_quota` 429 is retried as transient. An HTTP-date `Retry-After` is ignored. | **Fixed** Phase 56 |
 | B-11 | Info | BYOK | Rotation supports one previous key; there is no re-seal tooling. | Documented (security.md) |
 | B-12 | Info | BYOK | NAT64 `64:ff9b::/96` is not unmapped. | documented |
-| Q-1 | Medium | Usage | The worker writes usage rows with empty `metadata_json`, so `charge_class` exists only for API backfill. The Phase 49 "who pays" split shows all real calls as unclassified. | see below |
-| Q-2 | Medium | Quotas | MP3, OGG and some FLAC files have no measured duration: no audio cap, billed by `size/32000`. A failed or timed-out transcription or OCR is charged 0, so it is a free CPU burn. | see below |
-| Q-3 | Medium | Quotas | LLM-as-judge (when `JUDGE_MODEL` is set) calls hosted Ollama without a quota reservation. | see below |
+| Q-1 | Medium | Usage | The worker writes usage rows with empty `metadata_json`, so `charge_class` exists only for API backfill. The Phase 49 "who pays" split shows all real calls as unclassified. | **Fixed** Phase 57 |
+| Q-2 | Medium | Quotas | MP3, OGG and some FLAC files have no measured duration: no audio cap, billed by `size/32000`. A failed or timed-out transcription or OCR is charged 0, so it is a free CPU burn. | **Fixed** Phase 57 |
+| Q-3 | Medium | Quotas | LLM-as-judge (when `JUDGE_MODEL` is set) calls hosted Ollama without a quota reservation. | **Fixed** Phase 57 |
 | Q-4 | Medium | Artifacts | Retention runs only at API start-up (500 rows per pass). The worker's `load` ignores `expires_at`, so expired artifacts remain readable and count toward storage. | **Fixed** Phase 55 |
 | Q-5 | Low | Artifacts | The "in use" protection omits `needs_reconciliation` runs and ids referenced in node config. Validate and delete race. | **Fixed** Phase 55 |
-| Q-6 | Low | Artifacts | Storage and count caps are read-then-write; concurrent uploads can overshoot. Bounded by the atomic daily `upload_bytes` and a 30/min rate limit. | see below |
-| Q-7 | Low | Artifacts | MP3 and OGG signature checks are shallow. Mitigated by nosniff and a CSP sandbox on content. | see below |
+| Q-6 | Low | Artifacts | Storage and count caps are read-then-write; concurrent uploads can overshoot. Bounded by the atomic daily `upload_bytes` and a 30/min rate limit. | **Fixed** Phase 57 |
+| Q-7 | Low | Artifacts | MP3 and OGG signature checks are shallow. Mitigated by nosniff and a CSP sandbox on content. | **Fixed** Phase 57 |
 | Q-8 | Low | Artifacts | A preview cache write is not atomic, so a truncated PNG can be served afterwards. | **Fixed** Phase 55 |
 | Q-9 | Low | Artifacts | PDF and preview child processes have no memory limit. Image decode runs in the API thread pool. | **Fixed** Phase 55 |
 | Q-10 | Low | Quotas | A refused call still settles one `inference_requests` reservation. | **Fixed** Phase 56 |
-| Q-11 | Low | Quotas | Embedding calls are not metered. | see below |
-| Q-12 | Info | Config | `MODEL_PROVIDER=auto` with `OPENAI_API_KEY` set sends free calls to a paid platform key. `BYOK_ALLOW_LOOPBACK_ENDPOINTS=true` lets BYOK reach the platform's Ollama. | see below |
+| Q-11 | Low | Quotas | Embedding calls are not metered. | **Fixed** Phase 57 |
+| Q-12 | Info | Config | `MODEL_PROVIDER=auto` with `OPENAI_API_KEY` set sends free calls to a paid platform key. `BYOK_ALLOW_LOOPBACK_ENDPOINTS=true` lets BYOK reach the platform's Ollama. | **Fixed** Phase 57 |
 | M-1 | **High** | Media | The OCR page render has no pixel cap (`document_node` calls `render_page_isolated` without `max_side`), and child processes have no memory limit. A one-page PDF about 14,400 pt wide renders at 200 dpi to about 40k×40k px, several GB, which can OOM the worker host. Retrieval indexing uses the same path. | **Fixed** Phase 55 |
 | M-2 | Medium | Media | Only the document node fences extracted text. Transcripts, vision output and retrieved chunks reach agent prompts (including tool loops) unfenced. If an agent allowlists a side-effect tool, injected text can steer its arguments. | see below |
-| M-3 | Low | Quotas | A process death mid-OCR or mid-whisper charges the stale reservation in full, then the recovered run charges again. | see below |
-| M-4 | Low | Quotas | A vision retry after a timeout re-renders PDF pages and charges `document_pages` twice. | see below |
+| M-3 | Low | Quotas | A process death mid-OCR or mid-whisper charges the stale reservation in full, then the recovered run charges again. | Accepted, documented in quotas.md |
+| M-4 | Low | Quotas | A vision retry after a timeout re-renders PDF pages and charges `document_pages` twice. | Open (low): a retry after a timed-out render charges pages twice |
 | M-5 | Low | Caching | Capability probes are keyed by model name, not digest. OCR, whisper and retrieval index keys omit tool or binary versions and processing config, so a re-pull or upgrade is not re-validated or re-indexed. | Partly fixed Phase 55 (OCR key: engine version, max_side) |
 | M-6 | Low | Media | Unparseable model JSON in the document node makes every field null, reported as "not in the document"; a model failure looks like absence. | see below |
 | M-7 | Low | Media | The worker trusts API-only limits: `maxPages`, `timeoutMs`, and in-process image decode. | **Fixed** Phase 55 |

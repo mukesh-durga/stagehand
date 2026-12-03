@@ -94,6 +94,8 @@ def _owned(db: Session, owner_id: uuid.UUID, artifact_id: uuid.UUID) -> Artifact
 
 # --- upload ---------------------------------------------------------------
 
+STORAGE_LOCK_KEY = 0x5354_4F52  # "STOR": serialises the final storage-cap check and insert
+
 def ingest(db: Session, owner_id: uuid.UUID, stream: BinaryIO, filename: str | None) -> Artifact:
     s = get_settings()
     st = store()
@@ -126,6 +128,20 @@ def ingest(db: Session, owner_id: uuid.UUID, stream: BinaryIO, filename: str | N
     try:  # daily upload volume and the platform-wide storage cap (Phase 45b)
         from app.services import quota_service
 
+        # Audit Q-6: the checks above ran without a lock, so concurrent uploads
+        # could all pass them. Re-check under one transaction-scoped advisory
+        # lock, held until this upload's row is committed (a few ms; the slow
+        # receive and probe steps stay outside it).
+        db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": STORAGE_LOCK_KEY})
+        count, used = db.execute(
+            select(func.count(), func.coalesce(func.sum(Artifact.size_bytes), 0))
+            .where(Artifact.owner_id == owner_id, Artifact.status == "ready", Artifact.source == "upload")
+        ).one()
+        if count >= s.max_artifacts_per_user:
+            raise ArtifactRejectedError(f"artifact limit reached ({s.max_artifacts_per_user}); delete some first",
+                                        409)
+        if int(used) + upload.size_bytes > s.max_artifact_bytes_per_user:
+            raise ArtifactRejectedError("storage quota exceeded; delete some artifacts first", 413)
         quota_service.check_global_storage(db, upload.size_bytes)
         quota_service.charge_upload(db, owner_id, upload.size_bytes)
     except BaseException:

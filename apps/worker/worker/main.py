@@ -20,6 +20,10 @@ def main() -> None:
     # Plugins and connections are validated before consuming anything: a bad
     # integrations file or an unknown MODEL_PROVIDER stops the worker here.
     settings = get_settings()
+    from worker.config import check_free_tier_safety
+
+    for warning in check_free_tier_safety(settings):  # raises for paid platform inference
+        logger.warning("configuration: %s", warning)
     load_integrations(settings)
     get_provider(settings)
     worker = Worker()

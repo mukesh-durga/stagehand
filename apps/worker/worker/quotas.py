@@ -144,8 +144,12 @@ class RunQuota:
         rid = self._reserve(metric, amount)
         try:
             yield
-        except BaseException:
-            self._settle(rid, 0)
+        except BaseException as exc:
+            # Work that ran and then timed out, crashed or was cancelled used
+            # the hosted CPU: charge it (audit Q-2; before, a 300 s whisper
+            # timeout cost 0 and could be repeated). Failures before any work
+            # (program missing, bad input) cost nothing.
+            self._settle(rid, None if _consumed(exc) else 0)
             raise
         self._settle(rid, None)
 
@@ -154,6 +158,15 @@ class RunQuota:
             return 0
         with _session() as db:
             return ledger.settle_stale(db, run_id=self.run_id)
+
+
+def _consumed(exc: BaseException) -> bool:
+    from worker.engine.errors import RunCancelledError
+    from worker.media.proc import ProcessorError, ProcessorUnavailableError
+
+    if isinstance(exc, ProcessorUnavailableError):
+        return False
+    return isinstance(exc, (ProcessorError, RunCancelledError))
 
 
 def charged(quota: RunQuota | None, metric: str, amount: int, compute: Callable[[], Any]) -> Any:

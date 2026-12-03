@@ -66,3 +66,42 @@ The ledger lives in Postgres, in two tables, `quota_usage` and `quota_reservatio
   - every other model uses a deliberately high default rate, `byok_default_estimate` (`BYOK_DEFAULT_PRICE_PER_1K`).
 
   The provider's invoice is authoritative. Stagehand enforces the daily spend limit before each call; the provider does not enforce it.
+
+## Overnight audit changes (Phase 57)
+
+- **Who pays, per call.** Usage rows written by the worker now carry
+  `charge_class` (`local_free`, `your_provider`, `platform_provider`,
+  `simulated`, `unknown`). Before, only rows rebuilt by the API had it, so
+  the Usage page showed real calls as "unclassified" (Q-1).
+- **Audio length.**
+  - MP3 duration is measured at upload by walking every frame header. A file
+    that is not a run of valid MPEG frames is rejected.
+  - Ogg (Vorbis or Opus) duration comes from the final page.
+  - FLAC without a length is rejected.
+  - The length cap and per-second billing therefore apply to every audio
+    format (Q-2, Q-7).
+- **Failed processing.** Processing that ran and then timed out, crashed or
+  was cancelled is charged at the reserved amount. Before, it cost 0 and
+  could be repeated. A missing program or a bad input still costs nothing
+  (Q-2).
+- **Refused calls.** A call refused by a quota settles everything it reserved
+  at 0, including the request count (Q-10).
+- **LLM-as-judge** (when `JUDGE_MODEL` is set) charges 2 inference requests
+  and an estimated token amount to the run owner before calling the hosted
+  model. It returns 429 when the quota is exhausted (Q-3).
+- **Embeddings.** Each indexing batch and each retrieval query count as one
+  inference request. A reused index costs nothing (Q-11).
+- **Storage caps.** The per-user count and size caps and the platform storage
+  cap are re-checked under a transaction-scoped advisory lock, so concurrent
+  uploads cannot overshoot them (Q-6).
+- **Personal-key spend limits** are enforced even with `QUOTA_ENABLED=false`
+  (B-3).
+- **Paid platform inference.** With `QUOTA_ENABLED=true`, the worker refuses
+  to start if free calls would go to a platform OpenAI key, unless
+  `ALLOW_PLATFORM_PAID_INFERENCE=true` (Q-12).
+
+**Accepted limitation (M-3).** If a worker process dies during OCR or
+transcription, its open reservation is charged when the run settles. The
+recovered run does the work again and is charged again. The platform did the
+work twice; the user is charged for both.
+

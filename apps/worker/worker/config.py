@@ -186,6 +186,10 @@ class Settings(BaseSettings):
 
     # AI providers / models (optional; mock provider is used when keys are absent)
     openai_api_key: str = ""
+    # Audit Q-12: with hosted quotas on (a shared, free deployment), a platform
+    # OpenAI key would put free users' calls on the owner's bill. The worker
+    # refuses to start in that configuration unless this is set explicitly.
+    allow_platform_paid_inference: bool = False
     anthropic_api_key: str = ""
     cheap_model_name: str = ""
     strong_model_name: str = ""
@@ -308,3 +312,22 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def check_free_tier_safety(s: Settings) -> list[str]:
+    """Configuration problems that would make free hosted usage cost the
+    platform owner money or bypass hosted quotas. Returns warnings; raises
+    RuntimeError for the paid-inference case (audit Q-12)."""
+    warnings: list[str] = []
+    if not s.quota_enabled:
+        return warnings
+    paid = s.model_provider == "openai" or (s.model_provider == "auto" and bool(s.openai_api_key))
+    if paid and not s.allow_platform_paid_inference:
+        raise RuntimeError(
+            "QUOTA_ENABLED=true (a shared free deployment) with a platform OpenAI key: free users' calls would be "
+            "billed to the platform. Use MODEL_PROVIDER=ollama, remove OPENAI_API_KEY, or set "
+            "ALLOW_PLATFORM_PAID_INFERENCE=true if the owner has decided to pay for them.")
+    if s.byok_allow_loopback_endpoints:
+        warnings.append("BYOK_ALLOW_LOOPBACK_ENDPOINTS=true on a shared deployment lets users point a personal "
+                        "provider at this server's own Ollama, outside the hosted quotas")
+    return warnings

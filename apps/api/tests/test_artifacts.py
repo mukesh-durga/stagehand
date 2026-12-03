@@ -299,3 +299,68 @@ def test_maintenance_runs_until_the_backlog_is_purged(monkeypatch):
     monkeypatch.setattr(quota_ledger, "prune", lambda _db: 3)
     totals = main.run_maintenance()
     assert totals["purged"] == 1007 and totals["ledger_pruned"] == 3
+
+
+def test_mp3_and_ogg_lengths_are_measured_and_capped(client, monkeypatch):
+    """Audit Q-2/Q-7: MP3 and Ogg used to get no duration (no cap, billed by size)."""
+    r = upload(client, "a.mp3", ms.mp3(3.0))
+    assert r.status_code == 201, r.text
+    assert abs(r.json()["metadata"]["duration_s"] - 3.0) < 0.05
+    r = upload(client, "b.ogg", ms.ogg_opus(4.0))
+    assert r.status_code == 201, r.text
+    assert r.json()["metadata"]["duration_s"] == 4.0 and r.json()["metadata"]["codec"] == "opus"
+    monkeypatch.setattr(get_settings(), "max_audio_seconds", 60)
+    long_mp3 = upload(client, "long.mp3", ms.mp3(90))
+    assert long_mp3.status_code == 400 and "limit 60 s" in long_mp3.text
+    assert upload(client, "long.ogg", ms.ogg_opus(90)).status_code == 400
+    # Bytes that only start like an MP3 are not accepted any more.
+    junk = upload(client, "x.mp3", b"\xff\xfb" + b"\x00" * 2000)
+    assert junk.status_code == 400 and "MP3" in junk.text
+
+
+def test_concurrent_uploads_cannot_overshoot_the_artifact_limit(monkeypatch):
+    """Audit Q-6: the count/size checks are re-done under a lock, so N parallel
+    uploads against a limit of 2 store exactly 2 (real committed sessions)."""
+    import threading
+
+    from app.db.models.user import User
+    from app.db.postgres import SessionLocal
+    from app.services.artifact_service import ArtifactRejectedError
+
+    monkeypatch.setattr(get_settings(), "max_artifacts_per_user", 2)
+    monkeypatch.setattr(get_settings(), "quota_enabled", False)
+    with SessionLocal() as db:
+        user = User(name="race", email=f"race-{uuid.uuid4().hex[:8]}@example.com", password_hash="x", role="user")
+        db.add(user)
+        db.commit()
+        owner = user.id
+    real_probe = svc.probe
+    barrier = threading.Barrier(6)
+
+    def slow_probe(*a, **k):  # every upload passes the unlocked pre-check, then waits for the others
+        barrier.wait(timeout=10)
+        return real_probe(*a, **k)
+
+    monkeypatch.setattr(svc, "probe", slow_probe)
+    outcomes: list[str] = []
+
+    def one(i: int) -> None:
+        with SessionLocal() as db:
+            try:
+                svc.ingest(db, owner, io.BytesIO(ms.png(10 + i, 10)), f"{i}.png")
+                outcomes.append("stored")
+            except ArtifactRejectedError:
+                outcomes.append("refused")
+
+    threads = [threading.Thread(target=one, args=(i,)) for i in range(6)]
+    try:
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(30)
+        assert sorted(outcomes) == ["refused"] * 4 + ["stored"] * 2
+    finally:
+        with SessionLocal() as db:
+            db.query(Artifact).filter(Artifact.owner_id == owner).delete()
+            db.query(User).filter(User.id == owner).delete()
+            db.commit()

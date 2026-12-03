@@ -158,3 +158,61 @@ def test_a_run_that_hits_its_quota_ends_as_quota_exceeded(db_session, quotas_on,
     assert "00:00 UTC" in (run.error_message or "")
     assert db_session.execute(text("SELECT count(*) FROM quota_reservations WHERE run_id = :r AND state = "
                                    "'reserved'"), {"r": str(run.id)}).scalar() == 0
+
+
+def test_refused_calls_and_processing_failures_are_charged_fairly(db_session, quotas_on, monkeypatch):
+    """Audit Q-10: a refused call costs nothing, not even a request.
+    Audit Q-2: processing that ran and timed out is charged; a missing program is not."""
+    from worker.media.proc import ProcessorError, ProcessorUnavailableError
+
+    owner = make_owner(db_session)
+    monkeypatch.setattr(quotas_on, "quota_user_tokens", 50)
+    quota = RunQuota.for_owner(owner, "user", uuid.uuid4())
+    with pytest.raises(QuotaExceededError):
+        quota.before_call(MockModelProvider(), reserve_tokens=500, reserve_cost_usd=0.0, vision=False)
+    assert _mine(db_session, owner, "inference_requests")["used"] == 0
+
+    with pytest.raises(ProcessorError):
+        with quota.processing("audio_seconds", 120):
+            raise ProcessorError("whisper exceeded 300 s")
+    assert _mine(db_session, owner, "audio_seconds")["used"] == 120
+    with pytest.raises(ProcessorUnavailableError):
+        with quota.processing("audio_seconds", 60):
+            raise ProcessorUnavailableError("whisper-cli is not installed")
+    audio = _mine(db_session, owner, "audio_seconds")
+    assert audio["used"] == 120 and audio["reserved"] == 0
+
+
+def test_spend_limit_still_applies_when_hosted_quotas_are_off(db_session, monkeypatch):
+    """Audit B-3: QUOTA_ENABLED=false used to disable the per-key spend limit too."""
+    monkeypatch.setattr(get_settings(), "quota_enabled", False)
+    owner = make_owner(db_session)
+    quota = RunQuota.for_owner(owner, "user", uuid.uuid4())
+    assert quota is not None and not quota.hosted
+
+    class Info:
+        id = str(uuid.uuid4())
+        daily_spend_limit_usd = 0.01
+
+    class Byok:
+        kind = "byok_openai"
+        info = Info()
+
+    with pytest.raises(QuotaExceededError):
+        quota.before_call(Byok(), reserve_tokens=100, reserve_cost_usd=0.05, vision=False)
+    # Hosted metrics are not counted while quotas are off.
+    assert quota.before_call(MockModelProvider(), reserve_tokens=10**9, reserve_cost_usd=0.0, vision=True).ids == {}
+
+
+def test_free_deployments_refuse_a_platform_paid_key():
+    """Audit Q-12."""
+    from worker.config import Settings, check_free_tier_safety
+
+    with pytest.raises(RuntimeError, match="billed to the platform"):
+        check_free_tier_safety(Settings(quota_enabled=True, model_provider="auto", openai_api_key="sk-x" * 6))
+    assert check_free_tier_safety(Settings(quota_enabled=True, model_provider="ollama")) == []
+    assert check_free_tier_safety(Settings(quota_enabled=False, model_provider="openai", openai_api_key="k")) == []
+    ok = Settings(quota_enabled=True, model_provider="openai", openai_api_key="k", allow_platform_paid_inference=True)
+    assert check_free_tier_safety(ok) == []
+    assert "loopback" in check_free_tier_safety(Settings(quota_enabled=True, model_provider="ollama",
+                                                         byok_allow_loopback_endpoints=True))[0].lower()

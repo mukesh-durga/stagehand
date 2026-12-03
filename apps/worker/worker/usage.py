@@ -15,12 +15,33 @@ from worker.models import UsageEvent, WorkflowRun
 logger = logging.getLogger(__name__)
 
 
+def charge_class(cost_source: str | None, provider_kind: str | None) -> str:
+    """Who pays for one model call. Same rules as the API's
+    ``usage_service.charge_class`` (kept in step by tests on both sides)."""
+    if cost_source == "simulated":
+        return "simulated"
+    if cost_source == "local_compute" or provider_kind == "byok_local":
+        return "local_free"
+    if provider_kind:
+        return "your_provider"
+    if cost_source == "price_table":
+        return "platform_provider"
+    return "unknown"
+
+
 def _build_events(run: WorkflowRun, trace_events: list[Any]) -> list[UsageEvent]:
     events: list[UsageEvent] = []
     model_cost_total = 0.0
+    called: dict[str, dict[str, Any]] = {}  # node -> metadata of its latest model_called
 
     for e in trace_events:
+        if e.event_type == "model_called":
+            called[str(e.node_id or "")] = dict(e.metadata_json or {})
         if e.event_type == "model_completed":
+            # Audit Q-1: the worker wrote these rows with empty metadata, so the
+            # usage page's "who pays" split showed every call as unclassified.
+            meta = dict(e.metadata_json or {})
+            kind = called.get(str(e.node_id or ""), {}).get("provider_kind")
             in_tok = int(e.input_tokens or 0)
             out_tok = int(e.output_tokens or 0)
             cost = float(e.estimated_cost_usd or 0.0)
@@ -37,7 +58,12 @@ def _build_events(run: WorkflowRun, trace_events: list[Any]) -> list[UsageEvent]
                     total_tokens=in_tok + out_tok,
                     estimated_cost_usd=cost,
                     quantity=1,
-                    metadata_json={},
+                    metadata_json={
+                        "charge_class": charge_class(meta.get("cost_source"), kind),
+                        "cost_source": meta.get("cost_source"),
+                        "usage_source": meta.get("usage_source"),
+                        **({"provider_kind": kind} if kind else {}),
+                    },
                 )
             )
         elif e.event_type == "tool_completed":

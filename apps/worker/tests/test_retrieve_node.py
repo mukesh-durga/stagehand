@@ -184,3 +184,23 @@ def test_deleted_or_expired_artifacts_drop_out_of_library_search(db_session, sto
     art.status = "deleted"
     db_session.flush()
     assert library() == []
+
+
+def test_embedding_calls_count_against_the_hosted_quota(db_session, store_root, monkeypatch, fake_embed):
+    """Audit Q-11: indexing and each query call the hosted embedding model."""
+    import uuid
+
+    from worker import quota_ledger as ledger
+    from worker.config import get_settings
+    from worker.quotas import RunQuota
+
+    use_session(monkeypatch, db_session)
+    monkeypatch.setattr(get_settings(), "quota_enabled", True)
+    owner = make_owner(db_session)
+    pid = _policy(db_session, store_root, owner)
+    ctx = _ctx(owner, {"policy": pid})
+    ctx.quota = RunQuota.for_owner(owner, "user", uuid.uuid4())
+    _run(ctx, {"q": "encryption"}, query="{{q}}", minScore=0.0)  # index + query
+    _run(ctx, {"q": "laptops"}, query="{{q}}", minScore=0.0)     # index reused + query
+    used = ledger.usage(db_session, f"user:{owner}")["inference_requests"]["used"]
+    assert used == 3 and ledger.usage(db_session, f"user:{owner}")["inference_requests"]["reserved"] == 0

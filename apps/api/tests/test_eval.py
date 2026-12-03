@@ -281,3 +281,22 @@ def test_grounding_fails_an_invented_number(client: TestClient, db_session) -> N
     b = [r for r in _eval(client, bad.id, body).json() if r["eval_type"] == "grounding"][0]
     assert g["passed"] and g["quality_score"] == 1.0
     assert not b["passed"] and b["metadata_json"]["unsupported_numbers"] == ["20000"]
+
+
+def test_llm_as_judge_counts_against_the_hosted_quota(client: TestClient, db_session, monkeypatch) -> None:
+    """Audit Q-3: the judge runs on the hosted model, so it uses the daily
+    inference quota; when that is used up the eval is refused (429), not run."""
+    from app.config import Settings, get_settings
+    from app.services import judge
+
+    s = get_settings()
+    monkeypatch.setattr(s, "judge_model", "local-judge")
+    monkeypatch.setattr(judge, "get_settings", lambda: Settings(judge_model="local-judge"))
+    calls: list[int] = []
+    monkeypatch.setattr(judge, "_call", lambda *a, **k: calls.append(1) or {"score": 5, "reason": "ok"})
+    monkeypatch.setattr(s, "quota_enabled", True)
+    monkeypatch.setattr(s, "quota_user_inference_requests", 3)
+    run = _make_run(db_session, status="completed", output_json={"text": "Paris"})
+    assert _eval(client, run.id, {"eval_types": ["llm_as_judge"]}).status_code == 201  # uses 2 of 3
+    refused = _eval(client, run.id, {"eval_types": ["llm_as_judge"]})
+    assert refused.status_code == 429 and len(calls) == 2

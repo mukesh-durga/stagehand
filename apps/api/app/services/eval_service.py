@@ -15,6 +15,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.db.models.eval import EvalResult
 from app.db.models.run import WorkflowRun
 from app.db.repositories.run_repository import RunRepository
@@ -321,6 +322,29 @@ def _field_accuracy(run: WorkflowRun, events: list[dict], req: EvalRequest) -> d
     }
 
 
+# The judge makes two hosted-model calls of at most 96 output tokens each.
+JUDGE_CALLS = 2
+JUDGE_OUTPUT_TOKENS = 96
+
+
+def _charge_judge(db: Session, run: WorkflowRun) -> None:
+    """LLM-as-judge runs on the hosted model, so it counts against the run
+    owner's daily inference and token quotas (audit Q-3; before, only the
+    30/min eval rate limit bounded it). Raises QuotaExceededError (429)."""
+    from app.core import quota_ledger as ledger
+    from app.db.models.workflow import Workflow
+    from app.services import quota_service
+
+    owner = db.scalar(select(Workflow.owner_id).where(Workflow.id == run.workflow_id))
+    prompt_tokens = (len(json.dumps(run.input_json or {})) + len(_output_text(run))) // 4 + 200
+    for metric, amount in (("inference_requests", JUDGE_CALLS),
+                           ("tokens", JUDGE_CALLS * (prompt_tokens + JUDGE_OUTPUT_TOKENS))):
+        sc = quota_service.scopes(db, owner, metric)
+        if sc:
+            ledger.charge(db, reservation_id=f"judge:{metric}:{uuid.uuid4()}", metric=metric, amount=amount,
+                          scopes=sc)
+
+
 def _llm_as_judge(run: WorkflowRun, events: list[dict], req: EvalRequest) -> dict[str, Any]:
     task = json.dumps(run.input_json or {}, sort_keys=True)
     j = judge.judge(task, _output_text(run), req.judge_prompt)
@@ -389,6 +413,9 @@ def run_eval(
     unknown = [t for t in eval_types if t not in EVAL_TYPES]
     if unknown:
         raise UnknownEvalTypeError(", ".join(unknown))
+
+    if "llm_as_judge" in eval_types and get_settings().judge_model:
+        _charge_judge(db, run)
 
     # Trace events are needed for tool_usage.
     store.ensure_ready()

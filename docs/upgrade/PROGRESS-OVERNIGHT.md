@@ -48,9 +48,9 @@
 |---|---|---|
 | 53 audit | findings in docs/audit/OVERNIGHT_AUDIT.md (T, B, Q, M ids) | |
 | 54 reliability | pending | |
-| 55 artifacts | pending | |
-| 56 BYOK | pending | |
-| 57 quotas | pending | |
+| 55 artifacts | done | 318b7f2 |
+| 56 BYOK | done (B-1..B-10, Q-10) | 9d20595 |
+| 57 quotas | in progress | |
 | 58 scheduling | pending | |
 | 59 ClickHouse | 59a spill/drain/breaker done; memory profile pending | 5ac754a |
 | 60 deploy profile | pending | |

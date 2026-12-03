@@ -30,6 +30,7 @@ from worker.engine.nodes.document_node import DocumentNode
 from worker.engine.nodes.media_common import load_artifacts
 from worker.engine.nodes.tool_node import render
 from worker.media import retrieval
+from worker.quotas import charged
 
 SCOPE_NOTE = ("Text embeddings: images are searched through their OCR text and audio through its "
               "transcript, not through pixels or sound.")
@@ -85,7 +86,13 @@ class RetrieveNode(NodeExecutor):
             reused = retrieval.indexed_count(ref, sel.model) > 0
             if not reused:
                 chunks = self._chunks(ref, context, node_id)
-            res = retrieval.index(ref, chunks, sel.model)
+            # Embedding calls use the hosted model: one inference request per
+            # indexing batch and per query (audit Q-11).
+            if reused or not chunks:  # no embedding call
+                res = retrieval.index(ref, chunks, sel.model)
+            else:
+                res = charged(context.quota, "inference_requests", 1,
+                              lambda: retrieval.index(ref, chunks, sel.model))
             indexed.append({"artifact_id": ref.id, "filename": ref.filename, "chunks": res.chunks,
                             "reused": res.reused})
             if context.emitter is not None:
@@ -94,9 +101,10 @@ class RetrieveNode(NodeExecutor):
                                      metadata={"artifact_id": ref.id, "chunk_count": res.chunks,
                                                "cache_hit": res.reused, "embed_ms": res.embed_ms})
 
-        found = retrieval.search(context.owner_id or "", query, model=sel.model,
-                                 artifact_ids=[r.id for r in refs] if scope == "run" else None,
-                                 top_k=top_k, min_score=min_score, max_scanned=settings.retrieval_max_chunks_scanned)
+        found = charged(context.quota, "inference_requests", 1, lambda: retrieval.search(
+            context.owner_id or "", query, model=sel.model,
+            artifact_ids=[r.id for r in refs] if scope == "run" else None,
+            top_k=top_k, min_score=min_score, max_scanned=settings.retrieval_max_chunks_scanned))
         results = []
         for rank, hit in enumerate(found["results"], 1):
             results.append({"rank": rank, **hit, "filename": names.get(hit["artifact_id"]),
