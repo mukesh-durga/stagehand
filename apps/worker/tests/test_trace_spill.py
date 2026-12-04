@@ -149,19 +149,43 @@ def test_lazy_client_connects_once_clickhouse_is_back() -> None:
     assert attempts["n"] == 2 and real.inserts == 2
 
 
+def _clickhouse_mode(monkeypatch: pytest.MonkeyPatch, *, enabled: bool) -> Any:
+    """Pin the settings these tests depend on, whatever the environment says
+    (CI's worker job runs with CLICKHOUSE_ENABLED=false)."""
+    import worker.consumer as consumer
+
+    settings = consumer.get_settings().model_copy(update={
+        "clickhouse_enabled": enabled, "trace_storage": "clickhouse" if enabled else "postgres",
+        "trace_spill_enabled": True})
+    monkeypatch.setattr(consumer, "get_settings", lambda: settings)
+    return settings
+
+
 def test_consumer_uses_lazy_client_when_clickhouse_is_down_at_start(monkeypatch: pytest.MonkeyPatch) -> None:
     import worker.consumer as consumer
 
     def down() -> Any:
         raise ConnectionError("refused")
 
+    settings = _clickhouse_mode(monkeypatch, enabled=True)
     monkeypatch.setattr(consumer, "get_clickhouse", down)
     client = consumer._build_clickhouse()
     assert isinstance(client, LazyClickHouseClient)
-    writer = consumer._build_writer(consumer.get_settings(), client)
+    writer = consumer._build_writer(settings, client)
     assert [s.name for s in writer.sinks] == ["clickhouse"]
     assert writer.spill is not None and writer.spill.table == "trace_event_spill"
     assert writer.drainer is not None
+
+
+def test_consumer_does_not_touch_clickhouse_when_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
+    import worker.consumer as consumer
+
+    def never() -> Any:
+        raise AssertionError("ClickHouse must not be contacted when CLICKHOUSE_ENABLED=false")
+
+    _clickhouse_mode(monkeypatch, enabled=False)
+    monkeypatch.setattr(consumer, "get_clickhouse", never)
+    assert consumer._build_clickhouse() is None
 
 
 # --- Postgres spill table + drainer (real database) -------------------------
