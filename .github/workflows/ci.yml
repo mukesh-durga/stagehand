@@ -86,7 +86,13 @@ jobs:
         run: ruff check worker tests evals demos benchmarks/infra_bench.py benchmarks/legacy_worker.py benchmarks/soak.py
       - name: Tests (unit + durable/idempotency/scheduler integration on real Redis/Postgres)
         working-directory: apps/worker
-        run: python -m pytest -q
+        run: python -m pytest -q -rs
+      - name: Linux-only processor memory limit (RLIMIT_AS) must run, not skip
+        working-directory: apps/worker
+        run: |
+          set -o pipefail
+          python -m pytest -v -rs "tests/test_media_limits.py::test_address_space_limit_stops_a_runaway_child" | tee /tmp/rlimit.txt
+          grep -q "PASSED" /tmp/rlimit.txt
       - name: Benchmark smoke (real worker processes, small mock workload)
         working-directory: apps/worker
         run: python benchmarks/infra_bench.py --profile smoke --out /tmp/bench
