@@ -1,7 +1,13 @@
-# Release candidate handoff (Phases 80–87), 2026-12-03
+# Release candidate handoff (Phases 80–88), 2026-12-03
 
-Nothing was pushed, merged, deployed, provisioned or bought. Tracker and
-lock log: [PROGRESS-RELEASE.md](PROGRESS-RELEASE.md).
+**Phase 88 update:** the release branch, and only it, was pushed to
+https://github.com/mukesh-durga/stagehand/tree/release/multimodal-runtime
+and CI ran on GitHub. Nothing was merged, deployed, provisioned or bought;
+`main` is still `591f9d1`. Publication record, CI results, trigger review,
+recordings audit and deployment prerequisites:
+[publication.md](../release/publication.md). The sections below describe
+the candidate as accepted (Phases 80–87). Tracker and lock log:
+[PROGRESS-RELEASE.md](PROGRESS-RELEASE.md).
 
 ## Repository
 
@@ -90,6 +96,14 @@ lock log: [PROGRESS-RELEASE.md](PROGRESS-RELEASE.md).
 
 ## Recommendation
 
+**Phase 88: release branch published, remote CI passing, ready for Oracle
+deployment validation.** CI run
+[47261132742](https://github.com/mukesh-durga/stagehand/actions/runs/47261132742):
+all six jobs green, including the Linux memory-limit test and both image
+builds (x86-64). Production readiness is not declared: ARM64, the VM and the
+Vercel preview checks are still ahead (runbook steps 6–30).
+
+Phase 87 conclusion, kept for the record:
 **Ready for GitHub push only, with deployment blockers.** The branch is
 clean of restricted assets and secrets, and it passes every suite that can
 run here, including the real-model browser test. Production readiness cannot

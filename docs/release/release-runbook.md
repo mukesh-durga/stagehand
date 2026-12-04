@@ -1,7 +1,9 @@
 # Release and deployment runbook (Phase 86)
 
-**For the next, separately authorised session.** Nothing here has been done:
-no push, merge, provisioning, purchase or deployment. Steps marked **[owner]**
+**For the next, separately authorised session.** Done so far: steps 2–5
+(Phase 88, 2026-12-03: the release branch alone was pushed and CI ran; see
+[publication.md](publication.md)). Not done: merge, provisioning, purchase
+or any deployment. Steps marked **[owner]**
 need the owner's accounts, credentials or decision. Details that already
 exist are linked rather than repeated: VM procedure in
 [cloud.md](../deployment/cloud.md), web and data migration in
@@ -16,7 +18,10 @@ Vercel project and the existing GitHub repository. No new site or project.
 |---|---|
 | Oracle Always Free A1 is **1,500 OCPU-hours and 9,000 GB-hours a month = 2 OCPU / 12 GB**, as one VM or two; home region only; "out of host capacity" can last days | [Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm); Oracle's [free-tier data file](https://www.oracle.com/a/ocom/docs/oci-free-tier_v1.json) (re-read in this session) |
 | 200 GB block storage in total (boot volumes included), 10 TB/month outbound, 20 GB object storage | same |
-| An Always Free VM is reclaimable if, over 7 days, CPU p95, network and (A1) memory are all below 20% | same |
+| An Always Free VM is reclaimable if, over 7 days, CPU p95, network and (A1) memory are all below 20%. The page does not say whether upgraded (Pay As You Go) accounts are exempt | same (re-read in Phase 88) |
+| Minimum boot volume 47 GB (the Compute section; the Block Volume section says 50 GB); five free volume backups in total | same |
+| If more than 2 OCPU / 12 GB of A1 exists when the trial ends, "all existing … A1 Compute instances are disabled and then deleted after 30 days, unless you upgrade" | [Free Tier overview](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm) |
+| Block volumes outside the home region are charged at regular prices | Always Free resources |
 | After the trial, Always Free resources keep running without upgrading; nothing is charged unless the account is upgraded | [Free Tier overview](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm) |
 | OCI Budgets **alert**; they do not cap spending | [Budgets](https://docs.oracle.com/en-us/iaas/Content/Billing/Concepts/budgetsoverview.htm) |
 | Vercel external rewrites time out after **120 s** (`ROUTER_EXTERNAL_TARGET_ERROR`, 502) | [Vercel limits](https://vercel.com/docs/limits) |
@@ -63,16 +68,19 @@ fall back to mock inference or drop ClickHouse.
 3. **Release commit.** `git rev-parse HEAD` must equal the release commit
    named in the handoff. Do not use `enhancement-iii` or the tag
    `backup/enhancement-iii-2026-12-03`: they contain the restricted files.
-4. **Push [owner].** Push this one branch only, never `--all`, `--tags` or
-   `--mirror`:
+4. **Push (done in Phase 88).** This one branch only, never `--all`, `--tags`
+   or `--mirror`:
    ```bash
-   git push origin release/multimodal-runtime
+   git push --no-follow-tags --set-upstream origin \
+     refs/heads/release/multimodal-runtime:refs/heads/release/multimodal-runtime
    ```
-   Vercel's Git integration may build a preview of it; that is harmless.
-5. **GitHub Actions.** The push runs CI (`release/**` is a trigger). Open a
-   pull request into `main` and require all five jobs green: `api`, `worker`,
-   `web`, `security`, `docker`. The `docker` job is the first real image
-   build since the shared laptop could not build them. Do not merge yet.
+   Vercel builds a preview of every pushed non-production branch by default,
+   so `apps/web/vercel.json` opts this branch out
+   (`"git": {"deploymentEnabled": {"release/multimodal-runtime": false}}`).
+   No Vercel deployment or status appeared for the push.
+5. **GitHub Actions (done in Phase 88).** The push ran CI (`release/**` is a
+   trigger); results and run links are in [publication.md](publication.md).
+   Opening a pull request into `main` runs CI again; do not merge yet.
 
 ### Server
 
@@ -142,7 +150,8 @@ fall back to mock inference or drop ClickHouse.
 ### Web
 
 20. **Vercel environment settings [owner].** In a commit on the release
-    branch, add the `/api` rewrite **before** the SPA catch-all in
+    branch, remove the `git.deploymentEnabled` line (it blocks the preview
+    this step needs), and add the `/api` rewrite **before** the SPA catch-all in
     `apps/web/vercel.json` (exact JSON in
     [upgrade-runbook.md](../deployment/upgrade-runbook.md) §4.4). Set for
     **Preview** first: `VITE_API_BASE_URL=/api`,
@@ -209,6 +218,31 @@ fall back to mock inference or drop ClickHouse.
     has not fired; Vercel usage is under the Hobby limits. Weekly: `df -h`,
     `docker stats`, `/health/*`, a backup copied off the VM, and Oracle
     email for idle-reclamation notices (a quiet demo can look idle).
+
+## Oracle console checklist (steps 6–9)
+
+Select exactly these; anything else is either billable or unnecessary.
+
+| Console screen | Setting | Value |
+|---|---|---|
+| Sign-up | Account type | Oracle Cloud **Free Tier** (the trial converts to Always Free; no upgrade needed for $0). A card is needed for identity checks. Upgrading to Pay As You Go is a separate decision: it keeps Always Free free but makes anything beyond it billable |
+| Sign-up | Home region | One close to your users **with A1 capacity**; it cannot be changed, and Always Free compute and volumes exist only there |
+| Billing → Budgets | Budget | Compartment = root, amount $1, alert at 100% actual spend to your email (an alert, not a cap) |
+| Governance → Limits, Quotas and Usage | Check | `Compute` → A1 cores and memory show at least 2 and 12 available |
+| Networking → Virtual cloud networks | VCN | "Create VCN with Internet Connectivity" wizard; IPv4 CIDR default; one public subnet |
+| Compute → Instances → Create | Image | Canonical **Ubuntu 24.04** (the aarch64 build is chosen automatically for A1) |
+| | Shape | Ampere → **VM.Standard.A1.Flex**, **2 OCPU, 12 GB** (no more: the trial-end rule deletes A1 above this) |
+| | Availability domain | Any; if "Out of host capacity", try the others, then retry later. Do not change shape or size to get around it |
+| | Networking | The public subnet above; **Assign a public IPv4 address**: yes (ephemeral). A reserved IP is optional; the docs do not list it as Always Free, so skip it for $0 |
+| | SSH keys | Paste your own ed25519 public key; never let the console generate and keep a private key you do not download |
+| | Boot volume | Custom size **100 GB** (minimum 47–50 GB; Always Free total 200 GB); default performance and encryption settings |
+| | Advanced → Management | Leave the Oracle Cloud Agent defaults (monitoring is free) |
+| Networking → Security list of the public subnet | Ingress | TCP 22 from your IP /32 only; TCP 80 and 443 from 0.0.0.0/0; UDP 443 from 0.0.0.0/0. Remove any other default rule except the ICMP ones |
+| On the VM | Host firewall | Oracle's Ubuntu image allows only SSH in `iptables`; add 80/443 (step 9) |
+| Do **not** create | | Load balancer, NAT gateway, extra block volumes, Object Storage buckets beyond 20 GB, Autonomous databases, any second A1 instance, anything outside the home region |
+
+Reclamation risk: a quiet demo can look idle. Watch Oracle's emails; the
+worker's capability probes and health checks do not keep CPU above 20%.
 
 ## Needs the owner
 

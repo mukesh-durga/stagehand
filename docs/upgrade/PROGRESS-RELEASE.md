@@ -1,7 +1,8 @@
-# Release candidate preparation tracker (Phases 80–87), 2026-12-03
+# Release candidate preparation tracker (Phases 80–88), 2026-12-03
 
-Release preparation only: no feature work. Nothing is pushed, merged,
-deployed, provisioned or bought. Heavy work runs one at a time under the
+Release preparation only: no feature work. Phase 88 pushed the release
+branch alone (authorised); nothing is merged, deployed, provisioned or
+bought. Heavy work runs one at a time under the
 shared `heavy` lock (`/tmp/ai-dev-resource-locks`), Playwright workers = 1.
 
 ## Refs
@@ -30,7 +31,8 @@ one onto the development commits ([history-map.tsv](../release/history-map.tsv))
 | 84 | Public presentation review (README, landing, evidence) | done | cce152c |
 | 85 | Deployment readiness (Oracle, existing site, Vercel) | done | 4709ab6 |
 | 86 | Release and deployment runbook | done | aac9c10 |
-| 87 | Equivalence report and handoff | done | this commit (the release tip) |
+| 87 | Equivalence report and handoff | done | 636306d |
+| 88 | Publication: trigger review, recordings audit, push of this branch only, remote CI, CI-found fix, deployment prerequisites | done | 1ad860f, c10310a, dc7c683, then docs ([publication.md](../release/publication.md)) |
 
 ## Resume notes
 
@@ -88,3 +90,11 @@ are local completion times from the output files (no lock history is kept).
 | 14:54 | worker live vision + OpenAI-compatible tests | 54 passed; models unloaded after |
 | 14:57 | axe: 32 page/width combinations, 18 opened states | 0 violations |
 | ~15:10 | final tip checks: web unit/tsc/build, API, worker, CI lint | 116 / 450 / 608+6 skipped, clean |
+| ~22:29 | Frames from 6 `.webm` recordings, first try | failed (Playwright's bundled Chromium is not installed; nothing ran) |
+| 22:30 | Frames from 6 `.webm` recordings (installed Chrome, 1 page) | 123 frames |
+| 22:31 | OCR of 123 frames (tesseract, sequential) | only `demo@stagehand.local` and the generated review account |
+
+Phase 88 ran no model inference, no image build and no benchmark locally;
+image builds and the Linux tests ran on GitHub's runners. Onboard.dev was
+active during this phase (its containers started between about 22:21 and 22:38); Veylattice's
+12 containers stayed up.

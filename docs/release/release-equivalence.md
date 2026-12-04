@@ -69,3 +69,18 @@ them fall into the permitted categories.
   test files.
 - **Everything else** is byte-identical by construction, because each
   replayed tree equals its original minus the 15 paths.
+
+## Changes after the accepted candidate (Phase 88)
+
+The candidate accepted at `636306d` was published with these additions,
+all in permitted categories. None touches application code.
+
+| Commit | File | Why |
+|---|---|---|
+| `1ad860f` | `apps/web/vercel.json` | Opts this one branch out of Vercel's automatic preview deployments, so publishing it did not deploy it |
+| `c10310a` | `.github/workflows/ci.yml` | Shows skip reasons and proves the Linux-only memory-limit test runs |
+| `dc7c683` | `apps/worker/tests/test_trace_spill.py` | The first remote CI run found a test that assumed `CLICKHOUSE_ENABLED=true`; it now pins its settings, plus a test for the disabled path |
+| later | `docs/` | Publication record, runbook, tracker, handoff |
+
+The restricted-asset checks above were re-run on the pushed commit: 0 of 15
+restricted blobs reachable. See [publication.md](publication.md).

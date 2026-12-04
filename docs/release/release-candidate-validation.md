@@ -74,7 +74,7 @@ real-multimodal spec, performance and the screenshot capture).
 | Browser `journey`, `real-model` ×2 | Opt-in real text models; not re-run. The text-model path is unchanged since their last pass; the live worker tests above exercised Ollama |
 | Browser `perf` | Needs a quiet machine; the load average stayed between 3.5 and 8.6. Last measured in Phase 79 (recorded) |
 | Browser `screenshots` (release set) | Not regenerated; the real-model captures were refreshed instead |
-| `.webm` recordings in the secret scan | Not OCR'd (no frame extractor installed); they were recorded with the same generated `example.com` and `stagehand.local` accounts |
+| `.webm` recordings in the secret scan | Not OCR'd in Phase 83. **Done in Phase 88**: 123 frames OCR'd and reviewed, no audio tracks; nothing sensitive ([publication.md](publication.md#the-recordings)) |
 
 ## Deferred to the target server or a preview deployment
 
@@ -82,7 +82,7 @@ real-multimodal spec, performance and the screenshot capture).
 |---|---|
 | Docker image builds and an image-level `pip-audit` | The shared Docker VM has 2.9 GB and earlier builds were OOM-killed; CI's `docker` job builds both images |
 | Running on ARM64 Linux (Ampere A1); CPU-only inference latency there | No VM provisioned (not authorised) |
-| The processor memory limit on Linux | see above |
+| The processor memory limit on Linux | see above; run on GitHub's Ubuntu runner in Phase 88 ([publication.md](publication.md#remote-ci)) |
 | Vercel rewrite behaviour: `Set-Cookie`, body size, the 120 s proxy timeout, rewrite caching | Not documented by Vercel for external rewrites; test on a preview deployment ([release-runbook.md](release-runbook.md)) |
 | A live ClickHouse kill test | Restarting shared infrastructure is out of bounds here |
 | Real OpenAI, Anthropic and Gemini accounts | No paid requests; adapters are emulator-tested only |
