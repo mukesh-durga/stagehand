@@ -203,6 +203,28 @@ def stage_config() -> None:
     record("config", "every service has a memory limit", all(v.get("memory") for v in limits.values()), limits)
 
 
+PREFLIGHT = {
+    "api": ("import os;from app.config import get_settings;from app.core import production_guard as g;"
+            "s=get_settings();u=os.environ.get('DATABASE_URL','');"
+            "print({'env_DATABASE_URL':bool(u),'settings_url':bool(s.database_url),"
+            "'url_pw_len':len(g.url_password(s.database_url) or ''),'postgres_pw_len':len(s.postgres_password),"
+            "'fatal':g.problems(s)[0],'warn':g.problems(s)[1]})"),
+    "worker": ("import os;from worker.config import get_settings;from worker import production_guard as g;"
+               "s=get_settings();u=os.environ.get('DATABASE_URL','');"
+               "print({'env_DATABASE_URL':bool(u),'settings_url':bool(s.database_url),"
+               "'url_pw_len':len(g.url_password(s.database_url) or ''),"
+               "'fatal':g.problems(s)[0],'warn':g.problems(s)[1]})"),
+}
+
+
+def stage_preflight() -> None:
+    """Settings as each container resolves them (lengths and guard messages only, never values)."""
+    for svc, code in PREFLIGHT.items():
+        p = dc("run", "--rm", "--no-deps", "-T", "--entrypoint", "python", svc, "-c", code, check=False, timeout=180)
+        out = (p.stdout.strip().splitlines() or [p.stderr[-300:]])[-1]
+        record("preflight", f"{svc}: production guard has no fatal problem in the container", "'fatal': []" in out, out)
+
+
 def stage_start() -> None:
     t0 = time.time()
     dc("up", "-d", "--build", "--wait", "--wait-timeout", "900", timeout=1800)
@@ -562,7 +584,7 @@ def main() -> int:
     args = ap.parse_args()
     load_env()
     state: dict[str, Any] = {}
-    stages = [("config", stage_config), ("start", stage_start), ("runtime", stage_runtime),
+    stages = [("config", stage_config), ("preflight", stage_preflight), ("start", stage_start), ("runtime", stage_runtime),
               ("exposure", stage_exposure), ("https", stage_https), ("tools", stage_tools),
               ("guards", stage_guards), ("workload", lambda: stage_workload(state)),
               ("durability", lambda: stage_durability(state)), ("resources", stage_resources),
