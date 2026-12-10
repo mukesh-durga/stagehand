@@ -113,7 +113,8 @@ services:
     restart: unless-stopped
     environment:
       STAGEHAND_DOMAIN: ${STAGEHAND_DOMAIN:?set STAGEHAND_DOMAIN (the API host name, e.g. api.example.org)}
-      ACME_EMAIL: ${ACME_EMAIL:-}
+      # Required: the Caddyfile's `email` directive refuses an empty value, and Caddy would not start.
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL (Let's Encrypt expiry notices)}
     ports:
       - "80:80"
       - "443:443"

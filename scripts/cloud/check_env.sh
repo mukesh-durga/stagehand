@@ -15,7 +15,7 @@ for k in POSTGRES_PASSWORD REDIS_PASSWORD CLICKHOUSE_PASSWORD; do
   v="$(val "$k")"; [ "${#v}" -ge 24 ] || bad "$k must be at least 24 characters"
 done
 v="$(val JWT_SECRET_KEY)"; [ "${#v}" -ge 48 ] || bad "JWT_SECRET_KEY must be at least 48 characters"
-for k in CREDENTIAL_PUBLIC_KEY CREDENTIAL_PRIVATE_KEY STAGEHAND_DOMAIN FRONTEND_URL BACKEND_CORS_ORIGINS; do
+for k in CREDENTIAL_PUBLIC_KEY CREDENTIAL_PRIVATE_KEY STAGEHAND_DOMAIN ACME_EMAIL FRONTEND_URL BACKEND_CORS_ORIGINS; do
   [ -n "$(val "$k")" ] || bad "$k is empty"
 done
 [ "$(val APP_ENV)" = "production" ] || bad "APP_ENV must be production"
