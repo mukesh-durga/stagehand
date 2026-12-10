@@ -7,7 +7,9 @@
 # needed (see docs/deployment/cloud.md). The CREDENTIAL_PRIVATE_KEY is NOT in
 # any of these files: keep it in a password manager.
 set -euo pipefail
-COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.cloud.yml)
+# The profiles are required: api/worker/caddy are in "app", ollama in "ollama", and
+# the worker depends on ollama (without them: "no such service: ollama").
+COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.cloud.yml --profile app --profile ollama)
 OUT="backups/$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$OUT"
 "${COMPOSE[@]}" exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$OUT/postgres.dump"

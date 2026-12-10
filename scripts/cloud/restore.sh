@@ -3,7 +3,9 @@
 # the target database). Usage: scripts/cloud/restore.sh backups/<timestamp>
 set -euo pipefail
 DIR="${1:?usage: restore.sh backups/<timestamp>}"
-COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.cloud.yml)
+# The profiles are required: api/worker/caddy are in "app", ollama in "ollama", and
+# the worker depends on ollama (without them: "no such service: ollama").
+COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.cloud.yml --profile app --profile ollama)
 read -r -p "This REPLACES the database and uploads on this host with $DIR. Type 'restore' to continue: " ok
 [ "$ok" = "restore" ] || { echo "aborted"; exit 1; }
 "${COMPOSE[@]}" stop api worker

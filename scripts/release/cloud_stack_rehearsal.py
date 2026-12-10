@@ -324,7 +324,7 @@ def stage_tools() -> None:
     except (ValueError, IndexError):
         o = {"error": (ocr.stderr or "")[-300:]}
     record("tools", "OCR of the scanned invoice (render + tesseract under RLIMIT_AS)",
-           o.get("invoice") and o.get("words", 0) > 20, o)
+           o.get("invoice") and o.get("words", 0) >= 10 and (o.get("conf") or 0) >= 80, o)
     MEASURED["ocr_page_ms"] = o.get("ms")
     w = in_worker(
         "import json,subprocess,time;from worker.media.metrics import wer;t=time.monotonic();"
@@ -348,8 +348,26 @@ def stage_tools() -> None:
            "stopped:" in lim.stdout, lim.stdout.strip() or lim.stderr[-200:])
 
 
+def stage_scripts() -> None:
+    """The cloud scripts' own Compose command lines resolve every service they use."""
+    import re
+    import shlex
+    for script, args in (("install_models.sh", ["exec", "-T", "ollama", "ollama", "list"]),
+                         ("backup.sh", ["exec", "-T", "api", "true"]),
+                         ("restore.sh", ["ps", "--services", "api", "worker"])):
+        line = re.search(r"^COMPOSE=\((.*)\)$", (ROOT / "scripts/cloud" / script).read_text(), re.M)
+        p = sh([*shlex.split(line.group(1)), *args], check=False, timeout=120) if line else None
+        record("scripts", f"{script}: its Compose command reaches {args[2] if args[0] == 'exec' else 'api, worker'}",
+               p is not None and p.returncode == 0, (p.stderr.strip()[-160:] if p else "no COMPOSE line"))
+
+
 def stage_guards() -> None:
-    cases = [("api", {"JWT_SECRET_KEY": "changeme"}, "JWT_SECRET_KEY"),
+    # A short secret is rejected by settings validation (before the guard); a long
+    # low-entropy one passes validation and must be refused by the guard.
+    p = dc("run", "--rm", "--no-deps", "-T", "-e", "JWT_SECRET_KEY=changeme", "api", check=False, timeout=180)
+    record("guards", "api refuses a short JWT_SECRET_KEY (settings validation)",
+           p.returncode != 0 and "JWT_SECRET_KEY must be a random value" in p.stdout + p.stderr, f"exit {p.returncode}")
+    cases = [("api", {"JWT_SECRET_KEY": "ab" * 24}, "JWT_SECRET_KEY"),
              ("api", {"BYOK_ALLOW_LOOPBACK_ENDPOINTS": "true"}, "BYOK_ALLOW_LOOPBACK_ENDPOINTS"),
              ("api", {"COOKIE_SECURE": "false"}, "COOKIE_SECURE"),
              ("worker", {"MODEL_PROVIDER": "mock"}, "MODEL_PROVIDER"),
@@ -591,7 +609,7 @@ def main() -> int:
     state: dict[str, Any] = {}
     stages = [("config", stage_config), ("preflight", stage_preflight), ("start", stage_start), ("runtime", stage_runtime),
               ("exposure", stage_exposure), ("https", stage_https), ("tools", stage_tools),
-              ("guards", stage_guards), ("workload", lambda: stage_workload(state)),
+              ("scripts", stage_scripts), ("guards", stage_guards), ("workload", lambda: stage_workload(state)),
               ("durability", lambda: stage_durability(state)), ("resources", stage_resources),
               ("secrets", stage_secrets_not_logged)]
     try:

@@ -2,7 +2,8 @@
 # Pull the hosted models into the compose `ollama` container, one at a time,
 # and fetch the checksum-verified whisper model. About 5.9 GB of downloads.
 set -euo pipefail
-COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.cloud.yml)
+# Profiles required: ollama is in the "ollama" profile (without it: "no such service").
+COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.cloud.yml --profile app --profile ollama)
 for m in qwen2.5:0.5b qwen2.5:3b qwen2.5vl:3b nomic-embed-text; do
   echo "== pulling $m"
   "${COMPOSE[@]}" exec -T ollama ollama pull "$m"
