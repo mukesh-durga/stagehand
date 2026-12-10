@@ -93,8 +93,13 @@ def record(section: str, name: str, ok: bool, detail: Any = "") -> bool:
 
 def sh(args: list[str], *, input: str | bytes | None = None, check: bool = True, timeout: float = 900,
        env: dict[str, str] | None = None, binary: bool = False) -> subprocess.CompletedProcess:
+    # .env is the only source of deployment values, as on the VM: Compose lets
+    # shell variables override .env, and CI's workflow-level POSTGRES_PASSWORD
+    # (for the x86 jobs' service containers) once replaced the generated one.
+    base = {k: v for k, v in os.environ.items()
+            if k not in ENV and not k.startswith(("POSTGRES_", "REDIS_", "CLICKHOUSE_"))}
     p = subprocess.run(args, cwd=ROOT, input=input, capture_output=True, timeout=timeout,
-                       text=not binary, env={**os.environ, **(env or {})})
+                       text=not binary, env={**base, **(env or {})})
     if check and p.returncode != 0:
         out = p.stdout if not binary else p.stdout.decode(errors="replace")
         err = p.stderr if not binary else p.stderr.decode(errors="replace")
