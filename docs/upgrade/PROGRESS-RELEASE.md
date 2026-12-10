@@ -1,4 +1,4 @@
-# Release candidate preparation tracker (Phases 80–88), 2026-12-03
+# Release candidate preparation tracker (Phases 80–88, final validation 2026-12-10)
 
 Release preparation only: no feature work. Phase 88 pushed the release
 branch alone (authorised); nothing is merged, deployed, provisioned or
@@ -33,6 +33,7 @@ one onto the development commits ([history-map.tsv](../release/history-map.tsv))
 | 86 | Release and deployment runbook | done | aac9c10 |
 | 87 | Equivalence report and handoff | done | 636306d |
 | 88 | Publication: trigger review, recordings audit, push of this branch only, remote CI, CI-found fix, deployment prerequisites | done | 1ad860f, c10310a, dc7c683, then docs ([publication.md](../release/publication.md)) |
+| — | Final cloud-independent deployment validation (2026-12-10; not a development phase): native ARM64 CI, cloud-stack rehearsal, backup/restore/rollback, script fixes | done | 01d85d4, 41d0f1e, 6f80f9c, 3e4b86b, then docs ([deployment-validation.md](../release/deployment-validation.md)) |
 
 ## Resume notes
 
@@ -98,3 +99,11 @@ Phase 88 ran no model inference, no image build and no benchmark locally;
 image builds and the Linux tests ran on GitHub's runners. Onboard.dev was
 active during this phase (its containers started between about 22:21 and 22:38); Veylattice's
 12 containers stayed up.
+
+2026-12-10 (final validation): no lock was needed. The only local Docker
+use was two `docker compose config` renders and `caddy validate` in
+throwaway containers (`caddy:2.8.4-alpine` and `docker:*-cli` images, a few
+seconds each). All builds, test suites and the stack rehearsal ran on
+GitHub's runners. No local inference, image build or benchmark. Machine
+load 3–5.5 (other projects active); no other project's container or process
+was touched.

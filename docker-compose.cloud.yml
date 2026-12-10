@@ -15,7 +15,7 @@
 #   evicts queue data (noeviction).
 # - ClickHouse stays (trace analytics) with its 1 GiB server cap plus a
 #   container limit; traces spill to Postgres while it is unavailable.
-# - Memory limits sum to ~10.6 GiB of the 12 GiB host; add a 4 GiB swap file.
+# - Memory limits sum to 9.9 GiB (10,112 MiB) of the 12 GiB host; add a 4 GiB swap file.
 # - ARM64: every image used here publishes linux/arm64 (postgres, redis,
 #   clickhouse, ollama, caddy official images; the API and worker build from
 #   python:3.12-slim / debian:bookworm-slim). Not yet run on real ARM64 cloud

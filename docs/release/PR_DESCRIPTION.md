@@ -123,7 +123,7 @@ Phase 37, on the final tree:
     accessibility checks on 7 pages.
 - **Local CI:** `scripts/ci_local.sh` passes, including both container
   images.
-- **GitHub Actions has not run on this branch.**
+- **GitHub Actions passes on this branch (8 jobs, x86-64 and native ARM64; [deployment-validation.md](deployment-validation.md)).**
 - **Clean install** from a fresh copy passes. It covers the suites,
   services, health, graceful drain and crash recovery.
 - **Container images** run from `.env.example`. A `docker stop` mid-run
@@ -161,7 +161,7 @@ production capacity; see
 
 ## Known limitations
 
-- Not deployed. GitHub Actions has not run on this branch. No independent
+- Not deployed; real inference on the target VM is unmeasured. No independent
   penetration test.
 - Connectors are demonstrated only against local mock systems; no commercial
   integration is claimed.

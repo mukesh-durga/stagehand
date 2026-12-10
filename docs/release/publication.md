@@ -180,3 +180,14 @@ the VM first.
 - **Neon:** a backup before any migration.
 - **GitHub:** permission to install gitleaks (or another scanner) if an
   independent secret scan is wanted.
+
+## Final cloud-independent validation (2026-12-10)
+
+Pushed fast-forward to this branch only (`9b2d39b..3e4b86b`, then docs):
+native ARM64 CI jobs, the cloud-stack rehearsal, and fixes to
+`backup.sh`/`restore.sh`/`install_models.sh` (Compose profiles) and the
+`ACME_EMAIL` requirement. Before each push: fast-forward of the remote
+branch, `main` still `591f9d1`, the Vercel opt-out line present, 0
+secret-scan hits in the new commits. After the pushes: no deployment and no
+commit status on the new commits. Results:
+[deployment-validation.md](deployment-validation.md).

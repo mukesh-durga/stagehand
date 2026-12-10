@@ -35,7 +35,7 @@ the $10 cap that runs the whole architecture. See
 | Secrets | Every data store needs a password (`${VAR:?}` refuses to start without one). `scripts/cloud/check_env.sh` refuses placeholders, short secrets, a platform OpenAI or Anthropic key, open sign-up and loopback BYOK. It prints names only. |
 | Queue durability | Redis uses `--appendonly yes --appendfsync everysec`, `noeviction` and a 256 MB cap. Runs are also recoverable from Postgres (durable execution). |
 | ClickHouse | Kept. 1 GiB server cap plus a 1.5 GiB container limit, a 30-day TTL, and spill to Postgres during outages ([clickhouse-stability.md](../clickhouse-stability.md)). |
-| Memory | Limits: Postgres 768M, Redis 384M, ClickHouse 1.5G, API 640M, worker 1.5G, Ollama 5G, Caddy 128M. That is about 10.6 GiB of 12. **Add a 4 GiB swap file** on the host. |
+| Memory | Limits: Postgres 768M, Redis 384M, ClickHouse 1.5G, API 640M, worker 1.5G, Ollama 5G, Caddy 128M. That is 9.9 GiB (10,112 MiB) of 12. Idle on ARM64 without a model the whole stack used about 0.4 GiB ([deployment-validation.md](../release/deployment-validation.md)). **Add a 4 GiB swap file** on the host. |
 | Scheduling | 1 worker, 1 run at a time, 1 model resident, `OLLAMA_NUM_CTX=4096`, `MAX_OUTPUT_TOKENS=512`, no new runs below 1.2 GB free ([scheduling.md](../scheduling.md)) |
 | Abuse limits | `SIGNUP_MODE=invite`, `MAX_USERS=50`, daily quotas, upload, page and audio caps, rate limits ([phase 61](#public-access-phase-61)) |
 | Shutdown | `stop_grace_period`: worker 30 s (drains and hands off), API 30 s, Postgres 60 s |
@@ -52,15 +52,21 @@ the $10 cap that runs the whole architecture. See
   from source with `GGML_NATIVE=OFF`) and pypdfium2 worked inside the worker
   container.
 
-**Not verified:**
+- **Native ARM64 CI (2026-12-10).** On GitHub's free `ubuntu-24.04-arm`
+  runner (4 vCPU, 16 GB; not Ampere/Oracle hardware): both images build
+  natively; the API and worker suites pass on aarch64 with Tesseract,
+  whisper.cpp and ClickHouse present; and the whole cloud stack ran from
+  these compose files with 64 of 64 rehearsal checks passing. Those checks
+  cover exposure, TLS, guards, OCR, whisper and RLIMIT_AS in the image,
+  Redis AOF, backup/restore and rollback
+  ([deployment-validation.md](../release/deployment-validation.md)).
 
-- running on real Ampere/Oracle hardware;
-- CPU-only inference latency;
-- whisper.cpp performance without Apple's Metal or Accelerate;
-- Phase 52's verification images were removed afterwards, and the local
-  `stagehand-worker:latest` tag is older than the multimodal Dockerfile, so
-  build fresh when deploying. No new build ran tonight: the shared laptop's
-  2.9 GB Docker VM had OOM-killed containers during earlier builds.
+**Not verified (needs the VM):**
+
+- real Ollama inference on ARM64 (CI downloads no model) and CPU-only
+  latency on Ampere;
+- memory with a model resident;
+- Oracle networking, Let's Encrypt and idle reclamation.
 
 ## Steps (once authorised)
 
@@ -105,7 +111,10 @@ the $10 cap that runs the whole architecture. See
     password manager. Without it, stored personal keys cannot be opened, and
     users must enter them again.
 - **Restore.** `scripts/cloud/restore.sh backups/<time>` replaces the
-  database and uploads. It asks before doing anything.
+  database and uploads. It asks before doing anything. ClickHouse traces
+  are exported and imported separately
+  ([release-runbook.md §E–F](../release/release-runbook.md#e-backup-rehearsed)).
+  The whole cycle was rehearsed on ARM64 in CI.
 - **Retention.** Artifacts are kept for 7 days and traces for 30. The quota
   ledger is pruned after 35 days. All of this runs every 15 minutes in the API.
 - **Monitoring.**
@@ -122,7 +131,7 @@ the $10 cap that runs the whole architecture. See
   notice emails.
 - **Upgrades.** Run `git pull`, then `up -d --build`. The API applies
   migrations on start; every migration in this release is additive.
-- **Rollback.** See the runbook.
+- **Rollback.** Downgrade the schema with the current image before starting older code ([release-runbook.md §G](../release/release-runbook.md#g-rollback-of-the-vm-code)).
 
 ## Public access (Phase 61)
 

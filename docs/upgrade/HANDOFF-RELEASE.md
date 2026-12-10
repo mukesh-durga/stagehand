@@ -1,5 +1,19 @@
 # Release candidate handoff (Phases 80–88), 2026-12-03
 
+**Final cloud-independent validation (2026-12-10):** native ARM64 CI
+(free `ubuntu-24.04-arm`) runs both suites and a rehearsal of the cloud stack
+(64/64 checks: exposure, TLS, guards, OCR/whisper/RLIMIT in the image, Redis
+AOF, worker recovery, backup → fresh volumes → restore incl. the BYOK key,
+rollback). It found and fixed three deployment-script defects (missing
+Compose profiles broke `restore.sh`; an empty `ACME_EMAIL` stopped Caddy)
+and corrected the rollback procedure. CI run
+[48533861620](https://github.com/mukesh-durga/stagehand/actions/runs/48533861620)
+is green on all 8 jobs. Report, resource table and remaining tasks:
+[deployment-validation.md](../release/deployment-validation.md); VM commands:
+[release-runbook.md](../release/release-runbook.md#vm-commands-for-the-deployment-session).
+**Stagehand is feature-frozen; the next session should be the Oracle
+deployment itself.**
+
 **Phase 88 update:** the release branch, and only it, was pushed to
 https://github.com/mukesh-durga/stagehand/tree/release/multimodal-runtime
 and CI ran on GitHub. Nothing was merged, deployed, provisioned or bought;

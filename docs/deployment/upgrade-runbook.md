@@ -234,7 +234,7 @@ ARM64 builds happen on the VM itself (4.2).
 | Situation | Action |
 |---|---|
 | New web build is broken | Vercel → Deployments → previous production deployment → **Instant Rollback**. The old build calls Render directly; un-suspend the Render service first. |
-| VM API broken after a code update | On the VM: `git checkout <previous commit>`, `up -d --build api worker`. Migrations are additive; do not downgrade unless a migration itself is at fault. |
+| VM API broken after a code update | Back up, downgrade the schema to the previous release's revision **with the current image**, then start the previous commit ([release-runbook.md §G](../release/release-runbook.md#g-rollback-of-the-vm-code)). A plain `git checkout` + rebuild does not start when a migration separates the releases: the old `start.sh` stops at `Can't locate revision` (rehearsed in CI). |
 | Data problem on the VM | `scripts/cloud/restore.sh backups/<time>` (asks first). The credential private key is not in backups: keep it separately. |
 | Abandon the migration | Vercel Instant Rollback, un-suspend Render. Neon still has the data as of the suspension. Writes made on the VM are not copied back. |
 

@@ -385,8 +385,9 @@ from one laptop, and **none is a production capacity figure**.
 
 ## Known limitations
 
-- **Not deployed, and CI has not run on GitHub** (pushing needs
-  authorization). No independent penetration test.
+- **Not deployed.** CI now runs on GitHub, including native ARM64
+  ([deployment-validation.md](deployment-validation.md)); real inference on
+  the target VM is unmeasured. No independent penetration test.
 - **Fixed in the final debugging pass: A-P36-1.** Leaving a page while a
   session restore is in flight no longer signs the user out. The fix is on
   the client: `keepalive` refreshes, a cross-tab Web Lock, and a sign-out

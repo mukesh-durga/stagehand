@@ -149,16 +149,19 @@ production or customer data; full methodology and caveats are in
 
 - **Small-scale measurements.** One machine, mock latency for the infrastructure
   benchmarks, small evaluation sets.
-- **CI** is defined (`.github/workflows/ci.yml`) and passes locally via
-  `scripts/ci_local.sh`, but has not run on GitHub yet.
+- **CI** runs on GitHub (`.github/workflows/ci.yml`, 8 jobs) on x86-64 and
+  natively on ARM64 (free `ubuntu-24.04-arm` runner): test suites, image
+  builds and a rehearsal of the cloud stack
+  ([deployment-validation.md](docs/release/deployment-validation.md)).
 - **Deployment.** The public site (https://stagehand-omega.vercel.app) still
   runs an older mock-AI demo build. The real-model cloud profile is prepared
   but not deployed ([upgrade-runbook.md](docs/deployment/upgrade-runbook.md)).
-  It has not run on real ARM64 cloud hardware, and CPU-only inference
-  latency there is unmeasured.
-- **Shared development machine.** Docker images were not rebuilt in the last
-  round. The processor memory limit is enforced on Linux only, so it is not
-  exercised by the macOS test run.
+  Both images and the whole cloud stack ran on a native ARM64 CI runner
+  without models. Real inference on the target VM, and its CPU-only
+  latency and memory, are unmeasured.
+- **Shared development machine.** Benchmarks ran on a busy laptop. The
+  processor memory limit is enforced on Linux only; it is tested in CI
+  (x86-64 and ARM64), not by the macOS test run.
 - **Speech test audio is synthetic.** Every clip comes from one Piper voice
   (public-domain LJ Speech recordings), so the speech figures say nothing
   about accents, several speakers, phone lines or noise.
@@ -462,7 +465,9 @@ each other's runs and fail spuriously.
 
 CI: `.github/workflows/ci.yml` (lint, tests with Postgres/Redis/ClickHouse
 service containers, migration round-trip, benchmark smoke, web tests + build,
-`pip-audit` / `npm audit`, Docker image build + packaged-data check).
+`pip-audit` / `npm audit`, Docker image build + packaged-data check, and on a
+native ARM64 runner: both suites with Tesseract/whisper.cpp/ClickHouse plus
+`scripts/release/cloud_stack_rehearsal.py` against the cloud compose stack).
 
 ### Whole stack in containers
 
